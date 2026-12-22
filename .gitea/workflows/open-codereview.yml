@@ -1,0 +1,59 @@
+name: Open Code Review
+
+on:
+  pull_request:
+    types: [opened, reopened]
+  workflow_dispatch:
+
+concurrency:
+  group: ocr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ai-code-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Open Code Review CLI
+        run: npm install -g @alibaba-group/open-code-review
+
+      - name: Run AI Code Review
+        env:
+          OCR_API_KEY: ${{ secrets.OCR_API_KEY }}
+          OCR_API_BASE: ${{ secrets.OCR_API_BASE }}
+          OCR_MODEL: ${{ secrets.OCR_MODEL }}
+          BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
+        run: |
+          ocr config set provider openai-compatible
+          ocr config set providers.openai-compatible.api_key "$OCR_API_KEY"
+          ocr config set providers.openai-compatible.url "$OCR_API_BASE"
+          ocr config set providers.openai-compatible.protocol openai
+          ocr config set providers.openai-compatible.model "$OCR_MODEL"
+          ocr review \
+            --from "origin/$BASE_REF" \
+            --to HEAD \
+            --format json \
+            --output review-report.json || true
+
+      - name: Print Review Report
+        if: always()
+        run: |
+          if [ -f review-report.json ]; then
+            cat review-report.json
+          fi
+
+      - name: Upload Review Report
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: ocr-review-report
+          path: review-report.json
