@@ -1,0 +1,229 @@
+# AutoPOS — Design System (Bengkel Mobil POS)
+
+> Status: Draft untuk review Founder — Checkpoint 1 (POSA-119).
+> Brand placeholder netral **AutoPOS**. Dokumen ini adalah SSOT visual untuk Web Back-Office (Next.js + shadcn/ui) dan Mobile POS (React Native / Expo + gluestack-ui).
+
+## 1. Prinsip Desain
+
+- **Quiet SaaS.** Bersih, tajam, modern, tanpa dekorasi berlebihan. Fokus pada data operasional bengkel: pelanggan, kendaraan, transaksi, stok.
+- **Satu aksen, banyak netral.** Biru aksi `#2563EB` hanya untuk aksi utama, link, dan state aktif. Amber hanya untuk makna peringatan (stok menipis). Merah hanya untuk destruktif (hapus, batalkan, void).
+- **Cepat dibaca kasir.** Angka memakai `font-variant-numeric: tabular-nums`, format Rupiah Indonesia (`Rp 285.000`), target sentuh mobile minimal 44 px.
+- **Padat tapi lapang.** Tabel & form rapat secara horizontal, tetapi setiap blok punya jarak napas yang konsisten.
+- **Light & dark parity.** Semua token punya pasangan nilai; tidak ada warna hardcode di komponen.
+- **Tanpa AI-SLOP.** Tidak ada gradient ungu-biru/cyan, emoji sebagai ikon, border kiri berwarna pada kartu, metrik karangan, atau testimoni fiktif. Semua ikon dari **Lucide** (`lucide-react` / `lucide-react-native`). Ilustrasi empty state dari **unDraw** yang di-tint ke token aksen.
+
+## 2. Brand & Logo
+
+- Wordmark: **AutoPOS** — Inter SemiBold, tracking `-0.02em`.
+- Logomark original: kunci pas geometris di dalam bidang mobil/hexagon sederhana, satu warna (currentColor), 24/32 px. Di light memakai `--text`; di dark memakai `--text`.
+- Tidak memakai logo, nama, domain, email, atau aset internal pihak lain. Brand client boleh mengganti wordmark/logomark tanpa mengubah token.
+
+## 3. Token Warna
+
+### Light
+
+| Token | Nilai | Pemakaian |
+|---|---|---|
+| `--bg` | `#F6F7F9` | Latar aplikasi |
+| `--surface` | `#FFFFFF` | Kartu, panel, tabel |
+| `--surface-2` | `#F1F3F5` | Header tabel, hover baris, input disabled |
+| `--border` | `#E4E7EC` | Border kartu, divider, input |
+| `--border-strong` | `#CBD2DA` | Hover border input, fokus ring netral |
+| `--text` | `#0F172A` | Teks utama, judul, angka |
+| `--text-muted` | `#667085` | Label, caption, placeholder |
+| `--accent` | `#2563EB` | Tombol primer, link, tab aktif, focus ring |
+| `--accent-hover` | `#1D4ED8` | Hover tombol primer |
+| `--accent-soft` | `#EFF6FF` | Latar item aktif navigasi, badge info |
+| `--accent-contrast` | `#FFFFFF` | Teks di atas aksen |
+| `--success` | `#15803D` | Badge lunas/aktif, delta positif |
+| `--success-soft` | `#ECFDF3` | Latar badge sukses |
+| `--warn` | `#B45309` | Teks peringatan stok menipis |
+| `--warn-soft` | `#FFFBEB` | Latar badge stok menipis |
+| `--warn-border` | `#FDE68A` | Border badge peringatan |
+| `--danger` | `#DC2626` | Hapus, batalkan, error |
+| `--danger-hover` | `#B91C1C` | Hover aksi destruktif |
+| `--danger-soft` | `#FEF2F2` | Latar badge gagal/void |
+| `--overlay` | `rgba(15, 23, 42, 0.45)` | Backdrop dialog/sheet |
+
+### Dark
+
+| Token | Nilai | Pemakaian |
+|---|---|---|
+| `--bg` | `#0B0F14` | Latar aplikasi |
+| `--surface` | `#11161D` | Kartu, panel, tabel |
+| `--surface-2` | `#171D26` | Header tabel, hover baris, input disabled |
+| `--border` | `#232B36` | Border kartu, divider, input |
+| `--border-strong` | `#334155` | Hover border input |
+| `--text` | `#E6EAF0` | Teks utama |
+| `--text-muted` | `#8A94A6` | Label, caption, placeholder |
+| `--accent` | `#3B82F6` | Tombol primer, link, tab aktif |
+| `--accent-hover` | `#60A5FA` | Hover tombol primer |
+| `--accent-soft` | `#172554` | Latar item aktif navigasi, badge info |
+| `--accent-contrast` | `#FFFFFF` | Teks di atas aksen |
+| `--success` | `#4ADE80` | Badge lunas/aktif |
+| `--success-soft` | `#0F2A1D` | Latar badge sukses |
+| `--warn` | `#FBBF24` | Teks peringatan stok menipis |
+| `--warn-soft` | `#2A2110` | Latar badge stok menipis |
+| `--warn-border` | `#4D3B14` | Border badge peringatan |
+| `--danger` | `#F87171` | Hapus, batalkan, error |
+| `--danger-hover` | `#FCA5A5` | Hover aksi destruktif |
+| `--danger-soft` | `#2A1414` | Latar badge gagal/void |
+| `--overlay` | `rgba(0, 0, 0, 0.6)` | Backdrop dialog/sheet |
+
+### Aturan warna
+
+- Aksen tidak pernah dipakai sebagai latar besar; maksimal tombol, pill, ikon aktif, dan ring fokus.
+- Status stok: `aman` (netral/sukses), `menipis` (amber), `habis` (danger).
+- Status transaksi: `Lunas` (success), `Void` (danger), `Menunggu` tidak dipakai di MVP (pembayaran manual langsung lunas).
+- Kontras teks utama di permukaan ≥ 7:1; teks muted ≥ 4.5:1.
+
+## 4. Tipografi
+
+- Font UI: **Inter** (fallback `system-ui, -apple-system, "Segoe UI", sans-serif`).
+- Font angka/plat: **JetBrains Mono** untuk plat nomor dan nomor nota; semua nominal memakai Inter dengan `tabular-nums`.
+- Skala:
+
+| Peran | Ukuran | Line-height | Weight | Tracking |
+|---|---|---|---|---|
+| Display / angka KPI | 28 px | 34 px | 700 | `-0.02em` |
+| H1 halaman | 22 px | 28 px | 650 (600) | `-0.02em` |
+| H2 section / judul kartu | 16 px | 22 px | 600 | `-0.01em` |
+| Body | 14 px | 20 px | 400 | 0 |
+| Body medium / label tabel | 13 px | 18 px | 500 | 0 |
+| Caption / helper | 12 px | 16 px | 400 | 0 |
+| Micro / eyebrow | 11 px | 14 px | 600 | `0.04em` uppercase |
+| Nominal KPI / total | 24–28 px | 1.2 | 700 | `-0.02em`, tabular |
+| Plat nomor | 12–13 px | 1.2 | 600 | `0.02em`, mono |
+
+- Angka uang: `Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })` → `Rp 285.000`.
+- Tanggal: `12 Des 2026`, waktu `14:32`. Zona waktu mengikuti pengaturan bengkel.
+
+## 5. Spacing, Radius, Elevasi
+
+- Grid 4 px. Skala umum: 4, 8, 12, 16, 20, 24, 32, 40.
+- Padding halaman web: 24 px (desktop), 16 px (tablet); lebar konten maksimum 1320 px.
+- Padding kartu: 20 px; padding sel tabel: 12 px × 16 px; tinggi baris tabel 48 px.
+- Gap form: 16 px antar field, 20 px antar grup.
+- Radius: `--radius-sm: 6px` (badge, input kecil), `--radius: 10px` (tombol, input, item nav), `--radius-lg: 14px` (kartu, dialog, sheet), `--radius-full: 999px` (avatar, pill).
+- Elevasi: light memakai border 1 px + bayangan sangat tipis `0 1px 2px rgba(15,23,42,.04)`; dark memakai border 1 px tanpa bayangan. Dialog/sheet: `0 16px 40px rgba(15,23,42,.18)`.
+- Kontrol form seragam: tinggi **40 px** web, **48 px** mobile; font 14 px; radius 10 px; border 1 px `--border`; focus ring 2 px `--accent` offset 1 px.
+
+## 6. Komponen & State
+
+Setiap komponen wajib punya state: **default, hover, active, focus-visible, disabled, loading, empty, error**.
+
+### Tombol
+
+| Varian | Default | Hover | Active | Disabled | Loading |
+|---|---|---|---|---|---|
+| Primary | bg `--accent`, teks putih | bg `--accent-hover` | scale 0.99 / gelap | opacity 45%, cursor not-allowed | spinner Lucide + label tetap |
+| Secondary | bg `--surface`, border `--border`, teks `--text` | bg `--surface-2` | bg `--surface-2` | opacity 45% | spinner |
+| Ghost | transparan, teks `--text-muted` | bg `--surface-2` | bg `--surface-2` | opacity 45% | spinner |
+| Danger | bg `--danger`, teks putih | bg `--danger-hover` | — | opacity 45% | spinner |
+| Table action (borderless) | ikon + teks, tanpa border/latar | latar `--surface-2`, radius 8 px | — | opacity 45% | spinner kecil |
+
+- Aksi destruktif di tabel (Hapus, Batalkan) selalu memakai `--danger` dan wajib dialog konfirmasi (alasan wajib untuk void transaksi).
+- Tombol kembali pada halaman form (mis. Stok Masuk): **ikon panah di dalam kotak (square-arrow-left / arrow-left-square) di kiri H1**, varian secondary ghost, `aria-label="Kembali"`. Bukan breadcrumb.
+
+### Input & Form
+
+- Label 13 px medium di atas field; helper 12 px muted; error 12 px `--danger` + ikon `circle-alert`.
+- Select memakai chevron Lucide; date picker memakai ikon kalender; input nominal Rupiah memakai prefix `Rp` di dalam field.
+- Checkbox dan radio memakai komponen shadcn/ui (web) dan gluestack-ui (mobile); tidak ada switch ganda di tabel.
+- State loading: skeleton shimmer netral (`--surface-2`) dengan radius sama; state error: banner `--danger-soft` + tombol "Coba lagi"; state empty: ilustrasi unDraw kecil (60–80 px) + satu kalimat + CTA bila relevan.
+- **Tidak ada tombol "Simpan draft"** di form mana pun.
+
+### Tabel
+
+- Header: latar transparan, teks 11 px uppercase muted, border bawah 1 px.
+- Baris: 48 px, hover `--surface-2`, divider bawah 1 px `--border`.
+- Kolom angka rata kanan + tabular-nums; plat nomor memakai mono pill netral.
+- Aksi baris: borderless **ikon + teks**, rata kanan; `Edit`, `Nonaktifkan`/`Aktifkan`; `Hapus`/`Batalkan` berwarna danger.
+- Status memakai badge pill lembut (soft background + teks semantik), bukan toggle switch.
+- Responsif: di bawah 768 px web, tabel menjadi daftar kartu bertumpuk (bukan scroll horizontal).
+
+### Navigasi
+
+- Web: sidebar kiri 240 px (logo, grup menu, profil di bawah), topbar 56 px berisi **breadcrumb satu-satunya tempat breadcrumb** + aksi global (tema, notifikasi ringan, avatar). Menu aktif: latar `--accent-soft`, teks `--accent`, ikon Lucide.
+- Mobile: tanpa sidebar; header halaman + bottom nav untuk Kasir, Riwayat, Pelanggan opsional; alur checkout memakai bottom sheet/full-screen sheet.
+- Breadcrumb tidak muncul di dalam kartu atau konten halaman.
+
+### Feedback
+
+- Toast pojok kanan bawah (mobile: atas), durasi 4 detik, ikon semantik.
+- Dialog konfirmasi destruktif: judul tindakan, ringkasan dampak, tombol batal (secondary) + tombol destruktif (danger).
+- Badge stok menipis di dashboard memakai amber; klik menuju Katalog terfilter stok menipis.
+
+## 7. Layout Web Back-Office
+
+- Sidebar: Dashboard, Pelanggan & Kendaraan, Katalog, Stok Masuk, Riwayat Transaksi, Laporan, Akun, Pengaturan.
+- Konten: judul halaman H1 + deskripsi singkat + aksi primer di kanan (satu aksi primer per halaman).
+- Dashboard: 3 kartu KPI (Penjualan hari ini, Jumlah transaksi hari ini, Sparepart stok menipis) → tabel Transaksi Terbaru → panel Stok Menipis. Kartu KPI tanpa border aksen kiri; ikon Lucide dalam kotak netral; konteks pembanding berupa teks kecil (mis. "sejak 00:00").
+- Pelanggan & Kendaraan: daftar dengan pencarian tunggal cepat placeholder "Cari plat nomor, nama, atau no. HP…" (debounce 250 ms, hasil ≤ 250 ms), filter jumlah kendaraan tidak diperlukan. Detail pelanggan: header identitas + tombol Edit; kartu Kendaraan (plat mono, merk/model, tahun, warna, km); tab per kendaraan menampilkan **Riwayat Belanja & Pengerjaan** lengkap (tanggal, nota, km, daftar jasa + sparepart, total, metode, catatan).
+- Katalog Jasa & Sparepart: tab `Semua`, `Jasa`, `Sparepart`; pencarian; tombol "Tambah Item". Tabel: Nama, Jenis badge, Harga Jual, Harga Modal (opsional, tampil "—" untuk Jasa), Stok (khusus sparepart; badge menipis/habis), Status, Aksi. Status aktif/nonaktif hanya badge + aksi teks, tanpa toggle switch ganda. Form item: nama, jenis, harga jual, harga modal opsional, stok awal (hanya sparepart), status.
+- Stok Masuk: halaman form khusus (bukan dialog), tombol kembali ikon panah kotak di kiri H1 "Stok Masuk". Field: Sparepart, Jumlah, Harga modal satuan (opsional), Tanggal, Supplier (opsional), Catatan (opsional). Aksi: Batal + "Simpan Stok Masuk". Tanpa draft. Tabel riwayat stok masuk ringkas di bawah form.
+- Riwayat Transaksi: filter rentang tanggal, metode, status, pencarian nota/plat/nama; tabel dengan aksi Detail, Cetak Nota, Batalkan (danger, alasan wajib). Detail transaksi menampilkan item, pembayaran, kembalian, dan tombol Cetak.
+- Laporan: filter periode (Hari ini, 7 hari, Bulan ini, kustom); kartu ringkasan Penjualan, Estimasi Laba Kotor, Jumlah Transaksi, Rata-rata/transaksi; tabel breakdown per metode pembayaran dan item terjual; catatan estimasi laba memakai harga modal saat transaksi, item tanpa modal dihitung omit dan ditandai.
+- Akun: daftar pengguna dengan peran `Owner/Admin` atau `Kasir`, status aktif, aksi Edit / Nonaktifkan; tambah pengguna; tidak menghapus akun sendiri.
+- Pengaturan Bengkel: identitas bengkel (nama, alamat, telepon, footer nota), ambang stok menipis, format nomor nota, preferensi cetak; simpan dengan tombol primer.
+
+## 8. Layout Mobile POS
+
+- Token warna, tipografi, radius, dan semantik sama dengan web. Komponen gluestack-ui, ikon Lucide React Native.
+- Target sentuh ≥ 44 px; kontras luar ruangan; tinggi kontrol form 48 px; font 14–16 px.
+- **Login:** logo AutoPOS, field email/username + kata sandi, tombol primer "Masuk", tautan bantuan ke owner.
+- **Kasir / POS:** header nama kasir + shift; pencarian item; tab `Jasa` / `Sparepart`; daftar item dengan nama, harga, dan tombol **`+` rata kanan baris harga** (tombol bulat 36 px, aksen); item di keranjang menampilkan stepper `− qty +`. Bar keranjang bawah menampilkan jumlah item + total + tombol "Lanjut ke Pembayaran". Tombol "Pelanggan" membuka sheet **Pilih/Tambah Pelanggan & Kendaraan** dengan pencarian plat nomor/nama/HP; hasil menampilkan pelanggan + kendaraan; opsi "Tambah pelanggan baru" dan "Tambah kendaraan".
+- **Checkout:** ringkasan item ringkas, total, pilihan metode (Tunai, QRIS, Transfer, Kartu) sebagai segmented control; Tunai menampilkan input "Uang diterima" + saran nominal cepat + **Kembalian** real-time; metode non-tunai menampilkan field referensi opsional (4 digit terakhir kartu / nomor referensi transfer). Tombol primer "Bayar & Cetak Nota". Validasi uang diterima < total menampilkan error inline.
+- **Riwayat & Cari Plat Nomor:** pencarian plat nomor di atas; saat plat dipilih, tampil kartu kendaraan + timeline "Pernah dikerjakan" (tanggal, km, jasa, sparepart, total, kasir); daftar transaksi terbaru di bawahnya dengan filter tanggal sederhana.
+- **Nota Thermal:** pratinjau struk 58 mm (mono, tabular, font 12 px), berisi nama bengkel, alamat/telepon, nomor nota, tanggal, pelanggan, kendaraan/plat, daftar item + qty + subtotal, total, metode, tunai, kembalian, catatan, footer "Terima kasih". Aksi: Cetak Thermal (Bluetooth) dan Bagikan. Tidak ada data karangan/testimoni.
+
+## 9. Mobile ↔ Web Mapping
+
+| Kapabilitas | Web Back-Office | Mobile POS |
+|---|---|---|
+| Login | Ya | Ya |
+| Dashboard | Ya | Tidak |
+| Kasir/Checkout | Tidak | Ya |
+| Pelanggan & Kendaraan | Ya (CRUD + riwayat detail) | Ya (pilih/tambah cepat + cari plat) |
+| Katalog | Ya (CRUD) | Baca untuk kasir |
+| Stok Masuk | Ya | Tidak |
+| Riwayat + Cari Plat | Ya (global) | Ya (prioritas plat nomor) |
+| Laporan | Ya | Tidak |
+| Akun & Pengaturan | Ya | Tidak |
+| Nota | Cetak browser | Pratinjau thermal + cetak Bluetooth |
+
+## 10. Aksesibilitas
+
+- Fokus terlihat jelas (ring 2 px `--accent`) pada semua elemen interaktif; urutan tab logis.
+- Semua ikon dekoratif `aria-hidden`; tombol ikon-only punya `aria-label`.
+- Status tidak hanya bergantung warna: badge selalu berteks (Lunas, Void, Menipis, Habis).
+- Dialog/sheet memerangkap fokus, `Esc` menutup, fokus kembali ke pemicu.
+- Kontras target WCAG AA; area sentuh mobile ≥ 44 px; dukung `prefers-reduced-motion`.
+- Bahasa antarmuka: Indonesia konsisten; format Rupiah & tanggal Indonesia.
+
+## 11. Anti-SLOP Checklist (wajib lolos review)
+
+- [ ] Tidak ada `#6366f1`/indigo default atau gradient hero ungu-biru/cyan.
+- [ ] Tidak ada emoji sebagai ikon; seluruh ikon Lucide.
+- [ ] Tidak ada kartu dengan border kiri berwarna.
+- [ ] Tidak ada metrik karangan ("10x lebih cepat", "99.9% uptime") atau testimoni fiktif.
+- [ ] Tidak ada data ganda/placeholder lorem; satu set data contoh konsisten antar layar.
+- [ ] Tidak ada tombol "Simpan draft".
+- [ ] Aksi tabel borderless ikon + teks; danger untuk hapus/batal.
+- [ ] Breadcrumb hanya di topbar; tombol kembali ikon panah kotak di kiri H1 untuk form pages.
+- [ ] Tidak ada toggle switch di tabel status; status memakai badge.
+- [ ] Tinggi & font kontrol form seragam.
+- [ ] Light dan dark sama-sama diperiksa.
+
+## 12. Preview Interaktif
+
+- File: `docs/design-preview/index.html` (HTML + Tailwind, satu file mandiri).
+- Navigasi kiri: seluruh layar Web Back-Office dan Mobile POS dalam frame ponsel.
+- Header preview: toggle **Light / Dark**, petunjuk interaksi (tab Katalog, pencarian plat mobile, metode pembayaran + kembalian, tab kendaraan di detail pelanggan).
+- Preview bukan kode produksi; implementasi memakai shadcn/ui (web) dan gluestack-ui (mobile) dengan token yang sama.
+
+## 13. Handoff Implementasi
+
+- Web: Next.js App Router + shadcn/ui; pindahkan token ke `globals.css` sebagai CSS vars dan `tailwind.config.ts`; ikon `lucide-react`; empty state SVG small dari unDraw yang di-tint ke `--accent`.
+- Mobile: Expo + gluestack-ui; token yang sama dalam theme gluestack; `lucide-react-native`; cetak thermal via modul Bluetooth yang disepakati di spec.
+- Nama file/route mengikuti `docs/app-flow.md` dan kontrak API mengikuti `docs/api-contract.md` (POSA-120).

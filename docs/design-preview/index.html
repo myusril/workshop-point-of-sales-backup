@@ -1,0 +1,1964 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoPOS — Design Preview</title>
+<meta name="description" content="Preview desain AutoPOS — Web Back-Office dan Mobile POS untuk bengkel mobil.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root {
+    --bg: #F6F7F9; --surface: #FFFFFF; --surface-2: #F1F3F5;
+    --border: #E4E7EC; --border-strong: #CBD2DA;
+    --text: #0F172A; --text-muted: #667085;
+    --accent: #2563EB; --accent-hover: #1D4ED8; --accent-soft: #EFF6FF; --accent-contrast: #FFFFFF;
+    --success: #15803D; --success-soft: #ECFDF3;
+    --warn: #B45309; --warn-soft: #FFFBEB; --warn-border: #FDE68A;
+    --danger: #DC2626; --danger-hover: #B91C1C; --danger-soft: #FEF2F2;
+    --overlay: rgba(15, 23, 42, 0.45);
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-pop: 0 16px 40px rgba(15, 23, 42, 0.18);
+  }
+  [data-theme="dark"] {
+    --bg: #0B0F14; --surface: #11161D; --surface-2: #171D26;
+    --border: #232B36; --border-strong: #334155;
+    --text: #E6EAF0; --text-muted: #8A94A6;
+    --accent: #3B82F6; --accent-hover: #60A5FA; --accent-soft: #172554; --accent-contrast: #FFFFFF;
+    --success: #4ADE80; --success-soft: #0F2A1D;
+    --warn: #FBBF24; --warn-soft: #2A2110; --warn-border: #4D3B14;
+    --danger: #F87171; --danger-hover: #FCA5A5; --danger-soft: #2A1414;
+    --overlay: rgba(0, 0, 0, 0.6);
+    --shadow-card: none;
+    --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.45);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+    font-size: 14px; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-muted); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-card); }
+  .divider { border-top: 1px solid var(--border); }
+  .icon { width: 16px; height: 16px; flex: none; }
+  .icon-sm { width: 14px; height: 14px; flex: none; }
+  .icon-lg { width: 20px; height: 20px; flex: none; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 500; border: 1px solid transparent; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; white-space: nowrap; font-family: inherit; }
+  .btn:focus-visible, .input:focus-visible, .nav-item:focus-visible, .tab:focus-visible, .act:focus-visible, .iconbtn:focus-visible, .seg:focus-visible, .phone-plus:focus-visible, .quick:focus-visible, .vehicle-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn-primary { background: var(--accent); color: var(--accent-contrast); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface); border-color: var(--border); color: var(--text); }
+  .btn-secondary:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .btn-ghost { background: transparent; color: var(--text-muted); }
+  .btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+  .btn-danger { background: var(--danger); color: #FFFFFF; }
+  .btn-danger:hover { background: var(--danger-hover); }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .btn-sm { height: 34px; padding: 0 10px; font-size: 13px; border-radius: 9px; }
+  .iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); cursor: pointer; }
+  .iconbtn:hover { background: var(--surface-2); color: var(--text); }
+  .act { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+  .act:hover { background: var(--surface-2); color: var(--text); }
+  .act[disabled] { opacity: .4; cursor: not-allowed; }
+  .act-danger { color: var(--danger); }
+  .act-danger:hover { background: var(--danger-soft); color: var(--danger); }
+  .input { width: 100%; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); padding: 0 12px; font: inherit; font-size: 14px; }
+  .input::placeholder { color: var(--text-muted); }
+  .input:hover { border-color: var(--border-strong); }
+  .input[disabled] { background: var(--surface-2); color: var(--text-muted); cursor: not-allowed; }
+  .input-wrap { position: relative; }
+  .input-wrap .lead { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+  .input-wrap .lead-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; width: 16px; height: 16px; }
+  .input-wrap .with-lead { padding-left: 36px; }
+  .input-wrap .with-prefix { padding-left: 40px; }
+  .label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  .helper { font-size: 12px; color: var(--text-muted); }
+  .err-text { font-size: 12px; color: var(--danger); display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+  select.input { appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .badge-success { background: var(--success-soft); color: var(--success); }
+  .badge-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); }
+  .badge-danger { background: var(--danger-soft); color: var(--danger); }
+  .badge-info { background: var(--accent-soft); color: var(--accent); }
+  .badge-muted { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+  .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+  .nav-item { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 10px; color: var(--text-muted); font-size: 13.5px; font-weight: 500; cursor: pointer; border: 0; background: transparent; width: 100%; text-align: left; font-family: inherit; }
+  .nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .nav-item.active { background: var(--accent-soft); color: var(--accent); }
+  .nav-sub { padding-left: 34px; font-size: 13px; }
+  .nav-label { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding: 0 10px; margin-bottom: 6px; }
+  .table { width: 100%; border-collapse: collapse; }
+  .table th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); padding: 10px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .table td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 13.5px; }
+  .table tr:last-child td { border-bottom: 0; }
+  .table tbody tr:hover { background: var(--surface-2); }
+  .table .right { text-align: right; }
+  .plate { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
+  .tabbar { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border); gap: 2px; }
+  .tab { height: 32px; padding: 0 12px; border-radius: 8px; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+  .count { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); }
+  .tab.active .count { background: var(--accent-soft); color: var(--accent); }
+  .avatar { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; flex: none; }
+  .avatar-sm { width: 28px; height: 28px; font-size: 11px; }
+  .kpi-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); color: var(--text-muted); flex: none; }
+  .kpi-icon.warn { background: var(--warn-soft); color: var(--warn); }
+  .kpi-icon.accent { background: var(--accent-soft); color: var(--accent); }
+  .arrow-back { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; flex: none; }
+  .arrow-back:hover { background: var(--surface-2); }
+  .sidebar { width: 232px; flex: none; background: var(--surface); border-right: 1px solid var(--border); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .topbar { height: 56px; border-bottom: 1px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; position: sticky; top: 0; z-index: 20; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .page { padding: 24px; max-width: 1240px; }
+  .toast { position: fixed; right: 24px; bottom: 24px; z-index: 80; display: none; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-pop); font-size: 13px; }
+  .toast.show { display: flex; }
+  .phone-stage { padding: 28px 24px 40px; display: flex; justify-content: center; }
+  .phone { width: 390px; height: 840px; border-radius: 44px; border: 8px solid #1F2937; background: var(--bg); overflow: hidden; position: relative; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; }
+  [data-theme="dark"] .phone { border-color: #334155; }
+  .phone-status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 11.5px; font-weight: 600; color: var(--text); }
+  .phone-body { flex: 1; overflow-y: auto; position: relative; }
+  .phone-pad { padding: 0 16px; }
+  .mobile-screen { display: none; min-height: 100%; }
+  .mobile-screen.active { display: block; }
+  .m-input { height: 48px; font-size: 15px; }
+  .m-btn { height: 48px; font-size: 15px; border-radius: 12px; width: 100%; }
+  .phone-plus { width: 34px; height: 34px; border-radius: 999px; border: 0; background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+  .phone-plus:hover { background: var(--accent); color: #fff; }
+  .seg { flex: 1; height: 40px; border-radius: 9px; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .seg.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
+  .quick { height: 36px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .quick:hover { border-color: var(--accent); color: var(--accent); }
+  .sheet { position: absolute; inset: 0; z-index: 10; display: none; align-items: flex-end; background: var(--overlay); }
+  .sheet.open { display: flex; }
+  .sheet-panel { background: var(--surface); width: 100%; border-radius: 20px 20px 0 0; padding: 16px; max-height: 80%; overflow-y: auto; }
+  .receipt { background: #FFFFFF; color: #111827; width: 246px; margin: 0 auto; padding: 16px 14px; border-radius: 4px; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10.5px; line-height: 1.55; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+  .receipt .row { display: flex; justify-content: space-between; gap: 8px; }
+  .receipt .dash { border-top: 1px dashed #9CA3AF; margin: 8px 0; }
+  .bar-track { background: var(--surface-2); border-radius: 6px 6px 0 0; display: flex; align-items: flex-end; height: 120px; padding: 0 8px; gap: 10px; }
+  .bar { flex: 1; border-radius: 6px 6px 0 0; background: var(--border-strong); min-height: 6px; }
+  .bar.hot { background: var(--accent); }
+  .swatch { height: 44px; border-radius: 10px; border: 1px solid var(--border); }
+  .skeleton { background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; border-radius: 8px; height: 12px; }
+  @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+  .vehicle-tab { text-align: left; border-radius: 12px; padding: 16px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; }
+  .vehicle-tab:hover { border-color: var(--border-strong); }
+  .vehicle-tab.selected { border: 2px solid var(--accent); background: var(--accent-soft); }
+  @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+</style>
+</head>
+<body>
+<div class="flex min-h-screen">
+
+  <aside class="sidebar" aria-label="Navigasi preview">
+    <div class="flex items-center gap-2.5 px-5 h-14">
+      <span class="inline-flex items-center justify-center w-8 h-8 rounded-[10px] bg-[var(--accent)] text-white" aria-hidden="true">
+        <i data-lucide="wrench" class="w-[18px] h-[18px]"></i>
+      </span>
+      <span class="text-[17px] font-semibold tracking-[-0.02em]">AutoPOS</span>
+      <span class="ml-auto text-[10px] font-semibold tracking-[0.06em] uppercase muted border border-[var(--border)] rounded-md px-1.5 py-0.5">Preview</span>
+    </div>
+    <nav class="px-3 pb-6 space-y-5" aria-label="Daftar layar">
+      <div>
+        <p class="nav-label">Web Back-Office</p>
+        <div class="space-y-1">
+          <button type="button" class="nav-item" data-screen="web-login"><i data-lucide="log-in" class="icon"></i>Login Web</button>
+          <button type="button" class="nav-item active" data-screen="web-dashboard"><i data-lucide="layout-dashboard" class="icon"></i>Dashboard</button>
+          <button type="button" class="nav-item" data-screen="web-customers"><i data-lucide="users" class="icon"></i>Pelanggan &amp; Kendaraan</button>
+          <button type="button" class="nav-item nav-sub" data-screen="web-customer-detail"><i data-lucide="corner-down-right" class="icon-sm"></i>Detail Pelanggan</button>
+          <button type="button" class="nav-item" data-screen="web-catalog"><i data-lucide="package" class="icon"></i>Katalog</button>
+          <button type="button" class="nav-item" data-screen="web-stock-in"><i data-lucide="package-plus" class="icon"></i>Stok Masuk</button>
+          <button type="button" class="nav-item" data-screen="web-transactions"><i data-lucide="receipt-text" class="icon"></i>Riwayat Transaksi</button>
+          <button type="button" class="nav-item" data-screen="web-reports"><i data-lucide="chart-column" class="icon"></i>Laporan</button>
+          <button type="button" class="nav-item" data-screen="web-users"><i data-lucide="user-cog" class="icon"></i>Akun</button>
+          <button type="button" class="nav-item" data-screen="web-settings"><i data-lucide="settings" class="icon"></i>Pengaturan</button>
+        </div>
+      </div>
+      <div>
+        <p class="nav-label">Mobile POS</p>
+        <div class="space-y-1">
+          <button type="button" class="nav-item" data-screen="mobile-login"><i data-lucide="smartphone" class="icon"></i>Login</button>
+          <button type="button" class="nav-item" data-screen="mobile-pos"><i data-lucide="shopping-cart" class="icon"></i>Kasir / POS</button>
+          <button type="button" class="nav-item" data-screen="mobile-checkout"><i data-lucide="credit-card" class="icon"></i>Checkout</button>
+          <button type="button" class="nav-item" data-screen="mobile-history"><i data-lucide="search" class="icon"></i>Riwayat &amp; Plat</button>
+          <button type="button" class="nav-item" data-screen="mobile-nota"><i data-lucide="printer" class="icon"></i>Nota Thermal</button>
+        </div>
+      </div>
+      <div>
+        <p class="nav-label">Design</p>
+        <div class="space-y-1">
+          <button type="button" class="nav-item" data-screen="design-tokens"><i data-lucide="palette" class="icon"></i>Token &amp; Komponen</button>
+        </div>
+      </div>
+    </nav>
+  </aside>
+
+  <div class="flex-1 min-w-0">
+    <header class="topbar">
+      <nav class="flex items-center gap-2 text-[13px] muted" aria-label="Breadcrumb">
+        <span>AutoPOS</span>
+        <i data-lucide="chevron-right" class="icon-sm"></i>
+        <span id="crumb-section">Web Back-Office</span>
+        <i data-lucide="chevron-right" class="icon-sm"></i>
+        <span id="crumb-page" class="text-[var(--text)] font-medium">Dashboard</span>
+      </nav>
+      <div class="flex items-center gap-3">
+        <button type="button" class="iconbtn" id="theme-toggle" aria-label="Ganti mode terang atau gelap">
+          <i data-lucide="moon" class="icon" id="theme-icon"></i>
+        </button>
+        <div class="flex items-center gap-2">
+          <span class="avatar avatar-sm">AW</span>
+          <div class="leading-tight">
+            <p class="text-[12.5px] font-medium">Andi Wijaya</p>
+            <p class="text-[11px] muted">Owner/Admin</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="screen" data-section="web" data-name="Login Web" data-screen-id="web-login">
+      <div class="page">
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch min-h-[620px]">
+          <div class="card p-8 sm:p-10 flex flex-col justify-center">
+            <div class="flex items-center gap-2.5 mb-8">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded-[11px] bg-[var(--accent)] text-white" aria-hidden="true"><i data-lucide="wrench" class="icon-lg"></i></span>
+              <span class="text-[20px] font-semibold tracking-[-0.02em]">AutoPOS</span>
+            </div>
+            <h1 class="text-[24px] leading-8 font-semibold tracking-[-0.02em]">Masuk ke Back-Office</h1>
+            <p class="muted text-[13.5px] mt-1.5">Kelola pelanggan, katalog, stok, transaksi, dan laporan bengkel.</p>
+            <form class="mt-7 space-y-4 max-w-[380px]" action="#" method="post" id="web-login-form">
+              <div>
+                <label class="label" for="web-login-user">Username</label>
+                <input class="input" id="web-login-user" type="text" value="andi.owner" autocomplete="username">
+              </div>
+              <div>
+                <label class="label" for="web-login-pass">Kata Sandi</label>
+                <div class="input-wrap">
+                  <input class="input pr-12" id="web-login-pass" type="password" value="owner2026" autocomplete="current-password">
+                  <button type="button" class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 inline-flex items-center justify-center rounded-lg muted" aria-label="Tampilkan kata sandi"><i data-lucide="eye" class="icon"></i></button>
+                </div>
+              </div>
+              <div class="flex items-center justify-between">
+                <label class="flex items-center gap-2 text-[13px] muted"><input type="checkbox" checked class="w-4 h-4 accent-[var(--accent)]">Ingat saya</label>
+                <button type="button" class="text-[13px] font-medium text-[var(--accent)]">Lupa kata sandi?</button>
+              </div>
+              <button type="submit" class="btn btn-primary w-full h-11"><i data-lucide="log-in" class="icon"></i>Masuk</button>
+            </form>
+            <p class="helper mt-6 max-w-[380px]">Akses dibatasi berdasarkan peran. Kasir menggunakan Mobile POS; Owner/Admin mengelola Back-Office dan pengguna.</p>
+          </div>
+          <div class="rounded-[14px] border border-[var(--border)] bg-[var(--surface-2)] p-8 sm:p-10 flex flex-col justify-center">
+            <span class="badge badge-info self-start">Bengkel Maju Jaya</span>
+            <h2 class="text-[20px] leading-7 font-semibold tracking-[-0.01em] mt-4">Satu tempat untuk operasional bengkel harian.</h2>
+            <ul class="mt-6 space-y-4 text-[13.5px]">
+              <li class="flex items-start gap-3"><span class="kpi-icon accent"><i data-lucide="users" class="icon"></i></span><span><span class="block font-medium">Pelanggan &amp; Kendaraan</span><span class="block muted text-[12.5px]">Cari cepat lewat plat nomor, nama, atau no. HP dan lihat riwayat per kendaraan.</span></span></li>
+              <li class="flex items-start gap-3"><span class="kpi-icon"><i data-lucide="package" class="icon"></i></span><span><span class="block font-medium">Katalog &amp; Stok</span><span class="block muted text-[12.5px]">Jasa tanpa stok, sparepart dengan stok otomatis dan peringatan menipis.</span></span></li>
+              <li class="flex items-start gap-3"><span class="kpi-icon"><i data-lucide="chart-column" class="icon"></i></span><span><span class="block font-medium">Laporan Sederhana</span><span class="block muted text-[12.5px]">Penjualan harian dan estimasi laba kotor dari harga modal opsional.</span></span></li>
+            </ul>
+            <p class="text-[12px] muted mt-8">Butuh akun? Hubungi Owner/Admin bengkel Anda.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen active" data-section="web" data-name="Dashboard" data-screen-id="web-dashboard">
+      <div class="page">
+        <div class="flex items-start justify-between gap-4 mb-5">
+          <div>
+            <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Dashboard</h1>
+            <p class="muted text-[13px] mt-1">Ringkasan operasional Bengkel Maju Jaya · Selasa, 22 Desember 2026</p>
+          </div>
+          <button type="button" class="btn btn-primary" data-goto="mobile-pos"><i data-lucide="plus" class="icon"></i>Transaksi Baru</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+          <div class="card p-5">
+            <div class="flex items-center justify-between">
+              <p class="text-[12.5px] font-medium muted">Penjualan Hari Ini</p>
+              <span class="kpi-icon accent"><i data-lucide="wallet" class="icon"></i></span>
+            </div>
+            <p class="num text-[28px] leading-9 font-bold tracking-[-0.02em] mt-3">Rp 3.490.000</p>
+            <p class="text-[12px] muted mt-1">14 transaksi lunas · sejak 00:00</p>
+          </div>
+          <div class="card p-5">
+            <div class="flex items-center justify-between">
+              <p class="text-[12.5px] font-medium muted">Jumlah Transaksi</p>
+              <span class="kpi-icon"><i data-lucide="receipt-text" class="icon"></i></span>
+            </div>
+            <p class="num text-[28px] leading-9 font-bold tracking-[-0.02em] mt-3">14</p>
+            <p class="text-[12px] muted mt-1">Semua lunas · 0 void</p>
+          </div>
+          <div class="card p-5">
+            <div class="flex items-center justify-between">
+              <p class="text-[12.5px] font-medium muted">Sparepart Stok Menipis</p>
+              <span class="kpi-icon warn"><i data-lucide="triangle-alert" class="icon"></i></span>
+            </div>
+            <p class="num text-[28px] leading-9 font-bold tracking-[-0.02em] mt-3">3</p>
+            <p class="text-[12px] muted mt-1">Ambang menipis: stok ≤ 5</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <div class="card xl:col-span-2 overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4">
+              <h2 class="text-[15px] font-semibold">Transaksi Terbaru</h2>
+              <button type="button" class="act" data-goto="web-transactions">Lihat semua<i data-lucide="arrow-right" class="icon-sm"></i></button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr><th>Nota</th><th>Pelanggan</th><th>Kendaraan</th><th>Metode</th><th class="right">Total</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="mono text-[12px] muted">INV-20261222-014</td>
+                    <td class="font-medium">Budi Santoso</td>
+                    <td><span class="plate mono">B 1234 KJT</span></td>
+                    <td>Tunai</td><td class="right num font-semibold">Rp 295.000</td>
+                    <td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                  </tr>
+                  <tr>
+                    <td class="mono text-[12px] muted">INV-20261222-013</td>
+                    <td class="font-medium">Siti Rahma</td>
+                    <td><span class="plate mono">D 8890 XYZ</span></td>
+                    <td>QRIS</td><td class="right num font-semibold">Rp 420.000</td>
+                    <td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                  </tr>
+                  <tr>
+                    <td class="mono text-[12px] muted">INV-20261222-012</td>
+                    <td class="font-medium">Agus Pratama</td>
+                    <td><span class="plate mono">B 4521 FGH</span></td>
+                    <td>Tunai</td><td class="right num font-semibold">Rp 1.245.000</td>
+                    <td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                  </tr>
+                  <tr>
+                    <td class="mono text-[12px] muted">INV-20261222-011</td>
+                    <td class="font-medium">Dewi Lestari</td>
+                    <td><span class="plate mono">B 7766 TYU</span></td>
+                    <td>Transfer</td><td class="right num font-semibold">Rp 310.000</td>
+                    <td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                  </tr>
+                  <tr>
+                    <td class="mono text-[12px] muted">INV-20261222-010</td>
+                    <td class="font-medium">Rudi Hartono</td>
+                    <td><span class="plate mono">F 2109 KL</span></td>
+                    <td>Kartu</td><td class="right num font-semibold">Rp 620.000</td>
+                    <td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4">
+              <h2 class="text-[15px] font-semibold">Stok Menipis</h2>
+              <span class="badge badge-warn">3 item</span>
+            </div>
+            <div class="px-5 pb-2 space-y-1">
+              <div class="flex items-center justify-between py-2.5 border-b border-[var(--border)]">
+                <div><p class="text-[13.5px] font-medium">Kampas Rem Depan</p><p class="text-[11.5px] muted">Sparepart · Rp 145.000</p></div>
+                <span class="badge badge-warn">Sisa 6</span>
+              </div>
+              <div class="flex items-center justify-between py-2.5 border-b border-[var(--border)]">
+                <div><p class="text-[13.5px] font-medium">Busi Iridium</p><p class="text-[11.5px] muted">Sparepart · Rp 85.000</p></div>
+                <span class="badge badge-warn">Sisa 4</span>
+              </div>
+              <div class="flex items-center justify-between py-2.5">
+                <div><p class="text-[13.5px] font-medium">Aki 12V 45Ah</p><p class="text-[11.5px] muted">Sparepart · Rp 620.000</p></div>
+                <span class="badge badge-warn">Sisa 3</span>
+              </div>
+            </div>
+            <div class="px-5 pb-5 pt-2">
+              <button type="button" class="btn btn-secondary w-full" data-goto="web-stock-in"><i data-lucide="package-plus" class="icon"></i>Catat Stok Masuk</button>
+            </div>
+            <div class="divider px-5 py-3 flex items-center justify-between">
+              <span class="text-[12px] muted">Filter Udara habis</span>
+              <button type="button" class="act act-danger" data-goto="web-catalog">Lihat katalog<i data-lucide="arrow-up-right" class="icon-sm"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="web" data-name="Pelanggan & Kendaraan" data-screen-id="web-customers">
+      <div class="page">
+        <div class="flex items-start justify-between gap-4 mb-5">
+          <div>
+            <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Pelanggan &amp; Kendaraan</h1>
+            <p class="muted text-[13px] mt-1">12 pelanggan · 15 kendaraan terdaftar</p>
+          </div>
+          <button type="button" class="btn btn-primary"><i data-lucide="user-plus" class="icon"></i>Tambah Pelanggan</button>
+        </div>
+        <div class="card overflow-hidden">
+          <div class="flex flex-wrap items-center gap-3 px-5 py-4">
+            <div class="input-wrap flex-1 min-w-[260px] max-w-[420px]">
+              <i data-lucide="search" class="lead-icon"></i>
+              <input class="input with-lead" type="search" placeholder="Cari plat nomor, nama, atau no. HP…" aria-label="Cari pelanggan atau kendaraan">
+            </div>
+            <p class="text-[12px] muted ml-auto">Pencarian mencakup plat nomor, nama, dan nomor HP</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead>
+                <tr><th>Pelanggan</th><th>Kendaraan</th><th>Pekerjaan Terakhir</th><th class="right">Total Belanja</th><th>Aksi</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><div class="flex items-center gap-3"><span class="avatar">BS</span><div><p class="font-medium">Budi Santoso</p><p class="text-[12px] muted num">0812-3456-7890</p></div></div></td>
+                  <td><div class="flex flex-col gap-1 items-start"><span class="plate mono">B 1234 KJT</span><span class="text-[12px] muted">Toyota Avanza 2019 · 2 kendaraan</span></div></td>
+                  <td>12 Des 2026 <span class="muted">· Ganti oli &amp; servis rem</span></td>
+                  <td class="right num font-semibold">Rp 1.482.000</td>
+                  <td><button type="button" class="act" data-goto="web-customer-detail"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button></td>
+                </tr>
+                <tr>
+                  <td><div class="flex items-center gap-3"><span class="avatar">SR</span><div><p class="font-medium">Siti Rahma</p><p class="text-[12px] muted num">0857-1122-3344</p></div></div></td>
+                  <td><div class="flex flex-col gap-1 items-start"><span class="plate mono">D 8890 XYZ</span><span class="text-[12px] muted">Honda Brio 2020</span></div></td>
+                  <td>22 Des 2026 <span class="muted">· Tune up mesin</span></td>
+                  <td class="right num font-semibold">Rp 495.000</td>
+                  <td><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button></td>
+                </tr>
+                <tr>
+                  <td><div class="flex items-center gap-3"><span class="avatar">AP</span><div><p class="font-medium">Agus Pratama</p><p class="text-[12px] muted num">0813-9988-7766</p></div></div></td>
+                  <td><div class="flex flex-col gap-1 items-start"><span class="plate mono">B 4521 FGH</span><span class="text-[12px] muted">Mitsubishi Xpander 2022</span></div></td>
+                  <td>22 Des 2026 <span class="muted">· Servis AC &amp; aki</span></td>
+                  <td class="right num font-semibold">Rp 1.245.000</td>
+                  <td><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button></td>
+                </tr>
+                <tr>
+                  <td><div class="flex items-center gap-3"><span class="avatar">DL</span><div><p class="font-medium">Dewi Lestari</p><p class="text-[12px] muted num">0821-2233-4455</p></div></div></td>
+                  <td><div class="flex flex-col gap-1 items-start"><span class="plate mono">B 7766 TYU</span><span class="text-[12px] muted">Yamaha NMAX 2023</span></div></td>
+                  <td>22 Des 2026 <span class="muted">· Ganti oli &amp; busi</span></td>
+                  <td class="right num font-semibold">Rp 310.000</td>
+                  <td><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button></td>
+                </tr>
+                <tr>
+                  <td><div class="flex items-center gap-3"><span class="avatar">RH</span><div><p class="font-medium">Rudi Hartono</p><p class="text-[12px] muted num">0819-7766-5544</p></div></div></td>
+                  <td><div class="flex flex-col gap-1 items-start"><span class="plate mono">F 2109 KL</span><span class="text-[12px] muted">Toyota Fortuner 2018</span></div></td>
+                  <td>22 Des 2026 <span class="muted">· Ganti aki</span></td>
+                  <td class="right num font-semibold">Rp 620.000</td>
+                  <td><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="flex items-center justify-between px-5 py-3.5 divider">
+            <p class="text-[12px] muted">Menampilkan 5 dari 12 pelanggan</p>
+            <div class="flex gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" disabled>Sebelumnya</button>
+              <button type="button" class="btn btn-secondary btn-sm">Berikutnya</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="web" data-name="Detail Pelanggan" data-screen-id="web-customer-detail">
+      <div class="page">
+        <div class="flex items-start justify-between gap-4 mb-5">
+          <div class="flex items-start gap-3">
+            <button type="button" class="arrow-back" aria-label="Kembali ke daftar pelanggan" data-goto="web-customers"><i data-lucide="square-arrow-left" class="icon"></i></button>
+            <div>
+              <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Budi Santoso</h1>
+              <p class="muted text-[13px] mt-1">Pelanggan sejak 4 Feb 2025 · <span class="num">0812-3456-7890</span> · Jl. Kenanga No. 12, Jakarta Timur</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary"><i data-lucide="pencil" class="icon"></i>Edit Pelanggan</button>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <div class="xl:col-span-2 space-y-4">
+            <div class="card overflow-hidden">
+              <div class="flex items-center justify-between px-5 py-4">
+                <h2 class="text-[15px] font-semibold">Kendaraan <span class="muted font-normal">(2)</span></h2>
+                <button type="button" class="act"><i data-lucide="plus" class="icon-sm"></i>Tambah Kendaraan</button>
+              </div>
+              <div class="px-5 pb-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" class="vehicle-tab selected" data-vehicle-tab="avanza" aria-pressed="true">
+                  <span class="flex items-start justify-between gap-2">
+                    <span class="plate mono">B 1234 KJT</span>
+                    <i data-lucide="check-circle-2" class="icon text-[var(--accent)]"></i>
+                  </span>
+                  <span class="block text-[14px] font-semibold mt-2.5">Toyota Avanza 2019</span>
+                  <span class="block text-[12px] muted mt-0.5">Silver · 68.400 km · Servis terakhir 12 Des 2026</span>
+                </button>
+                <button type="button" class="vehicle-tab" data-vehicle-tab="beat" aria-pressed="false">
+                  <span class="flex items-start justify-between gap-2">
+                    <span class="plate mono">D 5678 AB</span>
+                    <i data-lucide="circle" class="icon muted"></i>
+                  </span>
+                  <span class="block text-[14px] font-semibold mt-2.5">Honda Beat 2021</span>
+                  <span class="block text-[12px] muted mt-0.5">Hitam · 21.150 km · Servis terakhir 20 Jan 2026</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="card overflow-hidden">
+              <div class="flex items-center justify-between gap-3 px-5 py-4">
+                <div>
+                  <h2 class="text-[15px] font-semibold">Riwayat Belanja &amp; Pengerjaan</h2>
+                  <p class="text-[12px] muted mt-0.5" id="history-subtitle">B 1234 KJT · Toyota Avanza 2019 · 3 kunjungan</p>
+                </div>
+                <span class="badge badge-info" id="history-total">Total Rp 1.390.000</span>
+              </div>
+              <div class="px-5 pb-2" data-vehicle-panel="avanza">
+                <div class="border-l-2 border-[var(--border)] pl-4 pb-5 relative">
+                  <span class="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full bg-[var(--accent)] ring-4 ring-[var(--surface)]"></span>
+                  <div class="flex flex-wrap items-center gap-2 justify-between">
+                    <div class="flex items-center gap-2">
+                      <p class="text-[13.5px] font-semibold">12 Des 2026 · 14:32</p>
+                      <span class="badge badge-muted mono">INV-20261212-021</span>
+                      <span class="badge badge-success">Lunas</span>
+                    </div>
+                    <p class="num font-semibold">Rp 295.000</p>
+                  </div>
+                  <p class="text-[12px] muted mt-1">68.400 km · Kasir: Rina Marlina · Tunai · Catatan: servis rutin 10.000 km</p>
+                  <ul class="mt-2.5 space-y-1 text-[13px]">
+                    <li class="flex justify-between gap-4"><span>Jasa — Ganti Oli Mesin</span><span class="num muted">Rp 75.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Jasa — Servis Rem Depan</span><span class="num muted">Rp 120.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Sparepart — Filter Oli <span class="muted">×1</span></span><span class="num muted">Rp 35.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Sparepart — Oli Mesin 10W-40 1L <span class="muted">×1</span></span><span class="num muted">Rp 65.000</span></li>
+                  </ul>
+                </div>
+                <div class="border-l-2 border-[var(--border)] pl-4 pb-5 relative">
+                  <span class="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full bg-[var(--border-strong)] ring-4 ring-[var(--surface)]"></span>
+                  <div class="flex flex-wrap items-center gap-2 justify-between">
+                    <div class="flex items-center gap-2">
+                      <p class="text-[13.5px] font-semibold">3 Nov 2026 · 10:15</p>
+                      <span class="badge badge-muted mono">INV-20261103-009</span>
+                      <span class="badge badge-success">Lunas</span>
+                    </div>
+                    <p class="num font-semibold">Rp 420.000</p>
+                  </div>
+                  <p class="text-[12px] muted mt-1">61.200 km · Kasir: Rina Marlina · QRIS</p>
+                  <ul class="mt-2.5 space-y-1 text-[13px]">
+                    <li class="flex justify-between gap-4"><span>Jasa — Servis Rem Depan</span><span class="num muted">Rp 120.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Sparepart — Kampas Rem Depan <span class="muted">×1</span></span><span class="num muted">Rp 145.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Sparepart — Filter Udara <span class="muted">×1</span></span><span class="num muted">Rp 55.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Sparepart — Busi Iridium <span class="muted">×1</span></span><span class="num muted">Rp 85.000</span></li>
+                  </ul>
+                </div>
+                <div class="border-l-2 border-transparent pl-4 pb-3 relative">
+                  <span class="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full bg-[var(--border-strong)] ring-4 ring-[var(--surface)]"></span>
+                  <div class="flex flex-wrap items-center gap-2 justify-between">
+                    <div class="flex items-center gap-2">
+                      <p class="text-[13.5px] font-semibold">12 Okt 2026 · 09:40</p>
+                      <span class="badge badge-muted mono">INV-20261012-004</span>
+                      <span class="badge badge-success">Lunas</span>
+                    </div>
+                    <p class="num font-semibold">Rp 675.000</p>
+                  </div>
+                  <p class="text-[12px] muted mt-1">58.900 km · Kasir: Dedi Kurniawan · Transfer</p>
+                  <ul class="mt-2.5 space-y-1 text-[13px]">
+                    <li class="flex justify-between gap-4"><span>Jasa — Tune Up Mesin</span><span class="num muted">Rp 250.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Sparepart — Oli Mesin 10W-40 1L <span class="muted">×4</span></span><span class="num muted">Rp 260.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Sparepart — Filter Oli <span class="muted">×1</span></span><span class="num muted">Rp 35.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Sparepart — Busi Iridium <span class="muted">×1</span></span><span class="num muted">Rp 85.000</span></li>
+                  </ul>
+                </div>
+              </div>
+              <div class="px-5 pb-5 hidden" data-vehicle-panel="beat">
+                <div class="border-l-2 border-transparent pl-4 relative">
+                  <span class="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full bg-[var(--border-strong)] ring-4 ring-[var(--surface)]"></span>
+                  <div class="flex flex-wrap items-center gap-2 justify-between">
+                    <div class="flex items-center gap-2">
+                      <p class="text-[13.5px] font-semibold">20 Jan 2026 · 11:05</p>
+                      <span class="badge badge-muted mono">INV-20260120-007</span>
+                      <span class="badge badge-success">Lunas</span>
+                    </div>
+                    <p class="num font-semibold">Rp 92.000</p>
+                  </div>
+                  <p class="text-[12px] muted mt-1">21.150 km · Kasir: Rina Marlina · Tunai</p>
+                  <ul class="mt-2.5 space-y-1 text-[13px]">
+                    <li class="flex justify-between gap-4"><span>Jasa — Ganti Oli Mesin</span><span class="num muted">Rp 75.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Sparepart — Filter Oli <span class="muted">×1</span></span><span class="num muted">Rp 35.000</span></li>
+                    <li class="flex justify-between gap-4"><span>Diskon</span><span class="num muted">− Rp 18.000</span></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div class="card p-5">
+              <h2 class="text-[15px] font-semibold mb-3">Ringkasan Pelanggan</h2>
+              <dl class="space-y-3 text-[13px]">
+                <div class="flex justify-between gap-3"><dt class="muted">Total belanja</dt><dd class="num font-semibold">Rp 1.482.000</dd></div>
+                <div class="flex justify-between gap-3"><dt class="muted">Total kunjungan</dt><dd class="num font-medium">4 transaksi</dd></div>
+                <div class="flex justify-between gap-3"><dt class="muted">Kendaraan</dt><dd class="font-medium">2</dd></div>
+                <div class="flex justify-between gap-3"><dt class="muted">Kunjungan terakhir</dt><dd class="font-medium">12 Des 2026</dd></div>
+              </dl>
+              <div class="divider mt-4 pt-4">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.04em] muted mb-2">Catatan</p>
+                <p class="text-[13px]">Preferensi oli mesin 10W-40. Minta konfirmasi via WhatsApp sebelum pekerjaan tambahan.</p>
+              </div>
+            </div>
+            <div class="card p-5">
+              <h2 class="text-[15px] font-semibold mb-1">Kontak</h2>
+              <p class="text-[13px] muted">Cari cepat berdasarkan nama, nomor HP, atau plat nomor dari halaman daftar pelanggan.</p>
+              <button type="button" class="btn btn-secondary w-full mt-4"><i data-lucide="phone" class="icon"></i>Hubungi via WhatsApp</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="web" data-name="Katalog" data-screen-id="web-catalog">
+      <div class="page">
+        <div class="flex items-start justify-between gap-4 mb-5">
+          <div>
+            <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Katalog Jasa &amp; Sparepart</h1>
+            <p class="muted text-[13px] mt-1">Kelola item yang dijual di kasir. Jasa tanpa stok, sparepart dengan stok integer.</p>
+          </div>
+          <button type="button" class="btn btn-primary"><i data-lucide="plus" class="icon"></i>Tambah Item</button>
+        </div>
+        <div class="card overflow-hidden">
+          <div class="flex flex-wrap items-center gap-3 px-5 py-4">
+            <div class="tabbar" role="tablist" aria-label="Filter jenis item">
+              <button type="button" class="tab active" role="tab" aria-selected="true" data-catalog-filter="all">Semua <span class="count">11</span></button>
+              <button type="button" class="tab" role="tab" aria-selected="false" data-catalog-filter="service">Jasa <span class="count">5</span></button>
+              <button type="button" class="tab" role="tab" aria-selected="false" data-catalog-filter="part">Sparepart <span class="count">6</span></button>
+            </div>
+            <div class="input-wrap flex-1 min-w-[220px] max-w-[320px]">
+              <i data-lucide="search" class="lead-icon"></i>
+              <input class="input with-lead" type="search" placeholder="Cari nama item…" aria-label="Cari item katalog" id="catalog-search">
+            </div>
+            <p class="text-[12px] muted ml-auto">Harga modal opsional · dipakai untuk estimasi laba kotor</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="table" id="catalog-table">
+              <thead>
+                <tr><th>Nama Item</th><th>Jenis</th><th class="right">Harga Jual</th><th class="right">Harga Modal</th><th class="right">Stok</th><th>Status</th><th>Aksi</th></tr>
+              </thead>
+              <tbody>
+                <tr data-type="service" data-name="Ganti Oli Mesin">
+                  <td><p class="font-medium">Ganti Oli Mesin</p><p class="text-[12px] muted">Jasa · estimasi 20 menit</p></td>
+                  <td><span class="badge badge-info">Jasa</span></td>
+                  <td class="right num font-semibold">Rp 75.000</td><td class="right muted">—</td><td class="right muted">—</td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr data-type="part" data-name="Filter Oli">
+                  <td><p class="font-medium">Filter Oli</p><p class="text-[12px] muted">Sparepart · OEM</p></td>
+                  <td><span class="badge badge-muted">Sparepart</span></td>
+                  <td class="right num font-semibold">Rp 35.000</td><td class="right num muted">Rp 22.000</td><td class="right num">24</td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr data-type="part" data-name="Oli Mesin 10W-40 1L">
+                  <td><p class="font-medium">Oli Mesin 10W-40 1L</p><p class="text-[12px] muted">Sparepart · pelumas</p></td>
+                  <td><span class="badge badge-muted">Sparepart</span></td>
+                  <td class="right num font-semibold">Rp 65.000</td><td class="right num muted">Rp 48.000</td><td class="right num">18</td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr data-type="service" data-name="Servis Rem Depan">
+                  <td><p class="font-medium">Servis Rem Depan</p><p class="text-[12px] muted">Jasa · estimasi 45 menit</p></td>
+                  <td><span class="badge badge-info">Jasa</span></td>
+                  <td class="right num font-semibold">Rp 120.000</td><td class="right muted">—</td><td class="right muted">—</td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr data-type="part" data-name="Kampas Rem Depan">
+                  <td><p class="font-medium">Kampas Rem Depan</p><p class="text-[12px] muted">Sparepart · OEM</p></td>
+                  <td><span class="badge badge-muted">Sparepart</span></td>
+                  <td class="right num font-semibold">Rp 145.000</td><td class="right num muted">Rp 98.000</td><td class="right"><span class="badge badge-warn">Sisa 6</span></td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr data-type="part" data-name="Busi Iridium">
+                  <td><p class="font-medium">Busi Iridium</p><p class="text-[12px] muted">Sparepart · ignition</p></td>
+                  <td><span class="badge badge-muted">Sparepart</span></td>
+                  <td class="right num font-semibold">Rp 85.000</td><td class="right num muted">Rp 52.000</td><td class="right"><span class="badge badge-warn">Sisa 4</span></td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr data-type="part" data-name="Aki 12V 45Ah">
+                  <td><p class="font-medium">Aki 12V 45Ah</p><p class="text-[12px] muted">Sparepart · baterai</p></td>
+                  <td><span class="badge badge-muted">Sparepart</span></td>
+                  <td class="right num font-semibold">Rp 620.000</td><td class="right num muted">Rp 510.000</td><td class="right"><span class="badge badge-warn">Sisa 3</span></td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr data-type="part" data-name="Filter Udara">
+                  <td><p class="font-medium">Filter Udara</p><p class="text-[12px] muted">Sparepart · tanpa harga modal</p></td>
+                  <td><span class="badge badge-muted">Sparepart</span></td>
+                  <td class="right num font-semibold">Rp 55.000</td><td class="right muted">—</td><td class="right"><span class="badge badge-danger">Habis</span></td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr data-type="service" data-name="Tune Up Mesin">
+                  <td><p class="font-medium">Tune Up Mesin</p><p class="text-[12px] muted">Jasa · estimasi 90 menit</p></td>
+                  <td><span class="badge badge-info">Jasa</span></td>
+                  <td class="right num font-semibold">Rp 250.000</td><td class="right muted">—</td><td class="right muted">—</td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr data-type="service" data-name="Ganti Kampas Kopling">
+                  <td><p class="font-medium">Ganti Kampas Kopling</p><p class="text-[12px] muted">Jasa · estimasi 120 menit</p></td>
+                  <td><span class="badge badge-info">Jasa</span></td>
+                  <td class="right num font-semibold">Rp 150.000</td><td class="right muted">—</td><td class="right muted">—</td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr data-type="service" data-name="Servis AC Mobil">
+                  <td><p class="font-medium">Servis AC Mobil</p><p class="text-[12px] muted">Jasa · estimasi 60 menit</p></td>
+                  <td><span class="badge badge-info">Jasa</span></td>
+                  <td class="right num font-semibold">Rp 200.000</td><td class="right muted">—</td><td class="right muted">—</td>
+                  <td><span class="badge badge-muted">Nonaktif</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Aktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="px-5 py-3.5 divider flex items-center justify-between">
+            <p class="text-[12px] muted" id="catalog-count">Menampilkan 11 dari 11 item</p>
+            <p class="text-[12px] muted">Stok otomatis berkurang saat transaksi sparepart tersimpan</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="web" data-name="Stok Masuk" data-screen-id="web-stock-in">
+      <div class="page">
+        <div class="flex items-start gap-3 mb-5">
+          <button type="button" class="arrow-back mt-0.5" aria-label="Kembali ke katalog" data-goto="web-catalog"><i data-lucide="square-arrow-left" class="icon"></i></button>
+          <div>
+            <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Stok Masuk</h1>
+            <p class="muted text-[13px] mt-1">Catat penambahan stok sparepart dari supplier.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <form class="card p-5 xl:col-span-2" action="#" method="post">
+            <h2 class="text-[15px] font-semibold mb-4">Detail Penerimaan</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="sm:col-span-2">
+                <label class="label" for="stock-part">Sparepart</label>
+                <select class="input" id="stock-part">
+                  <option selected>Kampas Rem Depan — stok saat ini 6</option>
+                  <option>Busi Iridium — stok saat ini 4</option>
+                  <option>Aki 12V 45Ah — stok saat ini 3</option>
+                  <option>Filter Udara — stok saat ini 0</option>
+                  <option>Filter Oli — stok saat ini 24</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="stock-qty">Jumlah Masuk</label>
+                <input class="input num" id="stock-qty" type="number" value="10" min="1" inputmode="numeric">
+                <p class="helper mt-1.5">Stok akhir setelah simpan: 16 unit.</p>
+              </div>
+              <div>
+                <label class="label" for="stock-cost">Harga Modal Satuan <span class="muted font-normal">(opsional)</span></label>
+                <div class="input-wrap">
+                  <span class="lead">Rp</span>
+                  <input class="input with-prefix num" id="stock-cost" type="text" value="98.000" inputmode="numeric">
+                </div>
+                <p class="helper mt-1.5">Dipakai untuk estimasi laba kotor.</p>
+              </div>
+              <div>
+                <label class="label" for="stock-date">Tanggal Masuk</label>
+                <input class="input" id="stock-date" type="date" value="2026-12-22">
+              </div>
+              <div>
+                <label class="label" for="stock-supplier">Supplier <span class="muted font-normal">(opsional)</span></label>
+                <input class="input" id="stock-supplier" type="text" value="PT Sumber Sparepart">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="stock-note">Catatan <span class="muted font-normal">(opsional)</span></label>
+                <textarea class="input py-2.5 h-auto" id="stock-note" rows="3">Pembelian rutin mingguan, faktur belum diterima.</textarea>
+              </div>
+            </div>
+            <div class="divider mt-5 pt-4 flex items-center justify-end gap-2">
+              <button type="button" class="btn btn-secondary" data-goto="web-catalog">Batal</button>
+              <button type="submit" class="btn btn-primary" data-toast="Stok masuk tersimpan. Stok Kampas Rem Depan menjadi 16."><i data-lucide="check" class="icon"></i>Simpan Stok Masuk</button>
+            </div>
+          </form>
+
+          <div class="space-y-4">
+            <div class="card p-5">
+              <h2 class="text-[15px] font-semibold mb-2">Ringkasan</h2>
+              <dl class="space-y-2.5 text-[13px]">
+                <div class="flex justify-between gap-3"><dt class="muted">Sparepart</dt><dd class="font-medium">Kampas Rem Depan</dd></div>
+                <div class="flex justify-between gap-3"><dt class="muted">Stok saat ini</dt><dd class="num">6</dd></div>
+                <div class="flex justify-between gap-3"><dt class="muted">Masuk</dt><dd class="num">+10</dd></div>
+                <div class="flex justify-between gap-3"><dt class="muted">Stok akhir</dt><dd class="num font-semibold">16</dd></div>
+                <div class="divider pt-2.5 flex justify-between gap-3"><dt class="muted">Nilai pembelian</dt><dd class="num font-semibold">Rp 980.000</dd></div>
+              </dl>
+            </div>
+            <div class="card p-5">
+              <div class="flex items-start gap-3">
+                <span class="kpi-icon warn"><i data-lucide="info" class="icon"></i></span>
+                <p class="text-[12.5px] muted">Stok masuk tidak mengubah harga jual. Ubah harga jual di menu Katalog bila diperlukan. Form ini tidak memiliki tombol draft — simpan hanya bila barang sudah diterima.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden mt-4">
+          <div class="px-5 py-4"><h2 class="text-[15px] font-semibold">Riwayat Stok Masuk Terbaru</h2></div>
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Tanggal</th><th>Sparepart</th><th class="right">Jumlah</th><th class="right">Harga Modal</th><th>Supplier</th><th>Petugas</th></tr></thead>
+              <tbody>
+                <tr><td>18 Des 2026</td><td class="font-medium">Oli Mesin 10W-40 1L</td><td class="right num">+12</td><td class="right num">Rp 48.000</td><td>PT Sumber Sparepart</td><td>Andi Wijaya</td></tr>
+                <tr><td>15 Des 2026</td><td class="font-medium">Filter Oli</td><td class="right num">+20</td><td class="right num">Rp 22.000</td><td>PT Sumber Sparepart</td><td>Andi Wijaya</td></tr>
+                <tr><td>11 Des 2026</td><td class="font-medium">Busi Iridium</td><td class="right num">+8</td><td class="right num">Rp 52.000</td><td>CV Jaya Motor</td><td>Andi Wijaya</td></tr>
+                <tr><td>6 Des 2026</td><td class="font-medium">Kampas Rem Depan</td><td class="right num">+6</td><td class="right num">Rp 98.000</td><td>CV Jaya Motor</td><td>Andi Wijaya</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="web" data-name="Riwayat Transaksi" data-screen-id="web-transactions">
+      <div class="page">
+        <div class="flex items-start justify-between gap-4 mb-5">
+          <div>
+            <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Riwayat Transaksi</h1>
+            <p class="muted text-[13px] mt-1">Semua transaksi kasir beserta status pembayaran dan nota.</p>
+          </div>
+          <button type="button" class="btn btn-secondary"><i data-lucide="download" class="icon"></i>Ekspor CSV</button>
+        </div>
+        <div class="card overflow-hidden">
+          <div class="flex flex-wrap items-end gap-3 px-5 py-4">
+            <div class="input-wrap flex-1 min-w-[220px] max-w-[300px]">
+              <i data-lucide="search" class="lead-icon"></i>
+              <input class="input with-lead" type="search" placeholder="Cari nota, nama, atau plat…" aria-label="Cari transaksi">
+            </div>
+            <div>
+              <label class="label text-[12px]" for="trx-from">Dari</label>
+              <input class="input num" id="trx-from" type="date" value="2026-12-22">
+            </div>
+            <div>
+              <label class="label text-[12px]" for="trx-to">Sampai</label>
+              <input class="input num" id="trx-to" type="date" value="2026-12-22">
+            </div>
+            <div>
+              <label class="label text-[12px]" for="trx-method">Metode</label>
+              <select class="input" id="trx-method"><option>Semua metode</option><option>Tunai</option><option>QRIS</option><option>Transfer</option><option>Kartu</option></select>
+            </div>
+            <div>
+              <label class="label text-[12px]" for="trx-status">Status</label>
+              <select class="input" id="trx-status"><option>Semua status</option><option>Lunas</option><option>Void</option></select>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Nota</th><th>Waktu</th><th>Pelanggan</th><th>Kendaraan</th><th>Item</th><th>Metode</th><th class="right">Total</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td class="mono text-[12px]">INV-20261222-014</td><td>14:32</td><td class="font-medium">Budi Santoso</td><td><span class="plate mono">B 1234 KJT</span></td><td>4 item</td><td>Tunai</td><td class="right num font-semibold">Rp 295.000</td><td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act" data-goto="mobile-nota"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act"><i data-lucide="printer" class="icon-sm"></i>Cetak</button><button type="button" class="act act-danger"><i data-lucide="x-circle" class="icon-sm"></i>Batalkan</button></td>
+                </tr>
+                <tr>
+                  <td class="mono text-[12px]">INV-20261222-013</td><td>13:10</td><td class="font-medium">Siti Rahma</td><td><span class="plate mono">D 8890 XYZ</span></td><td>3 item</td><td>QRIS</td><td class="right num font-semibold">Rp 420.000</td><td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act"><i data-lucide="printer" class="icon-sm"></i>Cetak</button><button type="button" class="act act-danger"><i data-lucide="x-circle" class="icon-sm"></i>Batalkan</button></td>
+                </tr>
+                <tr>
+                  <td class="mono text-[12px]">INV-20261222-012</td><td>11:48</td><td class="font-medium">Agus Pratama</td><td><span class="plate mono">B 4521 FGH</span></td><td>4 item</td><td>Tunai</td><td class="right num font-semibold">Rp 1.245.000</td><td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act"><i data-lucide="printer" class="icon-sm"></i>Cetak</button><button type="button" class="act act-danger"><i data-lucide="x-circle" class="icon-sm"></i>Batalkan</button></td>
+                </tr>
+                <tr>
+                  <td class="mono text-[12px]">INV-20261222-011</td><td>10:20</td><td class="font-medium">Dewi Lestari</td><td><span class="plate mono">B 7766 TYU</span></td><td>3 item</td><td>Transfer</td><td class="right num font-semibold">Rp 310.000</td><td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act"><i data-lucide="printer" class="icon-sm"></i>Cetak</button><button type="button" class="act act-danger"><i data-lucide="x-circle" class="icon-sm"></i>Batalkan</button></td>
+                </tr>
+                <tr>
+                  <td class="mono text-[12px]">INV-20261222-010</td><td>09:15</td><td class="font-medium">Rudi Hartono</td><td><span class="plate mono">F 2109 KL</span></td><td>2 item</td><td>Kartu</td><td class="right num font-semibold">Rp 620.000</td><td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act"><i data-lucide="printer" class="icon-sm"></i>Cetak</button><button type="button" class="act act-danger"><i data-lucide="x-circle" class="icon-sm"></i>Batalkan</button></td>
+                </tr>
+                <tr>
+                  <td class="mono text-[12px]">INV-20261222-009</td><td>08:40</td><td class="font-medium">Siti Rahma</td><td><span class="plate mono">D 8890 XYZ</span></td><td>1 item</td><td>Tunai</td><td class="right num font-semibold line-through muted">Rp 75.000</td><td><span class="badge badge-danger">Void</span></td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Detail</button><button type="button" class="act" disabled><i data-lucide="printer" class="icon-sm"></i>Cetak</button><button type="button" class="act" disabled><i data-lucide="x-circle" class="icon-sm"></i>Batalkan</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="flex items-center justify-between px-5 py-3.5 divider">
+            <p class="text-[12px] muted">Menampilkan 1–6 dari 14 transaksi · Total Rp 3.490.000</p>
+            <div class="flex gap-2"><button type="button" class="btn btn-secondary btn-sm" disabled>Sebelumnya</button><button type="button" class="btn btn-secondary btn-sm">Berikutnya</button></div>
+          </div>
+        </div>
+        <p class="text-[12px] muted mt-3">Pembatalan transaksi wajib mengisi alasan dan mengembalikan stok sparepart. Transaksi void tetap tercatat di laporan dengan nilai 0.</p>
+      </div>
+    </section>
+
+    <section class="screen" data-section="web" data-name="Laporan" data-screen-id="web-reports">
+      <div class="page">
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-5">
+          <div>
+            <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Laporan</h1>
+            <p class="muted text-[13px] mt-1">Penjualan dan estimasi laba kotor berdasarkan harga modal saat transaksi.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="tabbar" role="tablist" aria-label="Periode laporan">
+              <button type="button" class="tab active" role="tab" aria-selected="true">Hari ini</button>
+              <button type="button" class="tab" role="tab" aria-selected="false">7 Hari</button>
+              <button type="button" class="tab" role="tab" aria-selected="false">Bulan Ini</button>
+            </div>
+            <button type="button" class="btn btn-secondary"><i data-lucide="calendar" class="icon"></i>22 Des 2026</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
+          <div class="card p-5"><p class="text-[12.5px] font-medium muted">Penjualan</p><p class="num text-[24px] leading-8 font-bold tracking-[-0.02em] mt-2">Rp 3.490.000</p><p class="text-[12px] muted mt-1">14 transaksi lunas</p></div>
+          <div class="card p-5"><p class="text-[12.5px] font-medium muted">Estimasi Laba Kotor</p><p class="num text-[24px] leading-8 font-bold tracking-[-0.02em] mt-2">Rp 1.265.000</p><p class="text-[12px] muted mt-1">Hanya item dengan harga modal</p></div>
+          <div class="card p-5"><p class="text-[12.5px] font-medium muted">Jumlah Transaksi</p><p class="num text-[24px] leading-8 font-bold tracking-[-0.02em] mt-2">14</p><p class="text-[12px] muted mt-1">1 void tidak dihitung</p></div>
+          <div class="card p-5"><p class="text-[12.5px] font-medium muted">Rata-rata / Transaksi</p><p class="num text-[24px] leading-8 font-bold tracking-[-0.02em] mt-2">Rp 249.286</p><p class="text-[12px] muted mt-1">Penjualan ÷ transaksi lunas</p></div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-4">
+          <div class="card p-5 xl:col-span-2">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-[15px] font-semibold">Penjualan 7 Hari Terakhir</h2>
+              <span class="badge badge-muted">16–22 Des 2026</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar h-[52px]" title="Rp 1.840.000"></div>
+              <div class="bar h-[38px]" title="Rp 1.310.000"></div>
+              <div class="bar h-[66px]" title="Rp 2.340.000"></div>
+              <div class="bar h-[44px]" title="Rp 1.560.000"></div>
+              <div class="bar h-[78px]" title="Rp 2.780.000"></div>
+              <div class="bar h-[58px]" title="Rp 2.050.000"></div>
+              <div class="bar hot h-[98px]" title="Rp 3.490.000"></div>
+            </div>
+            <div class="flex justify-between mt-2 px-2 text-[11px] muted num">
+              <span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span class="font-semibold text-[var(--accent)]">22</span>
+            </div>
+            <div class="flex flex-wrap gap-4 mt-3 text-[12px] muted">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--border-strong)]"></span>Hari sebelumnya</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--accent)]"></span>Hari ini</span>
+            </div>
+          </div>
+          <div class="card p-5">
+            <h2 class="text-[15px] font-semibold mb-3">Metode Pembayaran</h2>
+            <div class="space-y-3.5">
+              <div>
+                <div class="flex justify-between text-[13px] mb-1.5"><span class="font-medium">Tunai <span class="muted">· 8 trx</span></span><span class="num font-semibold">Rp 2.150.000</span></div>
+                <div class="h-1.5 rounded-full bg-[var(--surface-2)]"><div class="h-1.5 rounded-full bg-[var(--accent)] w-[62%]"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[13px] mb-1.5"><span class="font-medium">QRIS <span class="muted">· 3 trx</span></span><span class="num font-semibold">Rp 720.000</span></div>
+                <div class="h-1.5 rounded-full bg-[var(--surface-2)]"><div class="h-1.5 rounded-full bg-[var(--accent)] w-[21%]"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[13px] mb-1.5"><span class="font-medium">Transfer <span class="muted">· 2 trx</span></span><span class="num font-semibold">Rp 430.000</span></div>
+                <div class="h-1.5 rounded-full bg-[var(--surface-2)]"><div class="h-1.5 rounded-full bg-[var(--accent)] w-[12%]"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[13px] mb-1.5"><span class="font-medium">Kartu <span class="muted">· 1 trx</span></span><span class="num font-semibold">Rp 190.000</span></div>
+                <div class="h-1.5 rounded-full bg-[var(--surface-2)]"><div class="h-1.5 rounded-full bg-[var(--accent)] w-[5%]"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="px-5 py-4"><h2 class="text-[15px] font-semibold">Item Terjual</h2></div>
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Item</th><th>Jenis</th><th class="right">Qty</th><th class="right">Penjualan</th><th class="right">Estimasi Laba</th></tr></thead>
+              <tbody>
+                <tr><td class="font-medium">Ganti Oli Mesin</td><td><span class="badge badge-info">Jasa</span></td><td class="right num">8</td><td class="right num">Rp 600.000</td><td class="right muted">—</td></tr>
+                <tr><td class="font-medium">Kampas Rem Depan</td><td><span class="badge badge-muted">Sparepart</span></td><td class="right num">3</td><td class="right num">Rp 435.000</td><td class="right num">Rp 141.000</td></tr>
+                <tr><td class="font-medium">Oli Mesin 10W-40 1L</td><td><span class="badge badge-muted">Sparepart</span></td><td class="right num">5</td><td class="right num">Rp 325.000</td><td class="right num">Rp 85.000</td></tr>
+                <tr><td class="font-medium">Servis Rem Depan</td><td><span class="badge badge-info">Jasa</span></td><td class="right num">3</td><td class="right num">Rp 360.000</td><td class="right muted">—</td></tr>
+                <tr><td class="font-medium">Filter Oli</td><td><span class="badge badge-muted">Sparepart</span></td><td class="right num">6</td><td class="right num">Rp 210.000</td><td class="right num">Rp 78.000</td></tr>
+                <tr><td class="font-medium">Aki 12V 45Ah</td><td><span class="badge badge-muted">Sparepart</span></td><td class="right num">1</td><td class="right num">Rp 620.000</td><td class="right num">Rp 110.000</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="px-5 py-3.5 divider"><p class="text-[12px] muted">Estimasi laba kotor = harga jual sparepart − harga modal saat transaksi. Item tanpa harga modal (termasuk semua jasa) ditampilkan “—” dan tidak dihitung.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="web" data-name="Akun" data-screen-id="web-users">
+      <div class="page">
+        <div class="flex items-start justify-between gap-4 mb-5">
+          <div>
+            <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Akun</h1>
+            <p class="muted text-[13px] mt-1">Kelola pengguna back-office dan kasir. Dua peran: Owner/Admin dan Kasir.</p>
+          </div>
+          <button type="button" class="btn btn-primary"><i data-lucide="user-plus" class="icon"></i>Tambah Pengguna</button>
+        </div>
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Status</th><th>Terakhir Masuk</th><th>Aksi</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><div class="flex items-center gap-3"><span class="avatar">AW</span><div><p class="font-medium">Andi Wijaya</p><p class="text-[12px] muted">Pemilik bengkel</p></div></div></td>
+                  <td class="mono text-[12.5px]">andi.owner</td><td><span class="badge badge-info">Owner/Admin</span></td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td><td>22 Des 2026 · 14:10</td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act" disabled><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button></td>
+                </tr>
+                <tr>
+                  <td><div class="flex items-center gap-3"><span class="avatar">RM</span><div><p class="font-medium">Rina Marlina</p><p class="text-[12px] muted">Kasir shift pagi</p></div></div></td>
+                  <td class="mono text-[12.5px]">rina.kasir</td><td><span class="badge badge-muted">Kasir</span></td>
+                  <td><span class="badge badge-success"><span class="dot"></span>Aktif</span></td><td>22 Des 2026 · 14:32</td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+                <tr>
+                  <td><div class="flex items-center gap-3"><span class="avatar">DK</span><div><p class="font-medium">Dedi Kurniawan</p><p class="text-[12px] muted">Kasir shift sore</p></div></div></td>
+                  <td class="mono text-[12.5px]">dedi.kasir</td><td><span class="badge badge-muted">Kasir</span></td>
+                  <td><span class="badge badge-muted">Nonaktif</span></td><td>18 Des 2026 · 09:02</td>
+                  <td class="whitespace-nowrap"><button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button><button type="button" class="act"><i data-lucide="eye" class="icon-sm"></i>Aktifkan</button><button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="px-5 py-3.5 divider"><p class="text-[12px] muted">Akun sendiri tidak dapat dinonaktifkan atau dihapus. Kasir hanya mengakses POS, pelanggan &amp; kendaraan, riwayat, dan nota.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="web" data-name="Pengaturan" data-screen-id="web-settings">
+      <div class="page">
+        <div class="mb-5">
+          <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Pengaturan Bengkel</h1>
+          <p class="muted text-[13px] mt-1">Informasi ini tampil di nota dan dipakai untuk ambang peringatan stok.</p>
+        </div>
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <form class="card p-5 xl:col-span-2 space-y-5" action="#" method="post">
+            <div>
+              <h2 class="text-[15px] font-semibold mb-4">Identitas Bengkel</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="sm:col-span-2">
+                  <label class="label" for="set-name">Nama Bengkel</label>
+                  <input class="input" id="set-name" type="text" value="Bengkel Maju Jaya">
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="set-address">Alamat</label>
+                  <input class="input" id="set-address" type="text" value="Jl. Raya Bogor No. 128, Jakarta Timur">
+                </div>
+                <div>
+                  <label class="label" for="set-phone">Telepon</label>
+                  <input class="input num" id="set-phone" type="text" value="021-8090-1122">
+                </div>
+                <div>
+                  <label class="label" for="set-threshold">Ambang Stok Menipis</label>
+                  <input class="input num" id="set-threshold" type="number" value="5" min="0">
+                  <p class="helper mt-1.5">Item dengan stok ≤ nilai ini ditandai menipis.</p>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="set-footer">Footer Nota</label>
+                  <input class="input" id="set-footer" type="text" value="Terima kasih sudah servis di bengkel kami.">
+                </div>
+              </div>
+            </div>
+            <div class="divider pt-5">
+              <h2 class="text-[15px] font-semibold mb-4">Operasional</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="label" for="set-invoice">Format Nomor Nota</label>
+                  <input class="input mono text-[13px]" id="set-invoice" type="text" value="INV-{YYYYMMDD}-{urut}" disabled>
+                  <p class="helper mt-1.5">Contoh: INV-20261222-014</p>
+                </div>
+                <div>
+                  <label class="label" for="set-currency">Mata Uang</label>
+                  <select class="input" id="set-currency"><option>IDR — Rupiah Indonesia</option></select>
+                </div>
+              </div>
+              <div class="mt-4 space-y-3">
+                <label class="flex items-start gap-3 text-[13.5px]">
+                  <input type="checkbox" checked class="mt-0.5 w-4 h-4 accent-[var(--accent)]">
+                  <span><span class="font-medium">Cetak nota otomatis setelah pembayaran di mobile</span><br><span class="helper">Kasir tetap bisa memilih tidak mencetak dari layar konfirmasi.</span></span>
+                </label>
+                <label class="flex items-start gap-3 text-[13.5px]">
+                  <input type="checkbox" checked class="mt-0.5 w-4 h-4 accent-[var(--accent)]">
+                  <span><span class="font-medium">Tampilkan estimasi laba kotor di Laporan</span><br><span class="helper">Memakai harga modal yang tersimpan pada item saat transaksi.</span></span>
+                </label>
+              </div>
+            </div>
+            <div class="divider pt-4 flex justify-end gap-2">
+              <button type="button" class="btn btn-secondary">Batal</button>
+              <button type="submit" class="btn btn-primary" data-toast="Pengaturan bengkel tersimpan."><i data-lucide="check" class="icon"></i>Simpan Pengaturan</button>
+            </div>
+          </form>
+          <div class="space-y-4">
+            <div class="card p-5">
+              <h2 class="text-[15px] font-semibold mb-2">Pratinjau Nota</h2>
+              <div class="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] p-4 mono text-[11px] leading-relaxed text-center">
+                <p class="font-semibold text-[12.5px]">BENGKEL MAJU JAYA</p>
+                <p>Jl. Raya Bogor No. 128, Jakarta Timur</p>
+                <p>Telp. 021-8090-1122</p>
+              </div>
+              <p class="helper mt-3">Perubahan identitas bengkel berlaku untuk nota berikutnya.</p>
+            </div>
+            <div class="card p-5">
+              <h2 class="text-[15px] font-semibold mb-2">Keamanan</h2>
+              <p class="text-[13px] muted">Sesi login kedaluwarsa otomatis setelah 12 jam tidak aktif. Reset kata sandi pengguna dilakukan oleh Owner/Admin.</p>
+              <button type="button" class="btn btn-secondary w-full mt-4"><i data-lucide="key-round" class="icon"></i>Ubah Kata Sandi Saya</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="web" data-name="Token & Komponen" data-screen-id="design-tokens">
+      <div class="page">
+        <div class="mb-5">
+          <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Token &amp; Komponen</h1>
+          <p class="muted text-[13px] mt-1">Ringkasan sistem desain AutoPOS. Token lengkap dan aturan pemakaian ada di DESIGN.md.</p>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
+          <div class="card p-5">
+            <h2 class="text-[15px] font-semibold mb-3">Palet Warna</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div><div class="swatch bg-[var(--accent)]"></div><p class="text-[12px] font-medium mt-1.5">Accent</p><p class="text-[11px] muted mono">--accent</p></div>
+              <div><div class="swatch bg-[var(--surface)]"></div><p class="text-[12px] font-medium mt-1.5">Surface</p><p class="text-[11px] muted mono">--surface</p></div>
+              <div><div class="swatch bg-[var(--bg)]"></div><p class="text-[12px] font-medium mt-1.5">Background</p><p class="text-[11px] muted mono">--bg</p></div>
+              <div><div class="swatch bg-[var(--border)]"></div><p class="text-[12px] font-medium mt-1.5">Border</p><p class="text-[11px] muted mono">--border</p></div>
+              <div><div class="swatch bg-[var(--success)]"></div><p class="text-[12px] font-medium mt-1.5">Success</p><p class="text-[11px] muted mono">--success</p></div>
+              <div><div class="swatch bg-[var(--warn)]"></div><p class="text-[12px] font-medium mt-1.5">Warning</p><p class="text-[11px] muted mono">--warn</p></div>
+              <div><div class="swatch bg-[var(--danger)]"></div><p class="text-[12px] font-medium mt-1.5">Danger</p><p class="text-[11px] muted mono">--danger</p></div>
+              <div><div class="swatch bg-[var(--text)]"></div><p class="text-[12px] font-medium mt-1.5">Text</p><p class="text-[11px] muted mono">--text</p></div>
+            </div>
+            <p class="helper mt-3">Gunakan toggle tema di topbar untuk memeriksa pasangan nilai dark mode.</p>
+          </div>
+
+          <div class="card p-5">
+            <h2 class="text-[15px] font-semibold mb-3">Tipografi</h2>
+            <div class="space-y-2.5">
+              <div class="flex items-baseline justify-between gap-4">
+                <span class="text-[28px] leading-9 font-bold tracking-[-0.02em] num">Rp 3.490.000</span>
+                <span class="text-[11px] muted mono">28 / 700 · KPI</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-4">
+                <span class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Judul Halaman</span>
+                <span class="text-[11px] muted mono">22 / 600 · H1</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-4">
+                <span class="text-[15px] font-semibold">Judul Kartu</span>
+                <span class="text-[11px] muted mono">15–16 / 600 · H2</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-4">
+                <span class="text-[14px]">Teks isi dan tabel operasional</span>
+                <span class="text-[11px] muted mono">14 / 400 · body</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-4">
+                <span class="text-[12px] muted">Helper dan keterangan field</span>
+                <span class="text-[11px] muted mono">12 / 400 · caption</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-4">
+                <span class="plate mono">B 1234 KJT</span>
+                <span class="text-[11px] muted mono">12 / 600 · mono</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
+          <div class="card p-5">
+            <h2 class="text-[15px] font-semibold mb-3">Tombol &amp; State</h2>
+            <div class="flex flex-wrap items-center gap-2 mb-4">
+              <button type="button" class="btn btn-primary"><i data-lucide="check" class="icon"></i>Simpan</button>
+              <button type="button" class="btn btn-secondary">Batal</button>
+              <button type="button" class="btn btn-ghost">Lewati</button>
+              <button type="button" class="btn btn-danger"><i data-lucide="trash-2" class="icon"></i>Hapus</button>
+              <button type="button" class="btn btn-primary" disabled><i data-lucide="loader-circle" class="icon"></i>Menyimpan</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 mb-4">
+              <span class="badge badge-success"><span class="dot"></span>Lunas</span>
+              <span class="badge badge-info">Jasa</span>
+              <span class="badge badge-muted">Sparepart</span>
+              <span class="badge badge-warn">Sisa 4</span>
+              <span class="badge badge-danger">Habis</span>
+              <span class="badge badge-danger">Void</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <button type="button" class="act"><i data-lucide="pencil" class="icon-sm"></i>Edit</button>
+              <button type="button" class="act"><i data-lucide="eye-off" class="icon-sm"></i>Nonaktifkan</button>
+              <button type="button" class="act act-danger"><i data-lucide="trash-2" class="icon-sm"></i>Hapus</button>
+              <button type="button" class="arrow-back" aria-label="Contoh tombol kembali"><i data-lucide="square-arrow-left" class="icon"></i></button>
+            </div>
+            <p class="helper mt-3">Aksi tabel borderless ikon + teks; bahaya selalu danger. Tombol kembali berupa ikon panah kotak di kiri H1.</p>
+          </div>
+
+          <div class="card p-5">
+            <h2 class="text-[15px] font-semibold mb-3">Kontrol Form</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="label" for="demo-default">Default</label>
+                <input class="input" id="demo-default" type="text" placeholder="Contoh: Budi Santoso">
+              </div>
+              <div>
+                <label class="label" for="demo-focus">Fokus</label>
+                <input class="input border-[var(--accent)] ring-2 ring-[var(--accent-soft)]" id="demo-focus" type="text" value="B 1234 KJT">
+              </div>
+              <div>
+                <label class="label" for="demo-disabled">Disabled</label>
+                <input class="input" id="demo-disabled" type="text" value="INV-20261222-014" disabled>
+              </div>
+              <div>
+                <label class="label" for="demo-error">Error</label>
+                <input class="input border-[var(--danger)]" id="demo-error" type="text" value="0" aria-invalid="true">
+                <p class="err-text"><i data-lucide="circle-alert" class="icon-sm"></i>Uang diterima kurang dari total.</p>
+              </div>
+            </div>
+            <div class="divider mt-4 pt-4">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.04em] muted mb-2">Loading</p>
+              <div class="space-y-2">
+                <div class="skeleton w-full"></div>
+                <div class="skeleton w-3/4"></div>
+                <div class="skeleton w-1/2"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card p-5">
+          <h2 class="text-[15px] font-semibold mb-1">Empty State</h2>
+          <p class="text-[12.5px] muted mb-4">Ilustrasi ringan (gaya unDraw, di-tint ke token aksen) + satu kalimat + CTA. Tanpa data karangan.</p>
+          <div class="flex flex-col items-center justify-center text-center py-6 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)]">
+            <svg width="96" height="72" viewBox="0 0 96 72" fill="none" aria-hidden="true" class="mb-3">
+              <rect x="18" y="24" width="60" height="38" rx="6" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2"/>
+              <path d="M18 36h60" stroke="var(--border-strong)" stroke-width="2"/>
+              <rect x="28" y="12" width="40" height="18" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+              <path d="M36 21h6M48 21h8" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="68" cy="50" r="9" fill="var(--accent)" opacity=".14"/>
+              <path d="M64 50l3 3 5-6" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <p class="text-[14px] font-medium">Belum ada transaksi untuk filter ini</p>
+            <p class="text-[12.5px] muted mt-1 max-w-[360px]">Coba ubah rentang tanggal atau kata kunci pencarian.</p>
+            <button type="button" class="btn btn-secondary btn-sm mt-3"><i data-lucide="rotate-ccw" class="icon-sm"></i>Reset Filter</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="mobile" data-name="Login" data-screen-id="mobile-login">
+      <div class="phone-stage">
+        <div class="phone">
+          <div class="phone-status"><span class="num">14:32</span><span class="flex items-center gap-1.5"><i data-lucide="signal" class="icon-sm"></i><i data-lucide="wifi" class="icon-sm"></i><i data-lucide="battery-full" class="icon-sm"></i></span></div>
+          <div class="phone-body">
+            <div class="mobile-screen active">
+              <div class="min-h-full flex flex-col px-6 pt-10 pb-6">
+                <div class="flex items-center gap-2.5">
+                  <span class="inline-flex items-center justify-center w-9 h-9 rounded-[11px] bg-[var(--accent)] text-white" aria-hidden="true"><i data-lucide="wrench" class="icon-lg"></i></span>
+                  <span class="text-[20px] font-semibold tracking-[-0.02em]">AutoPOS</span>
+                </div>
+                <div class="mt-10 mb-6">
+                  <h1 class="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Masuk ke kasir</h1>
+                  <p class="muted text-[13px] mt-1.5">Gunakan akun kasir yang diberikan Owner/Admin bengkel.</p>
+                </div>
+                <form class="space-y-4" action="#" method="post" id="mobile-login-form">
+                  <div>
+                    <label class="label" for="m-login-user">Username</label>
+                    <input class="input m-input" id="m-login-user" type="text" value="rina.kasir" autocomplete="username">
+                  </div>
+                  <div>
+                    <label class="label" for="m-login-pass">Kata Sandi</label>
+                    <div class="input-wrap">
+                      <input class="input m-input pr-12" id="m-login-pass" type="password" value="kasir2026" autocomplete="current-password">
+                      <button type="button" class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 inline-flex items-center justify-center rounded-lg muted" aria-label="Tampilkan kata sandi"><i data-lucide="eye" class="icon"></i></button>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between pt-0.5">
+                    <label class="flex items-center gap-2 text-[13px] muted"><input type="checkbox" checked class="w-4 h-4 accent-[var(--accent)]">Ingat perangkat ini</label>
+                    <button type="button" class="text-[13px] font-medium text-[var(--accent)]">Lupa sandi?</button>
+                  </div>
+                  <button type="submit" class="btn btn-primary m-btn mt-2">Masuk</button>
+                </form>
+                <div class="mt-auto pt-8 text-center">
+                  <p class="text-[12px] muted">Butuh akses? Hubungi Owner/Admin bengkel Anda.</p>
+                  <p class="text-[11px] muted mt-1.5">AutoPOS v1.0 · Mobile POS</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="mobile" data-name="Kasir / POS" data-screen-id="mobile-pos">
+      <div class="phone-stage">
+        <div class="phone">
+          <div class="phone-status"><span class="num">14:32</span><span class="flex items-center gap-1.5"><i data-lucide="signal" class="icon-sm"></i><i data-lucide="wifi" class="icon-sm"></i><i data-lucide="battery-full" class="icon-sm"></i></span></div>
+          <div class="phone-body">
+            <div class="mobile-screen active">
+              <div class="px-4 pt-1 pb-3 flex items-center justify-between">
+                <div>
+                  <h1 class="text-[19px] leading-6 font-semibold tracking-[-0.01em]">Kasir</h1>
+                  <p class="text-[11.5px] muted">Rina Marlina · Shift Pagi</p>
+                </div>
+                <button type="button" class="iconbtn" aria-label="Menu lainnya"><i data-lucide="more-horizontal" class="icon"></i></button>
+              </div>
+              <div class="px-4">
+                <button type="button" class="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 flex items-center gap-2.5 text-left" id="pos-customer-btn">
+                  <span class="avatar avatar-sm">BS</span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-[13px] font-semibold leading-tight">Budi Santoso</span>
+                    <span class="block text-[11.5px] muted leading-tight mt-0.5"><span class="mono">B 1234 KJT</span> · Toyota Avanza 2019</span>
+                  </span>
+                  <span class="text-[12px] font-medium text-[var(--accent)]">Ganti</span>
+                </button>
+              </div>
+              <div class="px-4 mt-3">
+                <div class="input-wrap">
+                  <i data-lucide="search" class="lead-icon"></i>
+                  <input class="input m-input with-lead" type="search" placeholder="Cari jasa atau sparepart…" aria-label="Cari item">
+                </div>
+              </div>
+              <div class="px-4 mt-3">
+                <div class="flex p-1 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] gap-1" role="tablist" aria-label="Kategori item">
+                  <button type="button" class="seg active" role="tab" aria-selected="true" data-pos-filter="all">Semua</button>
+                  <button type="button" class="seg" role="tab" aria-selected="false" data-pos-filter="service">Jasa</button>
+                  <button type="button" class="seg" role="tab" aria-selected="false" data-pos-filter="part">Sparepart</button>
+                </div>
+              </div>
+              <div class="px-4 mt-2 pb-[150px]" id="pos-list">
+                <div class="flex items-center justify-between gap-3 py-3 border-b border-[var(--border)]" data-pos-type="service" data-pos-name="Ganti Oli Mesin" data-pos-price="75000">
+                  <div class="min-w-0">
+                    <p class="text-[14px] font-medium">Ganti Oli Mesin</p>
+                    <p class="text-[11.5px] muted">Jasa · estimasi 20 menit</p>
+                  </div>
+                  <div class="flex items-center gap-2.5 flex-none">
+                    <span class="num text-[13.5px] font-semibold">Rp 75.000</span>
+                    <button type="button" class="phone-plus" aria-label="Tambah Ganti Oli Mesin"><i data-lucide="plus" class="icon"></i></button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-3 border-b border-[var(--border)]" data-pos-type="part" data-pos-name="Filter Oli" data-pos-price="35000">
+                  <div class="min-w-0">
+                    <p class="text-[14px] font-medium">Filter Oli</p>
+                    <p class="text-[11.5px] muted">Sparepart · stok 24</p>
+                  </div>
+                  <div class="flex items-center gap-2.5 flex-none">
+                    <span class="num text-[13.5px] font-semibold">Rp 35.000</span>
+                    <button type="button" class="phone-plus" aria-label="Tambah Filter Oli"><i data-lucide="plus" class="icon"></i></button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-3 border-b border-[var(--border)]" data-pos-type="part" data-pos-name="Oli Mesin 10W-40 1L" data-pos-price="65000">
+                  <div class="min-w-0">
+                    <p class="text-[14px] font-medium">Oli Mesin 10W-40 1L</p>
+                    <p class="text-[11.5px] muted">Sparepart · stok 18</p>
+                  </div>
+                  <div class="flex items-center gap-2.5 flex-none">
+                    <span class="num text-[13.5px] font-semibold">Rp 65.000</span>
+                    <button type="button" class="phone-plus" aria-label="Tambah Oli Mesin 10W-40 1L"><i data-lucide="plus" class="icon"></i></button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-3 border-b border-[var(--border)]" data-pos-type="service" data-pos-name="Servis Rem Depan" data-pos-price="120000">
+                  <div class="min-w-0">
+                    <p class="text-[14px] font-medium">Servis Rem Depan</p>
+                    <p class="text-[11.5px] muted">Jasa · estimasi 45 menit</p>
+                  </div>
+                  <div class="flex items-center gap-2.5 flex-none">
+                    <span class="num text-[13.5px] font-semibold">Rp 120.000</span>
+                    <button type="button" class="phone-plus" aria-label="Tambah Servis Rem Depan"><i data-lucide="plus" class="icon"></i></button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-3 border-b border-[var(--border)]" data-pos-type="part" data-pos-name="Kampas Rem Depan" data-pos-price="145000">
+                  <div class="min-w-0">
+                    <p class="text-[14px] font-medium">Kampas Rem Depan</p>
+                    <p class="text-[11.5px] muted flex items-center gap-1.5">Sparepart <span class="badge badge-warn">Sisa 6</span></p>
+                  </div>
+                  <div class="flex items-center gap-2.5 flex-none">
+                    <span class="num text-[13.5px] font-semibold">Rp 145.000</span>
+                    <button type="button" class="phone-plus" aria-label="Tambah Kampas Rem Depan"><i data-lucide="plus" class="icon"></i></button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-3" data-pos-type="part" data-pos-name="Busi Iridium" data-pos-price="85000">
+                  <div class="min-w-0">
+                    <p class="text-[14px] font-medium">Busi Iridium</p>
+                    <p class="text-[11.5px] muted flex items-center gap-1.5">Sparepart <span class="badge badge-warn">Sisa 4</span></p>
+                  </div>
+                  <div class="flex items-center gap-2.5 flex-none">
+                    <span class="num text-[13.5px] font-semibold">Rp 85.000</span>
+                    <button type="button" class="phone-plus" aria-label="Tambah Busi Iridium"><i data-lucide="plus" class="icon"></i></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="absolute left-0 right-0 bottom-0 p-3 bg-[var(--surface)] border-t border-[var(--border)]">
+            <div class="flex items-center gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="text-[11.5px] muted"><span id="pos-cart-count">4 item</span> · <span id="pos-cart-lines">4 produk</span></p>
+                <p class="num text-[18px] font-bold tracking-[-0.01em]" id="pos-cart-total">Rp 295.000</p>
+              </div>
+              <button type="button" class="btn btn-primary flex-none px-4" data-goto="mobile-checkout">Lanjut<i data-lucide="arrow-right" class="icon"></i></button>
+            </div>
+          </div>
+
+          <div class="sheet" id="pos-customer-sheet" role="dialog" aria-modal="true" aria-label="Pilih pelanggan dan kendaraan">
+            <div class="sheet-panel">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-[15px] font-semibold">Pilih Pelanggan &amp; Kendaraan</h2>
+                <button type="button" class="iconbtn" id="pos-sheet-close" aria-label="Tutup"><i data-lucide="x" class="icon"></i></button>
+              </div>
+              <div class="input-wrap mb-3">
+                <i data-lucide="search" class="lead-icon"></i>
+                <input class="input with-lead" type="search" placeholder="Cari plat nomor, nama, atau no. HP…" aria-label="Cari pelanggan" id="pos-customer-search">
+              </div>
+              <div class="space-y-2" id="pos-customer-results">
+                <button type="button" class="w-full text-left rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2.5 flex items-center gap-2.5" data-customer-pick="Budi Santoso|B 1234 KJT · Toyota Avanza 2019|BS">
+                  <span class="avatar avatar-sm">BS</span>
+                  <span class="min-w-0 flex-1"><span class="block text-[13px] font-semibold">Budi Santoso</span><span class="block text-[11.5px] muted">0812-3456-7890 · B 1234 KJT</span></span>
+                  <i data-lucide="check" class="icon text-[var(--accent)]"></i>
+                </button>
+                <button type="button" class="w-full text-left rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 flex items-center gap-2.5" data-customer-pick="Siti Rahma|D 8890 XYZ · Honda Brio 2020|SR">
+                  <span class="avatar avatar-sm">SR</span>
+                  <span class="min-w-0 flex-1"><span class="block text-[13px] font-semibold">Siti Rahma</span><span class="block text-[11.5px] muted">0857-1122-3344 · D 8890 XYZ</span></span>
+                </button>
+                <button type="button" class="w-full text-left rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 flex items-center gap-2.5" data-customer-pick="Agus Pratama|B 4521 FGH · Mitsubishi Xpander 2022|AP">
+                  <span class="avatar avatar-sm">AP</span>
+                  <span class="min-w-0 flex-1"><span class="block text-[13px] font-semibold">Agus Pratama</span><span class="block text-[11.5px] muted">0813-9988-7766 · B 4521 FGH</span></span>
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-2 mt-3">
+                <button type="button" class="btn btn-secondary btn-sm"><i data-lucide="user-plus" class="icon-sm"></i>Pelanggan Baru</button>
+                <button type="button" class="btn btn-secondary btn-sm"><i data-lucide="car" class="icon-sm"></i>Kendaraan Baru</button>
+              </div>
+              <button type="button" class="btn btn-primary w-full mt-2" id="pos-sheet-done">Gunakan Pelanggan Ini</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="mobile" data-name="Checkout" data-screen-id="mobile-checkout">
+      <div class="phone-stage">
+        <div class="phone">
+          <div class="phone-status"><span class="num">14:32</span><span class="flex items-center gap-1.5"><i data-lucide="signal" class="icon-sm"></i><i data-lucide="wifi" class="icon-sm"></i><i data-lucide="battery-full" class="icon-sm"></i></span></div>
+          <div class="phone-body">
+            <div class="mobile-screen active">
+              <div class="px-4 pt-1 pb-3 flex items-center gap-3">
+                <button type="button" class="arrow-back" aria-label="Kembali ke kasir" data-goto="mobile-pos"><i data-lucide="arrow-left" class="icon"></i></button>
+                <div><h1 class="text-[18px] leading-6 font-semibold">Checkout</h1><p class="text-[11.5px] muted">Nota baru · 22 Des 2026 14:32</p></div>
+              </div>
+              <div class="px-4">
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 flex items-center gap-2.5">
+                  <span class="avatar avatar-sm">BS</span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-[13px] font-semibold leading-tight">Budi Santoso</span>
+                    <span class="block text-[11.5px] muted leading-tight mt-0.5"><span class="mono">B 1234 KJT</span> · Toyota Avanza 2019</span>
+                  </span>
+                  <button type="button" class="text-[12px] font-medium text-[var(--accent)]">Ubah</button>
+                </div>
+              </div>
+
+              <div class="px-4 mt-3">
+                <h2 class="text-[12px] font-semibold uppercase tracking-[0.04em] muted mb-2">Rincian Item</h2>
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border)]">
+                  <div class="flex items-center justify-between gap-3 px-3 py-2">
+                    <p class="text-[13px] font-medium">Ganti Oli Mesin <span class="text-[11px] muted font-normal">· Jasa ×1</span></p>
+                    <p class="num text-[13px] font-medium">Rp 75.000</p>
+                  </div>
+                  <div class="flex items-center justify-between gap-3 px-3 py-2">
+                    <p class="text-[13px] font-medium">Servis Rem Depan <span class="text-[11px] muted font-normal">· Jasa ×1</span></p>
+                    <p class="num text-[13px] font-medium">Rp 120.000</p>
+                  </div>
+                  <div class="flex items-center justify-between gap-3 px-3 py-2">
+                    <p class="text-[13px] font-medium">Filter Oli <span class="text-[11px] muted font-normal">· Sparepart ×1</span></p>
+                    <p class="num text-[13px] font-medium">Rp 35.000</p>
+                  </div>
+                  <div class="flex items-center justify-between gap-3 px-3 py-2">
+                    <p class="text-[13px] font-medium">Oli Mesin 10W-40 1L <span class="text-[11px] muted font-normal">· Sparepart ×1</span></p>
+                    <p class="num text-[13px] font-medium">Rp 65.000</p>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between mt-3 px-1">
+                  <span class="text-[13.5px] font-semibold">Total Tagihan</span>
+                  <span class="num text-[22px] font-bold tracking-[-0.02em]">Rp 295.000</span>
+                </div>
+              </div>
+
+              <div class="px-4 mt-3">
+                <h2 class="text-[12px] font-semibold uppercase tracking-[0.04em] muted mb-2">Metode Pembayaran</h2>
+                <div class="grid grid-cols-2 gap-2" role="tablist" aria-label="Metode pembayaran">
+                  <button type="button" class="rounded-xl border border-[var(--border)] bg-[var(--surface)] h-11 flex items-center justify-center gap-2 text-[13px] font-semibold" data-pay-method="cash" role="tab" aria-selected="true"><i data-lucide="banknote" class="icon"></i>Tunai</button>
+                  <button type="button" class="rounded-xl border border-[var(--border)] bg-[var(--surface)] h-11 flex items-center justify-center gap-2 text-[13px] font-semibold muted" data-pay-method="qris" role="tab" aria-selected="false"><i data-lucide="qr-code" class="icon"></i>QRIS</button>
+                  <button type="button" class="rounded-xl border border-[var(--border)] bg-[var(--surface)] h-11 flex items-center justify-center gap-2 text-[13px] font-semibold muted" data-pay-method="transfer" role="tab" aria-selected="false"><i data-lucide="landmark" class="icon"></i>Transfer</button>
+                  <button type="button" class="rounded-xl border border-[var(--border)] bg-[var(--surface)] h-11 flex items-center justify-center gap-2 text-[13px] font-semibold muted" data-pay-method="card" role="tab" aria-selected="false"><i data-lucide="credit-card" class="icon"></i>Kartu</button>
+                </div>
+              </div>
+
+              <div class="px-4 mt-3 pb-4" id="pay-cash-panel">
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
+                  <label class="label" for="cash-received">Uang Diterima</label>
+                  <div class="input-wrap">
+                    <span class="lead">Rp</span>
+                    <input class="input with-prefix num m-input" id="cash-received" type="text" inputmode="numeric" value="300.000" aria-label="Uang diterima">
+                  </div>
+                  <div class="grid grid-cols-4 gap-1.5 mt-2.5">
+                    <button type="button" class="quick" data-cash="300000">300.000</button>
+                    <button type="button" class="quick" data-cash="350000">350.000</button>
+                    <button type="button" class="quick" data-cash="500000">500.000</button>
+                    <button type="button" class="quick" data-cash="295000">Uang pas</button>
+                  </div>
+                  <div class="flex items-center justify-between mt-3 pt-3 border-t border-[var(--border)]">
+                    <span class="text-[13px] muted">Kembalian</span>
+                    <span class="num text-[18px] font-bold" id="cash-change">Rp 5.000</span>
+                  </div>
+                </div>
+              </div>
+              <div class="px-4 mt-3 pb-4 hidden" id="pay-ref-panel">
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
+                  <label class="label" for="pay-ref">Referensi Pembayaran <span class="muted font-normal">(opsional)</span></label>
+                  <input class="input m-input" id="pay-ref" type="text" placeholder="4 digit terakhir kartu / nomor referensi">
+                  <p class="helper mt-1.5">Pembayaran manual tanpa payment gateway. Pastikan dana sudah diterima sebelum menyimpan.</p>
+                </div>
+              </div>
+
+              <div class="px-4 pb-6">
+                <button type="button" class="btn btn-primary m-btn" data-goto="mobile-nota"><i data-lucide="printer" class="icon"></i>Bayar &amp; Cetak Nota</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="mobile" data-name="Riwayat & Plat" data-screen-id="mobile-history">
+      <div class="phone-stage">
+        <div class="phone">
+          <div class="phone-status"><span class="num">14:32</span><span class="flex items-center gap-1.5"><i data-lucide="signal" class="icon-sm"></i><i data-lucide="wifi" class="icon-sm"></i><i data-lucide="battery-full" class="icon-sm"></i></span></div>
+          <div class="phone-body">
+            <div class="mobile-screen active">
+              <div class="px-4 pt-1 pb-3">
+                <h1 class="text-[19px] leading-6 font-semibold tracking-[-0.01em]">Riwayat &amp; Plat Nomor</h1>
+                <p class="text-[11.5px] muted">Lihat apa saja yang pernah dikerjakan pada kendaraan.</p>
+              </div>
+              <div class="px-4">
+                <div class="input-wrap">
+                  <i data-lucide="search" class="lead-icon"></i>
+                  <input class="input m-input with-lead mono text-[14px]" type="search" id="history-plate" value="B 1234 KJT" placeholder="Cari plat nomor…" aria-label="Cari plat nomor">
+                </div>
+              </div>
+              <div class="px-4 mt-3 pb-8" id="history-result">
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <span class="plate mono">B 1234 KJT</span>
+                      <p class="text-[14px] font-semibold mt-2">Toyota Avanza 2019</p>
+                      <p class="text-[11.5px] muted mt-0.5">Silver · 68.400 km · Budi Santoso</p>
+                    </div>
+                    <span class="badge badge-info">3 kunjungan</span>
+                  </div>
+                  <div class="mt-3 pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
+                    <div><p class="text-[11px] muted">Total belanja kendaraan</p><p class="num text-[15px] font-bold">Rp 1.390.000</p></div>
+                    <button type="button" class="btn btn-secondary btn-sm"><i data-lucide="plus" class="icon-sm"></i>Tambah Catatan</button>
+                  </div>
+                </div>
+                <h2 class="text-[12px] font-semibold uppercase tracking-[0.04em] muted mt-4 mb-2">Pernah Dikerjakan</h2>
+                <div class="space-y-2">
+                  <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="text-[13px] font-semibold">12 Des 2026</p>
+                      <p class="num text-[13px] font-semibold">Rp 295.000</p>
+                    </div>
+                    <p class="text-[11px] muted mt-0.5">68.400 km · Rina Marlina · Tunai</p>
+                    <ul class="mt-2 space-y-1 text-[12px] muted">
+                      <li>Ganti Oli Mesin · Servis Rem Depan</li>
+                      <li>Filter Oli ×1 · Oli Mesin 10W-40 1L ×1</li>
+                    </ul>
+                  </div>
+                  <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="text-[13px] font-semibold">3 Nov 2026</p>
+                      <p class="num text-[13px] font-semibold">Rp 420.000</p>
+                    </div>
+                    <p class="text-[11px] muted mt-0.5">61.200 km · Rina Marlina · QRIS</p>
+                    <ul class="mt-2 space-y-1 text-[12px] muted">
+                      <li>Servis Rem Depan</li>
+                      <li>Kampas Rem Depan ×1 · Filter Udara ×1 · Busi Iridium ×1</li>
+                    </ul>
+                  </div>
+                  <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="text-[13px] font-semibold">12 Okt 2026</p>
+                      <p class="num text-[13px] font-semibold">Rp 675.000</p>
+                    </div>
+                    <p class="text-[11px] muted mt-0.5">58.900 km · Dedi Kurniawan · Transfer</p>
+                    <ul class="mt-2 space-y-1 text-[12px] muted">
+                      <li>Tune Up Mesin</li>
+                      <li>Oli Mesin 10W-40 1L ×4 · Filter Oli ×1 · Busi Iridium ×1</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-section="mobile" data-name="Nota Thermal" data-screen-id="mobile-nota">
+      <div class="phone-stage">
+        <div class="phone">
+          <div class="phone-status"><span class="num">14:32</span><span class="flex items-center gap-1.5"><i data-lucide="signal" class="icon-sm"></i><i data-lucide="wifi" class="icon-sm"></i><i data-lucide="battery-full" class="icon-sm"></i></span></div>
+          <div class="phone-body">
+            <div class="mobile-screen active">
+              <div class="px-4 pt-1 pb-3 flex items-center gap-3">
+                <button type="button" class="arrow-back" aria-label="Kembali ke checkout" data-goto="mobile-checkout"><i data-lucide="arrow-left" class="icon"></i></button>
+                <div><h1 class="text-[18px] leading-6 font-semibold">Nota Thermal</h1><p class="text-[11.5px] muted">Pembayaran berhasil · cetak atau bagikan</p></div>
+              </div>
+              <div class="px-4">
+                <div class="rounded-2xl bg-[var(--surface-2)] p-4 flex justify-center">
+                  <div class="receipt">
+                    <div class="text-center">
+                      <p class="font-bold text-[12px] tracking-[0.06em]">BENGKEL MAJU JAYA</p>
+                      <p>Jl. Raya Bogor No. 128, Jakarta Timur</p>
+                      <p>Telp. 021-8090-1122</p>
+                    </div>
+                    <div class="dash"></div>
+                    <div class="row"><span>No.</span><span>INV-20261222-015</span></div>
+                    <div class="row"><span>Tanggal</span><span>22 Des 2026 14:32</span></div>
+                    <div class="row"><span>Kasir</span><span>Rina Marlina</span></div>
+                    <div class="row"><span>Pelanggan</span><span>Budi Santoso</span></div>
+                    <div class="row"><span>Kendaraan</span><span>B 1234 KJT</span></div>
+                    <div class="row"><span></span><span>Toyota Avanza 2019</span></div>
+                    <div class="dash"></div>
+                    <div class="row"><span>Ganti Oli Mesin</span><span>75.000</span></div>
+                    <div class="row"><span>Servis Rem Depan</span><span>120.000</span></div>
+                    <div class="row"><span>Filter Oli ×1</span><span>35.000</span></div>
+                    <div class="row"><span>Oli Mesin 10W-40 ×1</span><span>65.000</span></div>
+                    <div class="dash"></div>
+                    <div class="row font-bold"><span>TOTAL</span><span>Rp 295.000</span></div>
+                    <div class="row"><span>Tunai</span><span>Rp 300.000</span></div>
+                    <div class="row"><span>Kembalian</span><span>Rp 5.000</span></div>
+                    <div class="dash"></div>
+                    <p class="text-center">Terima kasih sudah servis<br>di bengkel kami.</p>
+                    <p class="text-center mt-2">Simpan nota ini untuk<br>riwayat kendaraan Anda.</p>
+                  </div>
+                </div>
+                <p class="text-[11.5px] muted text-center mt-2.5">Printer Bluetooth · Thermal 58 mm</p>
+              </div>
+              <div class="px-4 mt-4 pb-6 space-y-2">
+                <button type="button" class="btn btn-primary m-btn" data-toast="Perintah cetak thermal dikirim ke printer Bluetooth."><i data-lucide="printer" class="icon"></i>Cetak Thermal</button>
+                <button type="button" class="btn btn-secondary m-btn"><i data-lucide="share-2" class="icon"></i>Bagikan Nota</button>
+                <button type="button" class="btn btn-ghost w-full h-11" data-goto="mobile-pos">Transaksi Baru</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <i data-lucide="check-circle-2" class="icon text-[var(--success)]"></i>
+  <span id="toast-text">Tersimpan.</span>
+</div>
+
+<script>
+(function () {
+  var screens = document.querySelectorAll('.screen');
+  var navItems = document.querySelectorAll('.nav-item');
+
+  function showScreen(id) {
+    screens.forEach(function (s) {
+      s.classList.toggle('active', s.getAttribute('data-screen-id') === id);
+    });
+    navItems.forEach(function (n) {
+      n.classList.toggle('active', n.getAttribute('data-screen') === id);
+    });
+    var target = document.querySelector('.screen[data-screen-id="' + id + '"]');
+    if (target) {
+      document.getElementById('crumb-section').textContent = target.getAttribute('data-section') === 'mobile' ? 'Mobile POS' : 'Web Back-Office';
+      document.getElementById('crumb-page').textContent = target.getAttribute('data-name');
+    }
+    window.scrollTo(0, 0);
+  }
+
+  document.querySelectorAll('[data-screen]').forEach(function (btn) {
+    btn.addEventListener('click', function () { showScreen(btn.getAttribute('data-screen')); });
+  });
+  document.querySelectorAll('[data-goto]').forEach(function (btn) {
+    btn.addEventListener('click', function () { showScreen(btn.getAttribute('data-goto')); });
+  });
+
+  /* Theme */
+  var themeBtn = document.getElementById('theme-toggle');
+  themeBtn.addEventListener('click', function () {
+    var root = document.documentElement;
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    themeBtn.innerHTML = '<i data-lucide="' + (next === 'dark' ? 'sun' : 'moon') + '" class="icon"></i>';
+    if (window.lucide) window.lucide.createIcons();
+  });
+
+  /* Toast */
+  var toast = document.getElementById('toast');
+  var toastText = document.getElementById('toast-text');
+  var toastTimer;
+  function showToast(msg) {
+    toastText.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2800);
+  }
+  document.querySelectorAll('[data-toast]').forEach(function (btn) {
+    btn.addEventListener('click', function () { showToast(btn.getAttribute('data-toast')); });
+  });
+  document.querySelectorAll('form').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (form.id === 'mobile-login-form') { showScreen('mobile-pos'); return; }
+      if (form.id === 'web-login-form') { showScreen('web-dashboard'); return; }
+      var btn = form.querySelector('[type="submit"]');
+      if (btn && btn.getAttribute('data-toast')) showToast(btn.getAttribute('data-toast'));
+    });
+  });
+
+  /* Catalog filter + search */
+  var catTabs = document.querySelectorAll('[data-catalog-filter]');
+  var catRows = document.querySelectorAll('#catalog-table tbody tr');
+  var catSearch = document.getElementById('catalog-search');
+  var catCount = document.getElementById('catalog-count');
+  var catFilter = 'all';
+  function applyCatalog() {
+    var q = (catSearch.value || '').toLowerCase().trim();
+    var shown = 0;
+    catRows.forEach(function (row) {
+      var typeOk = catFilter === 'all' || row.getAttribute('data-type') === catFilter;
+      var nameOk = !q || row.getAttribute('data-name').toLowerCase().indexOf(q) !== -1;
+      var show = typeOk && nameOk;
+      row.classList.toggle('hidden', !show);
+      if (show) shown++;
+    });
+    catCount.textContent = 'Menampilkan ' + shown + ' dari ' + catRows.length + ' item';
+  }
+  catTabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      catFilter = tab.getAttribute('data-catalog-filter');
+      catTabs.forEach(function (t) {
+        var on = t === tab;
+        t.classList.toggle('active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      applyCatalog();
+    });
+  });
+  if (catSearch) catSearch.addEventListener('input', applyCatalog);
+
+  /* Vehicle tabs on customer detail */
+  var vehicleTabs = document.querySelectorAll('[data-vehicle-tab]');
+  var vehiclePanels = document.querySelectorAll('[data-vehicle-panel]');
+  var historyMeta = {
+    avanza: { subtitle: 'B 1234 KJT · Toyota Avanza 2019 · 3 kunjungan', total: 'Total Rp 1.390.000' },
+    beat: { subtitle: 'D 5678 AB · Honda Beat 2021 · 1 kunjungan', total: 'Total Rp 92.000' }
+  };
+  vehicleTabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      var key = tab.getAttribute('data-vehicle-tab');
+      vehicleTabs.forEach(function (t) {
+        var on = t === tab;
+        t.classList.toggle('selected', on);
+        t.setAttribute('aria-pressed', on ? 'true' : 'false');
+        var ico = t.querySelector('svg, i');
+        if (ico) {
+          ico.outerHTML = '<i data-lucide="' + (on ? 'check-circle-2' : 'circle') + '" class="icon ' + (on ? 'text-[var(--accent)]' : 'muted') + '"></i>';
+        }
+      });
+      vehiclePanels.forEach(function (p) {
+        p.classList.toggle('hidden', p.getAttribute('data-vehicle-panel') !== key);
+      });
+      document.getElementById('history-subtitle').textContent = historyMeta[key].subtitle;
+      document.getElementById('history-total').textContent = historyMeta[key].total;
+      if (window.lucide) window.lucide.createIcons();
+    });
+  });
+
+  /* Mobile POS: add to cart + tabs */
+  var cart = {
+    'Ganti Oli Mesin': { price: 75000, qty: 1 },
+    'Servis Rem Depan': { price: 120000, qty: 1 },
+    'Filter Oli': { price: 35000, qty: 1 },
+    'Oli Mesin 10W-40 1L': { price: 65000, qty: 1 }
+  };
+  function rupiah(n) { return 'Rp ' + n.toLocaleString('id-ID'); }
+  function updateCartBar() {
+    var total = 0, count = 0, lines = 0;
+    Object.keys(cart).forEach(function (k) {
+      if (cart[k].qty > 0) { total += cart[k].price * cart[k].qty; count += cart[k].qty; lines++; }
+    });
+    var countEl = document.getElementById('pos-cart-count');
+    var totalEl = document.getElementById('pos-cart-total');
+    var linesEl = document.getElementById('pos-cart-lines');
+    if (countEl) countEl.textContent = count + ' item';
+    if (linesEl) linesEl.textContent = lines + ' produk';
+    if (totalEl) totalEl.textContent = rupiah(total);
+  }
+  document.querySelectorAll('#pos-list .phone-plus').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var row = btn.closest('[data-pos-name]');
+      var name = row.getAttribute('data-pos-name');
+      if (!cart[name]) cart[name] = { price: Number(row.getAttribute('data-pos-price')), qty: 0 };
+      cart[name].qty += 1;
+      updateCartBar();
+      showToast(name + ' ditambahkan ke keranjang.');
+    });
+  });
+  var posTabs = document.querySelectorAll('[data-pos-filter]');
+  var posRows = document.querySelectorAll('#pos-list [data-pos-type]');
+  posTabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      var f = tab.getAttribute('data-pos-filter');
+      posTabs.forEach(function (t) {
+        var on = t === tab;
+        t.classList.toggle('active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      posRows.forEach(function (row) {
+        row.classList.toggle('hidden', f !== 'all' && row.getAttribute('data-pos-type') !== f);
+      });
+    });
+  });
+
+  /* Mobile POS: customer sheet */
+  var sheet = document.getElementById('pos-customer-sheet');
+  var customerBtn = document.getElementById('pos-customer-btn');
+  function openSheet() { if (sheet) sheet.classList.add('open'); }
+  function closeSheet() { if (sheet) sheet.classList.remove('open'); }
+  if (customerBtn) customerBtn.addEventListener('click', openSheet);
+  if (sheet) {
+    document.getElementById('pos-sheet-close').addEventListener('click', closeSheet);
+    document.getElementById('pos-sheet-done').addEventListener('click', closeSheet);
+    sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
+    sheet.querySelectorAll('[data-customer-pick]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var parts = btn.getAttribute('data-customer-pick').split('|');
+        customerBtn.querySelector('.avatar').textContent = parts[2];
+        customerBtn.querySelector('.font-semibold').textContent = parts[0];
+        customerBtn.querySelector('.mono').textContent = parts[1].split(' · ')[0];
+        var small = customerBtn.querySelectorAll('span span')[1];
+        if (small) small.textContent = parts[1].split(' · ')[1];
+        closeSheet();
+      });
+    });
+    var searchCust = document.getElementById('pos-customer-search');
+    if (searchCust) {
+      searchCust.addEventListener('input', function () {
+        var q = searchCust.value.toLowerCase().trim();
+        document.querySelectorAll('#pos-customer-results [data-customer-pick]').forEach(function (b) {
+          b.classList.toggle('hidden', q && b.textContent.toLowerCase().indexOf(q) === -1);
+        });
+      });
+    }
+  }
+
+  /* Checkout payment method + cash change */
+  var TOTAL = 295000;
+  var methodBtns = document.querySelectorAll('[data-pay-method]');
+  var cashPanel = document.getElementById('pay-cash-panel');
+  var refPanel = document.getElementById('pay-ref-panel');
+  var cashInput = document.getElementById('cash-received');
+  var changeEl = document.getElementById('cash-change');
+  function updateChange() {
+    if (!cashInput || !changeEl) return;
+    var raw = cashInput.value.replace(/[^0-9]/g, '');
+    var received = Number(raw || 0);
+    cashInput.value = received ? received.toLocaleString('id-ID') : '';
+    var diff = received - TOTAL;
+    if (diff < 0) {
+      changeEl.textContent = 'Kurang ' + rupiah(-diff);
+      changeEl.style.color = 'var(--danger)';
+    } else {
+      changeEl.textContent = rupiah(diff);
+      changeEl.style.color = '';
+    }
+  }
+  methodBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var m = btn.getAttribute('data-pay-method');
+      methodBtns.forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle('muted', !on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+        b.style.borderColor = on ? 'var(--accent)' : 'var(--border)';
+        b.style.background = on ? 'var(--accent-soft)' : 'var(--surface)';
+        b.style.color = on ? 'var(--accent)' : '';
+      });
+      if (cashPanel) cashPanel.classList.toggle('hidden', m !== 'cash');
+      if (refPanel) {
+        refPanel.classList.toggle('hidden', m === 'cash');
+        var refLabel = refPanel.querySelector('label');
+        if (refLabel) {
+          var labelMap = { qris: 'Referensi QRIS', transfer: 'Nomor Referensi Transfer', card: '4 Digit Terakhir Kartu' };
+          refLabel.innerHTML = (labelMap[m] || 'Referensi Pembayaran') + ' <span class="muted font-normal">(opsional)</span>';
+        }
+      }
+    });
+  });
+  if (cashInput) {
+    cashInput.addEventListener('input', updateChange);
+    updateChange();
+  }
+  document.querySelectorAll('[data-cash]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (cashInput) {
+        cashInput.value = Number(btn.getAttribute('data-cash')).toLocaleString('id-ID');
+        updateChange();
+      }
+    });
+  });
+
+  /* Mobile history plate search */
+  var historyData = {
+    'B1234KJT': { plate: 'B 1234 KJT', model: 'Toyota Avanza 2019', meta: 'Silver · 68.400 km · Budi Santoso', total: 'Rp 1.390.000', count: '3 kunjungan', visits: [
+      { date: '12 Des 2026', km: '68.400 km', who: 'Rina Marlina · Tunai', total: 'Rp 295.000', items: ['Ganti Oli Mesin · Servis Rem Depan', 'Filter Oli ×1 · Oli Mesin 10W-40 1L ×1'] },
+      { date: '3 Nov 2026', km: '61.200 km', who: 'Rina Marlina · QRIS', total: 'Rp 420.000', items: ['Servis Rem Depan', 'Kampas Rem Depan ×1 · Filter Udara ×1 · Busi Iridium ×1'] },
+      { date: '12 Okt 2026', km: '58.900 km', who: 'Dedi Kurniawan · Transfer', total: 'Rp 675.000', items: ['Tune Up Mesin', 'Oli Mesin 10W-40 1L ×4 · Filter Oli ×1 · Busi Iridium ×1'] }
+    ] },
+    'D8890XYZ': { plate: 'D 8890 XYZ', model: 'Honda Brio 2020', meta: 'Merah · 42.300 km · Siti Rahma', total: 'Rp 420.000', count: '1 kunjungan', visits: [
+      { date: '22 Des 2026', km: '42.300 km', who: 'Rina Marlina · QRIS', total: 'Rp 420.000', items: ['Tune Up Mesin', 'Busi Iridium ×2'] }
+    ] },
+    'F2109KL': { plate: 'F 2109 KL', model: 'Toyota Fortuner 2018', meta: 'Hitam · 96.500 km · Rudi Hartono', total: 'Rp 620.000', count: '1 kunjungan', visits: [
+      { date: '22 Des 2026', km: '96.500 km', who: 'Rina Marlina · Kartu', total: 'Rp 620.000', items: ['Ganti Aki', 'Aki 12V 45Ah ×1'] }
+    ] }
+  };
+  var plateInput = document.getElementById('history-plate');
+  var historyResult = document.getElementById('history-result');
+  function renderHistory(q) {
+    var key = (q || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    var d = historyData[key];
+    if (!key) {
+      historyResult.innerHTML = '<div class="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] p-6 text-center"><p class="text-[13.5px] font-medium">Masukkan plat nomor kendaraan</p><p class="text-[12px] muted mt-1">Contoh: B 1234 KJT, D 8890 XYZ, atau F 2109 KL.</p></div>';
+      return;
+    }
+    if (!d) {
+      historyResult.innerHTML = '<div class="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] p-6 text-center"><p class="text-[13.5px] font-medium">Kendaraan tidak ditemukan</p><p class="text-[12px] muted mt-1">Belum ada riwayat untuk plat <span class="mono">' + q.toUpperCase() + '</span>. Tambahkan pelanggan &amp; kendaraan baru dari kasir.</p></div>';
+      return;
+    }
+    var html = '<div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">'
+      + '<div class="flex items-start justify-between gap-2"><div><span class="plate mono">' + d.plate + '</span>'
+      + '<p class="text-[14px] font-semibold mt-2">' + d.model + '</p><p class="text-[11.5px] muted mt-0.5">' + d.meta + '</p></div>'
+      + '<span class="badge badge-info">' + d.count + '</span></div>'
+      + '<div class="mt-3 pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2"><div><p class="text-[11px] muted">Total belanja kendaraan</p>'
+      + '<p class="num text-[15px] font-bold">' + d.total + '</p></div>'
+      + '<button type="button" class="btn btn-secondary btn-sm">Tambah Catatan</button></div></div>'
+      + '<h2 class="text-[12px] font-semibold uppercase tracking-[0.04em] muted mt-4 mb-2">Pernah Dikerjakan</h2><div class="space-y-2">';
+    d.visits.forEach(function (v) {
+      html += '<div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">'
+        + '<div class="flex items-center justify-between gap-2"><p class="text-[13px] font-semibold">' + v.date + '</p><p class="num text-[13px] font-semibold">' + v.total + '</p></div>'
+        + '<p class="text-[11px] muted mt-0.5">' + v.km + ' · ' + v.who + '</p>'
+        + '<ul class="mt-2 space-y-1 text-[12px] muted"><li>' + v.items[0] + '</li><li>' + v.items[1] + '</li></ul></div>';
+    });
+    html += '</div>';
+    historyResult.innerHTML = html;
+  }
+  if (plateInput && historyResult) {
+    plateInput.addEventListener('input', function () { renderHistory(plateInput.value); });
+  }
+
+  if (window.lucide) window.lucide.createIcons();
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"e8267e6b880b48e1bc459a01d090b6b0","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
