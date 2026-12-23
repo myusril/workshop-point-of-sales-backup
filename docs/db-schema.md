@@ -14,7 +14,7 @@ Untuk menjaga kode backend Hono tetap **microservices-ready modular monolith**, 
 | --- | --- | --- |
 | **`auth`** | `users`, `refresh_tokens` | Autentikasi, otorisasi RBAC (`owner`, `kasir`), manajemen sesi |
 | **`crm`** | `customers`, `vehicles` | Data pelanggan, kendaraan (1→N), normalisasi & pencarian plat nomor |
-| **`catalog`** | `service_categories`, `catalog_items`, `stock_in_receipts`, `stock_in_items` | Master kategori, jasa, sparepart, kontrol stok & nota stok masuk multi-item |
+| **`catalog`** | `service_categories`, `catalog_items`, `suppliers`, `stock_in_receipts`, `stock_in_items` | Master kategori, jasa, sparepart, supplier, kontrol stok & nota stok masuk multi-item |
 | **`pos`** | `transactions`, `transaction_items` | Transaksi POS, snapshot item/harga/modal, pembayaran manual, void |
 | **`system`** | `settings`, `audit_logs` | Profil bengkel/nota & jejak audit aksi sensitif |
 
@@ -25,7 +25,7 @@ Untuk menjaga kode backend Hono tetap **microservices-ready modular monolith**, 
 - **Waktu:** `timestamp with time zone` (`timestamptz`), disimpan dalam UTC, dirender ke `Asia/Jakarta` (WIB) di klien.
 - **Mata Uang (IDR):** `integer` untuk harga/nominal item & transaksi (mendukung hingga Rp 2,14 miliar per transaksi; gunakan `bigint` di agregasi laporan SQL). Tidak menggunakan `float`/`numeric` untuk rupiah bulat.
 - **Stok & Kuantitas:** `integer` non-negatif (`CHECK >= 0` untuk stok, `CHECK > 0` untuk kuantitas transaksi & stok masuk).
-- **Soft-Deactivation:** Master data (`users`, `customers`, `vehicles`, `service_categories`, `catalog_items`) menggunakan `is_active boolean DEFAULT true` (tidak hard-delete jika sudah berelasi transaksi).
+- **Soft-Deactivation:** Master data (`users`, `customers`, `vehicles`, `service_categories`, `catalog_items`, `suppliers`) menggunakan `is_active boolean DEFAULT true` (tidak hard-delete jika sudah berelasi transaksi/nota).
 
 ---
 
@@ -44,6 +44,7 @@ erDiagram
     vehicles ||--o{ transactions : serviced_in
 
     service_categories ||--o{ catalog_items : groups
+    suppliers ||--o{ stock_in_receipts : supplies
     stock_in_receipts ||--|{ stock_in_items : contains
     catalog_items ||--o{ stock_in_items : restocked_in
     catalog_items ||--o{ transaction_items : referenced_in
@@ -168,6 +169,20 @@ CONSTRAINT chk_catalog_stock_by_type CHECK (
 )
 ```
 
+#### `suppliers`
+Master data pemasok/supplier sparepart (dikelola oleh `owner`).
+
+| Kolom | Tipe PostgreSQL | Constraint | Keterangan |
+| --- | --- | --- | --- |
+| `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | ID supplier |
+| `name` | `varchar(120)` | `NOT NULL CHECK (length(trim(name)) > 0)` | Nama supplier (wajib, unik *case-insensitive* + `trim` via unique index) |
+| `phone` | `varchar(30)` | `NULL` | Nomor telepon/WhatsApp supplier (opsional) |
+| `address` | `text` | `NULL` | Alamat supplier (opsional) |
+| `notes` | `text` | `NULL` | Catatan opsional supplier |
+| `is_active` | `boolean` | `NOT NULL DEFAULT true` | Status aktif (`false` = soft-deactivated, disembunyikan dari combobox stok masuk baru) |
+| `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
+| `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
+
 #### `stock_in_receipts`
 Header nota/faktur penerimaan stok masuk dari supplier. Satu nota dapat memuat satu atau banyak baris sparepart (`stock_in_items`).
 
@@ -175,7 +190,8 @@ Header nota/faktur penerimaan stok masuk dari supplier. Satu nota dapat memuat s
 | --- | --- | --- | --- |
 | `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | ID nota stok masuk |
 | `receipt_number` | `varchar(30)` | `NOT NULL UNIQUE` | Nomor nota internal otomatis (format `SIN-YYYYMMDD-XXXX`) |
-| `supplier_name` | `varchar(120)` | `NULL` | Nama supplier opsional |
+| `supplier_id` | `uuid` | `NULL REFERENCES suppliers(id) ON DELETE RESTRICT` | Referensi opsional ke master `suppliers` (`NULL` = `"Tanpa Supplier"`) |
+| `supplier_name` | `varchar(120)` | `NULL` | Snapshot nama supplier saat nota dicatat (otomatis disalin dari `suppliers.name` bila `supplier_id` diisi; `NULL` bila tanpa supplier) |
 | `reference_no` | `varchar(80)` | `NULL` | Nomor nota/faktur supplier opsional |
 | `notes` | `text` | `NULL` | Catatan opsional |
 | `total_cost` | `integer` | `NOT NULL DEFAULT 0 CHECK (total_cost >= 0)` | Total nilai pembelian seluruh baris yang memiliki `unit_cost` (IDR) |
@@ -326,11 +342,15 @@ CREATE INDEX idx_transactions_customer_history ON transactions (customer_id, tra
 CREATE INDEX idx_transactions_status_date ON transactions (status, transacted_at DESC);
 CREATE INDEX idx_transaction_items_tx_id ON transaction_items (transaction_id);
 
--- Katalog & alert stok menipis
+-- Katalog, supplier & alert stok menipis
+CREATE UNIQUE INDEX uq_suppliers_name_normalized ON suppliers (lower(trim(name)));
+CREATE INDEX idx_suppliers_name_trgm ON suppliers USING gin (name gin_trgm_ops);
+CREATE INDEX idx_suppliers_is_active ON suppliers (is_active);
 CREATE INDEX idx_catalog_items_type_active ON catalog_items (type, is_active);
 CREATE INDEX idx_catalog_items_low_stock ON catalog_items (stock_qty)
   WHERE type = 'part' AND is_active = true AND min_stock IS NOT NULL;
 CREATE INDEX idx_stock_in_receipts_received_at ON stock_in_receipts (received_at DESC);
+CREATE INDEX idx_stock_in_receipts_supplier_id ON stock_in_receipts (supplier_id) WHERE supplier_id IS NOT NULL;
 CREATE INDEX idx_stock_in_items_receipt_id ON stock_in_items (receipt_id);
 CREATE INDEX idx_stock_in_items_catalog_item ON stock_in_items (catalog_item_id, created_at DESC);
 
@@ -359,6 +379,7 @@ CREATE INDEX idx_audit_logs_entity ON audit_logs (entity_type, entity_id, create
    - Update `transactions` (`status = 'voided'`, `void_reason`, `voided_at`, `voided_by`) dan tulis `audit_logs`.
 3. **Stok Masuk Multi-Item & Moving Weighted Average (`POST /api/v1/stock-ins`):**
    - Validasi payload sebelum/di awal transaksi: `items` wajib memuat minimal 1 baris (`items.length >= 1`), setiap `quantity > 0`, `unit_cost` (bila ada) `>= 0`, dan tidak boleh ada duplikasi `catalog_item_id` dalam satu nota (`400 VALIDATION_ERROR`).
+   - **Validasi & Snapshot Supplier:** jika `supplier_id` dikirim (non-null), validasi bahwa baris pada `suppliers` ditemukan dan `is_active = true` (jika tidak ditemukan atau nonaktif, rollback dan kembalikan `400 VALIDATION_ERROR` dengan `details: [{ field: "supplier_id" }]`), lalu isi snapshot `stock_in_receipts.supplier_name = supplier.name`. Jika `supplier_id` adalah `null` atau tidak dikirim, simpan `supplier_id = NULL` dan `supplier_name = NULL` (dirender di UI sebagai `"Tanpa Supplier"`).
    - Jalankan seluruh proses secara atomik di dalam `db.transaction(async (tx) => { ... })` — jika 1 baris item invalid atau gagal, seluruh transaksi di-rollback (tidak ada nota atau pembaruan stok parsial).
    - Kumpulkan seluruh `catalog_item_id` dari `items`, urutkan ascending (mencegah deadlock saat beberapa request paralel menyentuh item yang sama), lalu kunci seluruh baris target pada `catalog_items` dengan `FOR UPDATE`.
    - Validasi setiap `catalog_item_id`:
@@ -376,6 +397,10 @@ CREATE INDEX idx_audit_logs_entity ON audit_logs (entity_type, entity_id, create
      - `line_total = harga_beli_baru IS NULL ? NULL : qty_masuk * harga_beli_baru`.
    - Hitung `total_cost = SUM(COALESCE(line_total, 0))` untuk header nota.
    - Generate `receipt_number` unik (`SIN-YYYYMMDD-XXXX`), insert 1 baris ke `stock_in_receipts`, insert seluruh baris ke `stock_in_items` (termasuk snapshot `previous_stock_qty`, `new_stock_qty`, `previous_cost_price`, `new_cost_price`), update `catalog_items.stock_qty = stok_baru` dan `catalog_items.cost_price = HPP_baru` (jika berubah), serta tulis 1 entri `audit_logs` (`action: 'stock_in.create'`, `entity_type: 'stock_in_receipt'`, `entity_id: receipt.id`).
+4. **Master Supplier & Soft-Deactivation (`POST/PATCH/DELETE /api/v1/suppliers`):**
+   - Sebelum insert/update, `name` wajib di-`trim()` dan divalidasi non-empty; pelanggaran `uq_suppliers_name_normalized` (`lower(trim(name))`) dipetakan menjadi `409 DUPLICATE_SUPPLIER`.
+   - Perubahan `suppliers.name` tidak menimpa snapshot `stock_in_receipts.supplier_name` pada nota historis yang sudah tercatat.
+   - Karena `stock_in_receipts.supplier_id` memakai `ON DELETE RESTRICT`, saat `DELETE /api/v1/suppliers/:id` dipanggil: jika supplier sudah direferensikan oleh minimal 1 nota stok masuk, ubah menjadi **soft-deactivate** (`is_active = false`); jika belum pernah direferensikan nota mana pun, baris dapat dihapus permanen. Catat aksi di `audit_logs`.
 
 ---
 
@@ -387,3 +412,10 @@ Karena sistem **belum masuk produksi** (baru menyelesaikan fondasi Wave 1 pada l
 2. **Buat tabel & index baru:** buat `stock_in_receipts` dan `stock_in_items` beserta seluruh `CHECK`, `UNIQUE (receipt_id, catalog_item_id)`, foreign key, dan index (`idx_stock_in_receipts_received_at`, `idx_stock_in_items_receipt_id`, `idx_stock_in_items_catalog_item`).
 3. **Kompatibilitas `catalog_items`:** tidak ada perubahan DDL pada `catalog_items` karena kolom `cost_price` sudah bertipe `integer NULL CHECK (cost_price IS NULL OR cost_price >= 0)` dan `stock_qty` sudah `integer`. Penegakan aturan `cost_price` read-only untuk `type = 'part'` (default `NULL` saat create, ditolak pada `PATCH`) dilakukan di service & validation layer Hono.
 4. **Reset data dev/test:** tidak diperlukan skrip migrasi data lama; lingkungan lokal/CI cukup menjalankan migrasi (`pnpm db:migrate`) dan memperbarui seed (`pnpm db:seed`) agar contoh stok masuk menggunakan `stock_in_receipts` + `stock_in_items`.
+
+### Migrasi Tambahan Master Data Supplier (`0002_suppliers.sql`)
+
+Penambahan fitur Master Data Supplier bersifat **additive (non-destructive)** di atas migrasi `0001`:
+1. Buat tabel `suppliers` beserta `CHECK (length(trim(name)) > 0)`, unique functional index `uq_suppliers_name_normalized` pada `(lower(trim(name)))`, `idx_suppliers_name_trgm`, dan `idx_suppliers_is_active`.
+2. Tambahkan kolom `supplier_id uuid NULL REFERENCES suppliers(id) ON DELETE RESTRICT` pada `stock_in_receipts` serta partial index `idx_stock_in_receipts_supplier_id`.
+3. Kolom `stock_in_receipts.supplier_name` tetap dipertahankan sebagai snapshot teks historis (baris lama yang belum berelasi tetap valid dengan `supplier_id = NULL`).

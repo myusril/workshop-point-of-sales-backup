@@ -69,6 +69,7 @@ Semua respons non-2xx menggunakan struktur berikut:
 | `409` | `DUPLICATE_USERNAME` | Username sudah dipakai akun lain |
 | `409` | `DUPLICATE_SKU` | SKU katalog sudah dipakai item lain |
 | `409` | `DUPLICATE_CATEGORY` | Nama kategori (`service_categories.name`) sudah terdaftar |
+| `409` | `DUPLICATE_SUPPLIER` | Nama supplier (`suppliers.name`, setelah `trim` & *case-insensitive*) sudah terdaftar |
 | `409` | `INSUFFICIENT_STOCK` | Stok sparepart tidak cukup saat checkout |
 | `409` | `ALREADY_VOIDED` | Transaksi sudah berstatus `voided` |
 | `409` | `IDEMPOTENCY_CONFLICT` | `Idempotency-Key` sama digunakan ulang dengan payload berbeda |
@@ -175,7 +176,7 @@ Semua respons non-2xx menggunakan struktur berikut:
 
 ---
 
-## 4. Modul `catalog` (Kategori, Jasa, Sparepart & Stok Masuk)
+## 4. Modul `catalog` (Kategori, Jasa, Sparepart, Supplier & Stok Masuk)
 
 ### `GET /api/v1/categories`
 - **Auth:** `owner`, `kasir`
@@ -266,16 +267,97 @@ Semua respons non-2xx menggunakan struktur berikut:
 - **Request:** `{ "is_active": false }`
 - **Response `200`:** `{ "data": { "id": "uuid", "is_active": false } }`
 
+### `GET /api/v1/suppliers`
+- **Auth:** `owner` (`kasir` → `403 FORBIDDEN`)
+- **Query:**
+  - `search`: pencarian *case-insensitive* substring pada `name`, `phone`, atau `address`
+  - `active`: `true` | `false` (opsional; bila tidak dikirim mengembalikan seluruh status)
+  - `page`, `limit` (default `page=1`, `limit=20`, maks `limit=100`)
+- **Response `200`:**
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "name": "PT Sumber Oli Jaya",
+      "phone": "021-5551234",
+      "address": "Jl. Industri Raya No. 8, Jakarta",
+      "notes": "Pengiriman rutin setiap Selasa",
+      "is_active": true,
+      "receipts_count": 5,
+      "created_at": "2026-12-23T05:00:00.000Z",
+      "updated_at": "2026-12-23T05:00:00.000Z"
+    }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "total_pages": 1 }
+}
+```
+
+### `POST /api/v1/suppliers`
+- **Auth:** `owner` (`kasir` → `403 FORBIDDEN`)
+- **Request:**
+```json
+{
+  "name": "PT Sumber Oli Jaya",
+  "phone": "021-5551234",
+  "address": "Jl. Industri Raya No. 8, Jakarta",
+  "notes": "Pengiriman rutin setiap Selasa"
+}
+```
+- **Aturan:**
+  - `name` wajib diisi (non-empty setelah `trim()`, maksimal 120 karakter) dan unik secara *case-insensitive* + `trim`.
+  - `phone` (maks. 30 karakter), `address`, dan `notes` bersifat opsional (`null` bila kosong).
+  - `is_active` otomatis `true` saat dibuat.
+- **Response `201`:** Objek supplier baru (format item sama seperti `GET /api/v1/suppliers` dengan `receipts_count: 0`).
+- **Errors:** `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `409 DUPLICATE_SUPPLIER`.
+
+### `PATCH /api/v1/suppliers/:id`
+- **Auth:** `owner` (`kasir` → `403 FORBIDDEN`)
+- **Request (parsial):**
+```json
+{
+  "name": "PT Sumber Oli Nusantara",
+  "phone": "021-5559999",
+  "address": "Jl. Industri Raya No. 10, Jakarta",
+  "notes": "PIC: Pak Hendra",
+  "is_active": true
+}
+```
+- **Aturan:**
+  - Jika `name` dikirim, wajib non-empty setelah `trim()` dan tidak bentrok (*case-insensitive* + `trim`) dengan supplier lain (`409 DUPLICATE_SUPPLIER`).
+  - Perubahan `name` tidak mengubah snapshot `supplier_name` pada nota stok masuk yang sudah tersimpan sebelumnya.
+  - Field `is_active` dapat digunakan untuk menonaktifkan (`false`) maupun mengaktifkan kembali (`true`) supplier.
+- **Response `200`:** Objek supplier terbaru.
+- **Errors:** `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 DUPLICATE_SUPPLIER`.
+
+### `DELETE /api/v1/suppliers/:id`
+- **Auth:** `owner` (`kasir` → `403 FORBIDDEN`)
+- **Aturan Soft-Deactivate vs Hard-Delete:**
+  - Jika supplier **sudah pernah dipakai** pada minimal 1 nota `stock_in_receipts` (`receipts_count > 0`), backend melakukan **soft-deactivate** (`is_active = false`) agar integritas riwayat nota tetap terjaga, lalu mengembalikan `200` dengan `action: "deactivated"`.
+  - Jika supplier **belum pernah dipakai** pada nota mana pun (`receipts_count === 0`), backend menghapus baris supplier secara permanen dan mengembalikan `200` dengan `action: "deleted"`.
+- **Response `200`:**
+```json
+{
+  "data": {
+    "id": "uuid",
+    "action": "deactivated",
+    "is_active": false
+  }
+}
+```
+- **Errors:** `403 FORBIDDEN`, `404 NOT_FOUND`.
+
 ### `GET /api/v1/stock-ins`
 - **Auth:** `owner`
-- **Query:** `catalog_item_id` (filter nota yang memuat sparepart tersebut), `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`) — rentang tanggal bersifat **inklusif dalam zona waktu `Asia/Jakarta` (WIB)**: `[from 00:00:00+07:00, to 23:59:59.999+07:00]` —, `q` (pencarian `receipt_number`, `supplier_name`, `reference_no`, atau nama/SKU barang pada baris nota), `page`, `limit`.
-- **Response `200`:** Paginated list header nota (`stock_in_receipts`) beserta ringkasan baris item:
+- **Query:** `catalog_item_id` (filter nota yang memuat sparepart tersebut), `supplier_id` (filter nota berdasarkan UUID supplier tertentu), `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`) — rentang tanggal bersifat **inklusif dalam zona waktu `Asia/Jakarta` (WIB)**: `[from 00:00:00+07:00, to 23:59:59.999+07:00]` —, `q` (pencarian `receipt_number`, `supplier_name`, `reference_no`, atau nama/SKU barang pada baris nota), `page`, `limit`.
+- **Response `200`:** Paginated list header nota (`stock_in_receipts`) beserta ringkasan baris item (UI merender `supplier_name ?? "Tanpa Supplier"` agar nota historis sebelum migrasi supplier tetap menampilkan snapshot `supplier_name`, sementara nota baru tanpa supplier menyimpan `supplier_id: null` & `supplier_name: null`):
 ```json
 {
   "data": [
     {
       "id": "uuid",
       "receipt_number": "SIN-20261222-0001",
+      "supplier_id": "uuid-supplier",
       "supplier_name": "PT Sumber Oli Jaya",
       "reference_no": "SJ-2026-1102",
       "notes": "Restok rutin Desember",
@@ -322,6 +404,7 @@ Semua respons non-2xx menggunakan struktur berikut:
   "data": {
     "id": "uuid",
     "receipt_number": "SIN-20261222-0001",
+    "supplier_id": "uuid-supplier",
     "supplier_name": "PT Sumber Oli Jaya",
     "reference_no": "SJ-2026-1102",
     "notes": "Restok rutin Desember",
@@ -372,7 +455,7 @@ Semua respons non-2xx menggunakan struktur berikut:
 - **Request (Multi-Item Nota):**
 ```json
 {
-  "supplier_name": "PT Sumber Oli Jaya",
+  "supplier_id": "uuid-supplier",
   "reference_no": "SJ-2026-1102",
   "notes": "Restok rutin Desember",
   "received_at": "2026-12-22T09:00:00Z",
@@ -391,6 +474,7 @@ Semua respons non-2xx menggunakan struktur berikut:
 }
 ```
 - **Aturan Bisnis & Moving Weighted Average:**
+  - `supplier_id` bersifat opsional / nullable (`null` atau tidak dikirim = `"Tanpa Supplier"`, sehingga `supplier_id` dan `supplier_name` disimpan sebagai `null`). Jika `supplier_id` diisi, wajib merujuk ke baris `suppliers` yang ditemukan dan berstatus `is_active = true`; backend otomatis menyalin `suppliers.name` ke snapshot `stock_in_receipts.supplier_name`. Bila `supplier_id` tidak ditemukan atau berstatus nonaktif, tolak dengan `400 VALIDATION_ERROR` (`details: [{ field: "supplier_id" }]`).
   - `items` wajib berisi minimal 1 baris (`>= 1`) dan tidak boleh memiliki `catalog_item_id` duplikat dalam satu nota.
   - Setiap baris: `catalog_item_id` wajib merujuk ke item `type = 'part'`, `quantity` integer `> 0`, dan `unit_cost` opsional (integer `>= 0` atau `null`).
   - Field lama `update_cost_price` **dihapus**; pembaruan `cost_price` katalog berjalan otomatis melalui **moving weighted average** di dalam transaksi DB (`FOR UPDATE`):
@@ -399,7 +483,7 @@ Semua respons non-2xx menggunakan struktur berikut:
     - Jika `harga_beli_baru IS NULL` → `cost_price` katalog tidak berubah (`new_cost_price = previous_cost_price`).
   - Eksekusi bersifat **atomik penuh**: apabila 1 baris invalid (`catalog_item_id` tidak ditemukan, bertipe `service`, duplikat, atau `quantity <= 0`), seluruh nota di-rollback.
 - **Response `201`:** Objek nota stok masuk lengkap (struktur sama seperti `GET /api/v1/stock-ins/:id`).
-- **Errors:** `400 VALIDATION_ERROR` (daftar `items` kosong, duplikat `catalog_item_id`, `catalog_item_id` tidak ditemukan, item bukan `part`, atau `quantity <= 0` — menyertakan `details[].field`, mis. `items[1].catalog_item_id`).
+- **Errors:** `400 VALIDATION_ERROR` (`supplier_id` tidak valid/nonaktif, daftar `items` kosong, duplikat `catalog_item_id`, `catalog_item_id` tidak ditemukan, item bukan `part`, atau `quantity <= 0` — menyertakan `details[].field`, mis. `supplier_id` atau `items[1].catalog_item_id`).
 
 ---
 

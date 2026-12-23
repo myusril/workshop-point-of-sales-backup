@@ -10,7 +10,7 @@ Dokumen ini mendefinisikan alur navigasi, interaksi per halaman/layar, dan penan
 | --- | --- | --- |
 | **Peran Utama** | `owner` (akses penuh), `kasir` (akses terbatas: Pelanggan & Kendaraan, Riwayat Transaksi) | `kasir` & `owner` (operasional kasir cepat di bengkel) |
 | **Fokus Utama** | Manajemen katalog, stok masuk, CRM & riwayat lengkap, laporan omzet/laba, pengaturan bengkel & akun | Transaksi kasir cepat tanpa SPK, cari plat nomor & riwayat mobil, cetak nota thermal Bluetooth |
-| **Aturan UX Konsisten** | Tanpa tombol "Simpan draft"; breadcrumb hanya di topbar; form stok masuk di halaman khusus dengan tombol kembali di kiri H1; aksi tabel borderless (ikon + teks, warna merah untuk aksi destruktif/void) | Navigasi bottom tab ringkas; tombol `+` rata kanan pada baris harga katalog; modal/sheet cepat untuk pilih/tambah kendaraan dan checkout |
+| **Aturan UX Konsisten** | Tanpa tombol "Simpan draft"; breadcrumb hanya di topbar; form sederhana (Tambah/Ubah entitas) di modal, form stok masuk di halaman khusus dengan tombol kembali di kiri H1; aksi tabel borderless (ikon + teks, warna merah untuk aksi destruktif/void); **tombol close `×` pada semua modal/dialog/card head wajib berbentuk tombol ikon kotak outline ber-border** (`h-8 w-8` / `h-9 w-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]`) dan **rata tengah secara vertikal (`items-center`)** terhadap blok judul + subheading (bukan dipatok absolut `top-3`/`top-4`) | Navigasi bottom tab ringkas; tombol `+` rata kanan pada baris harga katalog; modal/sheet cepat untuk pilih/tambah kendaraan dan checkout |
 
 ---
 
@@ -24,6 +24,7 @@ Dokumen ini mendefinisikan alur navigasi, interaksi per halaman/layar, dan penan
 /customers                      → Daftar Pelanggan & Kendaraan + Pencarian Cepat
 /customers/[id]                 → Detail Pelanggan, Daftar Kendaraan & Riwayat Pengerjaan per Kendaraan
 /catalog                        → Katalog Jasa & Sparepart (Owner only)
+/suppliers                      → Master Data Supplier (Owner only)
 /stock-in                       → Riwayat Stok Masuk (Owner only)
 /stock-in/new                   → Form Tambah Stok Masuk (Dedicated Page, Owner only)
 /transactions                   → Riwayat Transaksi (Owner & Kasir)
@@ -71,14 +72,23 @@ Dokumen ini mendefinisikan alur navigasi, interaksi per halaman/layar, dan penan
    - Payload `PATCH /api/v1/catalog-items/:id` untuk `Sparepart` **tidak boleh menyertakan `cost_price` maupun `stock_qty`**; backend menolak dengan `400 VALIDATION_ERROR`.
 5. Tombol kelola kategori (dialog ringan untuk tambah/ubah nama kategori).
 
-#### E. Stok Masuk (`/stock-in` & `/stock-in/new`) — *Owner Only*
+#### E. Master Data Supplier (`/suppliers`) — *Owner Only*
+1. **Halaman Daftar (`/suppliers`):**
+   - Bar pencarian (`search` — nama, no. HP, alamat) dan filter status (`Semua`, `Aktif`, `Nonaktif`).
+   - Tabel index menampilkan: Nama Supplier, No. HP, Alamat, Catatan, Status (`Aktif` / `Nonaktif`), Jumlah Nota, dan aksi borderless (**Ubah**, **Nonaktifkan/Aktifkan**).
+   - Tombol **+ Tambah Supplier** dan aksi **Ubah** membuka **modal form sederhana** (Nama Supplier wajib, No. HP opsional, Alamat opsional, Catatan opsional) dengan tombol close `×` kotak outline ber-border rata tengah vertikal (`items-center`).
+   - Aksi toggle **Nonaktifkan / Aktifkan** memanggil `PATCH /api/v1/suppliers/:id` dengan `{ is_active: false }` atau `{ is_active: true }` (supplier nonaktif disembunyikan dari opsi aktif `/stock-in/new`, sementara riwayat nota tetap utuh). Endpoint `DELETE /api/v1/suppliers/:id` disediakan khusus untuk aksi hapus eksplisit (otomatis *soft-deactivate* bila sudah dipakai nota, atau hard-delete bila belum pernah dipakai).
+
+#### F. Stok Masuk (`/stock-in` & `/stock-in/new`) — *Owner Only*
 1. **Daftar Riwayat (`/stock-in`):**
-   - Filter rentang tanggal & pencarian nomor nota / nama supplier / no. referensi / nama sparepart.
-   - Tabel menampilkan per nota penerimaan (`stock_in_receipts`): Tanggal Masuk, No. Nota (`SIN-...`), Supplier & No. Referensi, Ringkasan Sparepart (jumlah jenis item & total qty masuk beserta cuplikan nama barang), Total Nilai Pembelian (`Rp ...`), Dicatat Oleh, dan aksi **Detail** (membuka rincian seluruh baris item nota dari `GET /api/v1/stock-ins/:id`, termasuk stok & HPP sebelum/sesudah).
+   - Filter rentang tanggal, filter supplier, & pencarian nomor nota / nama supplier / no. referensi / nama sparepart.
+   - Tabel menampilkan per nota penerimaan (`stock_in_receipts`): Tanggal Masuk, No. Nota (`SIN-...`), Supplier (`supplier_name ?? "Tanpa Supplier"`, sehingga nota historis dengan `supplier_id: null` namun `supplier_name` terisi tetap menampilkan snapshot namanya) & No. Referensi, Ringkasan Sparepart (jumlah jenis item & total qty masuk beserta cuplikan nama barang), Total Nilai Pembelian (`Rp ...`), Dicatat Oleh, dan aksi **Detail** (membuka dialog rincian seluruh baris item nota dari `GET /api/v1/stock-ins/:id`, termasuk stok & HPP sebelum/sesudah).
    - Tombol utama **+ Catat Stok Masuk** menuju `/stock-in/new`.
 2. **Form Tambah Stok Masuk (`/stock-in/new`):**
    - Halaman khusus (*dedicated single page*, tanpa draft) dengan tombol kembali ikon panah kotak di kiri judul H1 **"Catat Stok Masuk"**.
-   - **Header Nota:** Nama Supplier (opsional), No. Referensi/Faktur Supplier (opsional), Tanggal Masuk (default hari ini), Catatan (opsional).
+   - **Header Nota:**
+     - **Supplier:** **searchable select / combobox** yang bisa diketik untuk memfilter daftar **supplier aktif** (`GET /api/v1/suppliers?active=true&search=...`), dengan pilihan default **`Tanpa Supplier`** (`supplier_id: null`).
+     - No. Referensi/Faktur Supplier (opsional), Tanggal Masuk (default hari ini), Catatan (opsional).
    - **Daftar Baris Sparepart (Multi-Item):**
      - Mendukung tombol **+ Tambah Baris Sparepart** dan tombol hapus baris (minimal 1 baris).
      - Tiap baris berisi: Pilih Sparepart (hanya item `type = 'part'` aktif, menampilkan stok & HPP saat ini; mencegah pemilihan sparepart yang sama pada lebih dari 1 baris), Jumlah Masuk (integer > 0), Harga Beli Satuan (opsional, IDR), dan **Subtotal Baris** (`qty × harga beli`, dihitung otomatis real-time; tampil `—` jika harga beli kosong).
@@ -88,7 +98,7 @@ Dokumen ini mendefinisikan alur navigasi, interaksi per halaman/layar, dan penan
    - Aksi: **Batal** dan **Simpan Stok Masuk** (tanpa tombol *Simpan draft*).
    - Sukses: toast konfirmasi dan kembali ke `/stock-in` dengan data terbaru.
 
-#### F. Riwayat Transaksi (`/transactions` & `/transactions/[id]`)
+#### G. Riwayat Transaksi (`/transactions` & `/transactions/[id]`)
 1. **Daftar (`/transactions`):** Filter rentang tanggal, Metode Pembayaran (`Semua`, `Tunai`, `QRIS`, `Transfer`, `Kartu`), Status (`Semua`, `Selesai`, `Dibatalkan`), dan pencarian nomor nota / plat nomor / nama pelanggan.
 2. **Detail (`/transactions/[id]`):**
    - Header: Nomor Nota, Tanggal, Kasir, Status.
@@ -97,15 +107,20 @@ Dokumen ini mendefinisikan alur navigasi, interaksi per halaman/layar, dan penan
    - Jika `status === 'voided'`: tampilkan banner peringatan merah berisi alasan void, waktu void, dan pelaku void.
    - Aksi: **Cetak Nota** (memicu layout cetak browser) dan **Batalkan / Void Transaksi** (hanya jika `completed`, membuka dialog konfirmasi dengan input teks wajib alasan pembatalan minimal 3 karakter).
 
-#### G. Laporan Penjualan & Estimasi Laba (`/reports`) — *Owner Only*
+#### H. Laporan Penjualan & Estimasi Laba (`/reports`) — *Owner Only*
 1. Filter preset periode (**Hari Ini**, **7 Hari Terakhir**, **Bulan Ini**, **Kustom Tanggal**).
 2. 4 Kartu Ringkasan: Total Omzet, Jumlah Transaksi Selesai (+ info jumlah void), Rata-rata Transaksi, **Estimasi Laba Kotor** (dengan catatan kaki persentase item yang memiliki harga modal).
 3. Breakdown Metode Pembayaran (tabel/bar visual untuk Tunai, QRIS, Transfer, Kartu).
 4. Tabel Tren Penjualan Harian + Tabel Top 5 Jasa & Top 5 Sparepart.
 
-#### H. Akun (`/users`) & Pengaturan Bengkel (`/settings`) — *Owner Only*
+#### I. Akun (`/users`) & Pengaturan Bengkel (`/settings`) — *Owner Only*
 1. **`/users`:** Daftar akun (Nama, Username, Peran, Status, Login Terakhir), tombol **+ Tambah Akun**, aksi **Ubah / Reset Password** dan **Nonaktifkan/Aktifkan** (disabled pada akun sendiri).
 2. **`/settings`:** Form profil bengkel (Nama Bengkel, Alamat, No. HP/WA, Header Nota, Footer Nota, Tarif Pajak `%` default `0`) + pratinjau langsung tampilan header/footer nota.
+
+### 2.3 Standar Tombol Close (`×`) pada Modal, Dialog & Card Head
+Seluruh modal, dialog, dan card head yang memiliki tombol tutup (`×`) pada Web Back-Office — termasuk `catalog-item-dialog`, `customer-form-dialog`, `vehicle-form-dialog`, `user-dialog`, `void-dialog`, `stock-in-detail-dialog`, dialog kategori, dan dialog supplier — wajib menerapkan standar konsisten berikut:
+- **Bentuk & Border:** tombol ikon kotak ber-pembungkus **outline ber-border** berukuran `h-8 w-8` atau `h-9 w-9` (`rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]`).
+- **Alignment Vertikal:** header menggunakan layout flex `items-center justify-between` sehingga tombol `×` **rata tengah secara vertikal** terhadap blok judul + subheading (tidak dipatok absolut `top-3` / `top-4`).
 
 ---
 
