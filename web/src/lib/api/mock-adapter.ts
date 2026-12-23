@@ -1,0 +1,1406 @@
+import type {
+  AuthUser,
+  CatalogItem,
+  CatalogItemInput,
+  CatalogListParams,
+  Category,
+  CategoryType,
+  Customer,
+  CustomerDetail,
+  CustomerInput,
+  CustomerListParams,
+  DashboardData,
+  ListParams,
+  LoginResult,
+  Paginated,
+  PaymentMethod,
+  Role,
+  SalesReport,
+  Settings,
+  StockInEntry,
+  StockInInput,
+  StockInListParams,
+  TransactionDetail,
+  TransactionItem,
+  TransactionListParams,
+  TransactionStatus,
+  TransactionSummary,
+  User,
+  UserListParams,
+  Vehicle,
+  VehicleHistory,
+  VehicleInput,
+  VehicleListParams,
+} from "./types";
+import {
+  createSeedDatabase,
+  DEMO_TODAY,
+  isLowStock,
+  type CatalogItemRecord,
+  type CustomerRecord,
+  type Database,
+  type TransactionItemRecord,
+  type TransactionRecord,
+  type UserRecord,
+  type VehicleRecord,
+} from "./mock-db";
+import { formatDate, formatPlate, normalizePlate, sleep, todayWib } from "../utils";
+
+export class ApiError extends Error {
+  code: string;
+  status: number;
+  details?: Array<Record<string, unknown>>;
+
+  constructor(status: number, code: string, message: string, details?: Array<Record<string, unknown>>) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+const LATENCY = process.env.NODE_ENV === "test" ? 0 : 80;
+
+let db: Database = createSeedDatabase();
+let currentUser: UserRecord | null = null;
+let idCounter = 1000;
+
+function nextId(prefix: string): string {
+  idCounter += 1;
+  return `${prefix}-${idCounter}`;
+}
+
+async function wait() {
+  if (LATENCY > 0) await sleep(LATENCY);
+}
+
+export function resetMockDb() {
+  db = createSeedDatabase();
+  currentUser = null;
+  idCounter = 1000;
+}
+
+export function getMockUser(): UserRecord | null {
+  return currentUser;
+}
+
+export function restoreMockUser(userId: string): boolean {
+  const user = db.users.find((row) => row.id === userId && row.is_active);
+  if (!user) return false;
+  currentUser = user;
+  return true;
+}
+
+function requireUser(): UserRecord {
+  if (!currentUser) {
+    throw new ApiError(401, "UNAUTHORIZED", "Sesi berakhir, silakan masuk kembali.");
+  }
+  const fresh = db.users.find((user) => user.id === currentUser?.id);
+  if (!fresh || !fresh.is_active) {
+    currentUser = null;
+    throw new ApiError(401, "UNAUTHORIZED", "Sesi berakhir, silakan masuk kembali.");
+  }
+  return fresh;
+}
+
+function requireOwner(): UserRecord {
+  const user = requireUser();
+  if (user.role !== "owner") {
+    throw new ApiError(403, "FORBIDDEN", "Peran Anda tidak memiliki izin untuk aksi ini.");
+  }
+  return user;
+}
+
+function publicUser(user: UserRecord): User {
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.username,
+    role: user.role,
+    is_active: user.is_active,
+    last_login_at: user.last_login_at,
+    notes: user.notes,
+  };
+}
+
+function authUser(user: UserRecord): AuthUser {
+  return { id: user.id, name: user.name, username: user.username, role: user.role };
+}
+
+function paginate<T>(rows: T[], params: ListParams = {}): Paginated<T> {
+  const page = Math.max(1, params.page ?? 1);
+  const limit = Math.min(100, Math.max(1, params.limit ?? 20));
+  const total = rows.length;
+  const total_pages = total === 0 ? 0 : Math.ceil(total / limit);
+  const start = (page - 1) * limit;
+  return {
+    data: rows.slice(start, start + limit),
+    meta: { page, limit, total, total_pages },
+  };
+}
+
+function wibDateKey(iso: string): string {
+  return todayWib(new Date(iso));
+}
+
+function userById(id: string | null): UserRecord | undefined {
+  return id ? db.users.find((user) => user.id === id) : undefined;
+}
+
+function customerById(id: string | null): CustomerRecord | undefined {
+  return id ? db.customers.find((customer) => customer.id === id) : undefined;
+}
+
+function vehicleById(id: string | null): VehicleRecord | undefined {
+  return id ? db.vehicles.find((vehicle) => vehicle.id === id) : undefined;
+}
+
+function categoryById(id: string | null): Category | undefined {
+  return id ? db.categories.find((category) => category.id === id) : undefined;
+}
+
+function toVehicle(vehicle: VehicleRecord): Vehicle {
+  const customer = customerById(vehicle.customer_id);
+  return {
+    ...vehicle,
+    customer_name: customer?.name,
+    customer_phone: customer?.phone ?? undefined,
+  };
+}
+
+function catalogItemIsLowStock(item: CatalogItemRecord): boolean {
+  return isLowStock(item);
+}
+
+function toCatalogItem(item: CatalogItemRecord, role: Role): CatalogItem {
+  let cost = item.cost_price;
+  if (role === "kasir") cost = null;
+  const category = categoryById(item.category_id);
+  return {
+    id: item.id,
+    category_id: item.category_id,
+    category_name: category?.name ?? null,
+    sku: item.sku,
+    name: item.name,
+    type: item.type,
+    unit: item.unit,
+    sell_price: item.sell_price,
+    cost_price: cost,
+    stock_qty: item.stock_qty,
+    min_stock: item.min_stock,
+    is_low_stock: catalogItemIsLowStock(item),
+    is_active: item.is_active,
+    description: item.description,
+  };
+}
+
+function toCustomerSummary(customer: CustomerRecord): Customer {
+  const customerVehicles = db.vehicles.filter((vehicle) => vehicle.customer_id === customer.id && vehicle.is_active);
+  const completed = db.transactions
+    .filter((trx) => trx.customer_id === customer.id && trx.status === "completed")
+    .sort((a, b) => new Date(b.transacted_at).getTime() - new Date(a.transacted_at).getTime());
+  const last = completed[0];
+  const lastService = last
+    ? last.items
+        .filter((item) => item.item_type === "service")
+        .map((item) => item.item_name)
+        .join(" · ") || last.notes
+    : null;
+  return {
+    ...customer,
+    vehicles: customerVehicles.map((vehicle) => ({
+      id: vehicle.id,
+      plate_number: vehicle.plate_number,
+      brand: vehicle.brand,
+      model: vehicle.model,
+    })),
+    transaction_count: completed.length,
+    last_transaction_at: last?.transacted_at ?? null,
+    last_service: lastService,
+    total_spent: completed.reduce((sum, trx) => sum + trx.total_amount, 0),
+  };
+}
+
+function toCustomerDetail(customer: CustomerRecord): CustomerDetail {
+  const summary = toCustomerSummary(customer);
+  return {
+    ...summary,
+    vehicles: db.vehicles.filter((vehicle) => vehicle.customer_id === customer.id).map((vehicle) => ({ ...vehicle })),
+  };
+}
+
+function toTransactionItem(item: TransactionItem, role: Role): TransactionItem {
+  return { ...item, unit_cost: role === "kasir" ? null : item.unit_cost };
+}
+
+function transactionDetail(trx: TransactionRecord): TransactionDetail {
+  const actor = requireUser();
+  const customer = customerById(trx.customer_id);
+  const vehicle = vehicleById(trx.vehicle_id);
+  const cashier = userById(trx.cashier_id);
+  const voidedBy = userById(trx.voided_by);
+  return {
+    id: trx.id,
+    invoice_number: trx.invoice_number,
+    transacted_at: trx.transacted_at,
+    customer_id: trx.customer_id,
+    vehicle_id: trx.vehicle_id,
+    odometer_km: trx.odometer_km,
+    status: trx.status,
+    payment_method: trx.payment_method,
+    subtotal: trx.subtotal,
+    discount_amount: trx.discount_amount,
+    tax_amount: trx.tax_amount,
+    total_amount: trx.total_amount,
+    paid_amount: trx.paid_amount,
+    change_amount: trx.change_amount,
+    notes: trx.notes,
+    void_reason: trx.void_reason,
+    voided_at: trx.voided_at,
+    voided_by_name: voidedBy?.name ?? null,
+    items: trx.items.map((item) => toTransactionItem(item, actor.role)),
+    customer: customer ? { id: customer.id, name: customer.name, phone: customer.phone } : null,
+    vehicle: vehicle
+      ? {
+          id: vehicle.id,
+          plate_number: vehicle.plate_number,
+          brand: vehicle.brand,
+          model: vehicle.model,
+          year: vehicle.year,
+        }
+      : null,
+    cashier: cashier ? { id: cashier.id, name: cashier.name } : null,
+    workshop: { ...db.settings },
+  };
+}
+
+function stockInEntry(entry: Database["stockIns"][number]): StockInEntry {
+  const item = db.catalogItems.find((row) => row.id === entry.catalog_item_id);
+  const creator = userById(entry.created_by);
+  return {
+    id: entry.id,
+    catalog_item_id: entry.catalog_item_id,
+    item_name: item?.name ?? "Item dihapus",
+    item_sku: item?.sku ?? null,
+    quantity: entry.quantity,
+    unit_cost: entry.unit_cost,
+    supplier_name: entry.supplier_name,
+    reference_no: entry.reference_no,
+    notes: entry.notes,
+    received_at: entry.received_at,
+    created_by: entry.created_by,
+    created_by_name: creator?.name ?? "Sistem",
+  };
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function hashPayload(payload: unknown): string {
+  const text = JSON.stringify(payload);
+  let hash = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    hash = (hash * 31 + text.charCodeAt(i)) | 0;
+  }
+  return String(hash);
+}
+
+function validateVehicleAttributes(input: { year?: number | null; last_odometer_km?: number | null }, prefix = "") {
+  const yearField = prefix ? `${prefix}.year` : "year";
+  const odoField = prefix ? `${prefix}.last_odometer_km` : "last_odometer_km";
+  if (input.year !== undefined && input.year !== null) {
+    if (!Number.isInteger(input.year) || input.year < 1950 || input.year > 2100) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Tahun harus bilangan bulat 1950–2100.", [{ field: yearField }]);
+    }
+  }
+  if (input.last_odometer_km !== undefined && input.last_odometer_km !== null) {
+    if (!Number.isInteger(input.last_odometer_km) || input.last_odometer_km < 0) {
+      throw new ApiError(400, "VALIDATION_ERROR", "KM terakhir harus bilangan bulat ≥ 0.", [{ field: odoField }]);
+    }
+  }
+}
+
+function nowWibIso(): string {
+  const now = new Date();
+  return `${todayWib(now)}T${new Date(now.getTime() + 7 * 3600 * 1000).toISOString().slice(11, 16)}:00+07:00`;
+}
+
+function computeSalesReport(from: string, to: string): SalesReport {
+  const inRange = (trx: TransactionRecord) => {
+    const key = wibDateKey(trx.transacted_at);
+    return key >= from && key <= to;
+  };
+  const completed = db.transactions.filter((trx) => trx.status === "completed" && inRange(trx));
+  const voided = db.transactions.filter((trx) => trx.status === "voided" && inRange(trx));
+
+  const total_subtotal = completed.reduce((sum, trx) => sum + trx.subtotal, 0);
+  const total_discount = completed.reduce((sum, trx) => sum + trx.discount_amount, 0);
+  const total_tax = completed.reduce((sum, trx) => sum + trx.tax_amount, 0);
+  const total_revenue = total_subtotal - total_discount + total_tax;
+  const total_recorded_cogs = completed.reduce(
+    (sum, trx) =>
+      sum + trx.items.reduce((itemSum, item) => itemSum + (item.unit_cost ?? 0) * item.quantity, 0),
+    0,
+  );
+  const items_without_cost_count = completed.reduce(
+    (sum, trx) => sum + trx.items.filter((item) => item.unit_cost === null).length,
+    0,
+  );
+  const average_ticket = completed.length > 0 ? Math.floor(total_revenue / completed.length) : 0;
+
+  const methods: PaymentMethod[] = ["cash", "qris", "transfer", "card"];
+  const by_payment_method = methods.map((method) => {
+    const rows = completed.filter((trx) => trx.payment_method === method);
+    return {
+      method,
+      transactions: rows.length,
+      total_amount: rows.reduce((sum, trx) => sum + trx.total_amount, 0),
+    };
+  });
+
+  const dailyMap = new Map<string, { transactions: number; revenue: number }>();
+  const cursor = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  while (cursor <= end) {
+    dailyMap.set(cursor.toISOString().slice(0, 10), { transactions: 0, revenue: 0 });
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  for (const trx of completed) {
+    const key = wibDateKey(trx.transacted_at);
+    const bucket = dailyMap.get(key) ?? { transactions: 0, revenue: 0 };
+    bucket.transactions += 1;
+    bucket.revenue += trx.total_amount;
+    dailyMap.set(key, bucket);
+  }
+  const daily_trend = Array.from(dailyMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, value]) => ({ date, ...value }));
+
+  function topItems(type: "service" | "part") {
+    const map = new Map<string, { catalog_item_id: string; name: string; quantity_sold: number; revenue: number }>();
+    for (const trx of completed) {
+      for (const item of trx.items) {
+        if (item.item_type !== type) continue;
+        const existing = map.get(item.catalog_item_id) ?? {
+          catalog_item_id: item.catalog_item_id,
+          name: item.item_name,
+          quantity_sold: 0,
+          revenue: 0,
+        };
+        existing.quantity_sold += item.quantity;
+        existing.revenue += item.line_total;
+        map.set(item.catalog_item_id, existing);
+      }
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.quantity_sold - a.quantity_sold || b.revenue - a.revenue)
+      .slice(0, 5);
+  }
+
+  return {
+    period: { from, to, timezone: "Asia/Jakarta" },
+    summary: {
+      total_subtotal,
+      total_discount,
+      total_tax,
+      total_revenue,
+      completed_transactions: completed.length,
+      voided_transactions: voided.length,
+      average_ticket,
+      total_recorded_cogs,
+      estimated_gross_profit: total_subtotal - total_discount - total_recorded_cogs,
+      items_without_cost_count,
+    },
+    by_payment_method,
+    daily_trend,
+    top_services: topItems("service"),
+    top_parts: topItems("part"),
+  };
+}
+
+export const mockAdapter = {
+  async login(username: string, password: string): Promise<LoginResult> {
+    await wait();
+    const user = db.users.find((row) => row.username.toLowerCase() === username.trim().toLowerCase());
+    if (!user || user.password !== password) {
+      throw new ApiError(401, "UNAUTHORIZED", "Username atau kata sandi salah.");
+    }
+    if (!user.is_active) {
+      throw new ApiError(401, "UNAUTHORIZED", "Akun nonaktif. Hubungi Owner/Admin bengkel.");
+    }
+    user.last_login_at = nowIso();
+    currentUser = user;
+    return {
+      access_token: `mock-access-${user.id}-${Date.now()}`,
+      refresh_token: `mock-refresh-${user.id}`,
+      expires_in: 900,
+      user: authUser(user),
+    };
+  },
+
+  async refresh(): Promise<LoginResult> {
+    await wait();
+    const user = requireUser();
+    return {
+      access_token: `mock-access-${user.id}-${Date.now()}`,
+      refresh_token: `mock-refresh-${user.id}`,
+      expires_in: 900,
+      user: authUser(user),
+    };
+  },
+
+  async logout(): Promise<{ logged_out: boolean }> {
+    await wait();
+    currentUser = null;
+    return { logged_out: true };
+  },
+
+  async me(): Promise<AuthUser & { is_active: boolean }> {
+    await wait();
+    const user = requireUser();
+    return { ...authUser(user), is_active: user.is_active };
+  },
+
+  async listUsers(params: UserListParams = {}): Promise<Paginated<User>> {
+    await wait();
+    requireOwner();
+    let rows = [...db.users];
+    if (params.role) rows = rows.filter((user) => user.role === params.role);
+    if (params.is_active !== undefined) rows = rows.filter((user) => user.is_active === params.is_active);
+    if (params.q) {
+      const q = params.q.toLowerCase();
+      rows = rows.filter((user) => user.name.toLowerCase().includes(q) || user.username.toLowerCase().includes(q));
+    }
+    return paginate(rows.map(publicUser), params);
+  },
+
+  async createUser(input: { name: string; username: string; password: string; role: Role; notes?: string | null }): Promise<User> {
+    await wait();
+    requireOwner();
+    if (!input.name.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Nama wajib diisi.", [{ field: "name" }]);
+    const username = input.username.trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,}$/.test(username)) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Username minimal 3 karakter (huruf, angka, titik, garis).", [{ field: "username" }]);
+    }
+    if (input.password.length < 8) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Kata sandi minimal 8 karakter.", [{ field: "password" }]);
+    }
+    if (db.users.some((user) => user.username.toLowerCase() === username)) {
+      throw new ApiError(409, "DUPLICATE_USERNAME", "Username sudah dipakai akun lain.");
+    }
+    const user: UserRecord = {
+      id: nextId("usr"),
+      name: input.name.trim(),
+      username,
+      password: input.password,
+      role: input.role,
+      is_active: true,
+      last_login_at: null,
+      notes: input.notes ?? null,
+    };
+    db.users.push(user);
+    return publicUser(user);
+  },
+
+  async updateUser(
+    id: string,
+    patch: { name?: string; role?: Role; is_active?: boolean; password?: string; notes?: string | null },
+  ): Promise<User> {
+    await wait();
+    const actor = requireOwner();
+    const user = db.users.find((row) => row.id === id);
+    if (!user) throw new ApiError(404, "NOT_FOUND", "Akun tidak ditemukan.");
+    if (user.id === actor.id) {
+      if (patch.is_active === false) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Akun sendiri tidak dapat dinonaktifkan.", [{ field: "is_active" }]);
+      }
+      if (patch.role === "kasir") {
+        throw new ApiError(400, "VALIDATION_ERROR", "Peran akun sendiri tidak dapat diturunkan.", [{ field: "role" }]);
+      }
+    }
+    if (patch.name !== undefined) {
+      if (!patch.name.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Nama wajib diisi.", [{ field: "name" }]);
+      user.name = patch.name.trim();
+    }
+    if (patch.role !== undefined) user.role = patch.role;
+    if (patch.is_active !== undefined) user.is_active = patch.is_active;
+    if (patch.notes !== undefined) user.notes = patch.notes;
+    if (patch.password !== undefined) {
+      if (patch.password.length < 8) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Kata sandi minimal 8 karakter.", [{ field: "password" }]);
+      }
+      user.password = patch.password;
+    }
+    return publicUser(user);
+  },
+
+  async listCategories(params: { type?: CategoryType | "all"; is_active?: boolean } = {}): Promise<Category[]> {
+    await wait();
+    requireUser();
+    let rows = [...db.categories];
+    if (params.type && params.type !== "all") {
+      rows = rows.filter((category) => category.type === params.type || category.type === "both");
+    }
+    if (params.is_active !== undefined) rows = rows.filter((category) => category.is_active === params.is_active);
+    return rows.sort((a, b) => a.sort_order - b.sort_order);
+  },
+
+  async createCategory(input: { name: string; type: CategoryType; sort_order?: number }): Promise<Category> {
+    await wait();
+    requireOwner();
+    const name = input.name.trim();
+    if (!name) throw new ApiError(400, "VALIDATION_ERROR", "Nama kategori wajib diisi.", [{ field: "name" }]);
+    if (db.categories.some((category) => category.name.toLowerCase() === name.toLowerCase())) {
+      throw new ApiError(409, "DUPLICATE_CATEGORY", "Nama kategori sudah terdaftar.");
+    }
+    const category: Category = {
+      id: nextId("cat"),
+      name,
+      type: input.type,
+      sort_order: input.sort_order ?? db.categories.length + 1,
+      is_active: true,
+    };
+    db.categories.push(category);
+    return category;
+  },
+
+  async updateCategory(id: string, patch: Partial<{ name: string; type: CategoryType; sort_order: number; is_active: boolean }>): Promise<Category> {
+    await wait();
+    requireOwner();
+    const category = db.categories.find((row) => row.id === id);
+    if (!category) throw new ApiError(404, "NOT_FOUND", "Kategori tidak ditemukan.");
+    if (patch.name !== undefined) {
+      const name = patch.name.trim();
+      if (!name) throw new ApiError(400, "VALIDATION_ERROR", "Nama kategori wajib diisi.", [{ field: "name" }]);
+      if (db.categories.some((row) => row.id !== id && row.name.toLowerCase() === name.toLowerCase())) {
+        throw new ApiError(409, "DUPLICATE_CATEGORY", "Nama kategori sudah terdaftar.");
+      }
+      category.name = name;
+    }
+    if (patch.type !== undefined) category.type = patch.type;
+    if (patch.sort_order !== undefined) category.sort_order = patch.sort_order;
+    if (patch.is_active !== undefined) category.is_active = patch.is_active;
+    return { ...category };
+  },
+
+  async listCatalogItems(params: CatalogListParams = {}): Promise<Paginated<CatalogItem>> {
+    await wait();
+    const actor = requireUser();
+    const role = actor.role;
+    let rows = [...db.catalogItems];
+    if (role === "kasir") {
+      rows = rows.filter((item) => item.is_active);
+    } else if (params.is_active !== undefined) {
+      rows = rows.filter((item) => item.is_active === params.is_active);
+    }
+    if (params.type && params.type !== "all") rows = rows.filter((item) => item.type === params.type);
+    if (params.category_id) rows = rows.filter((item) => item.category_id === params.category_id);
+    if (params.low_stock) rows = rows.filter((item) => catalogItemIsLowStock(item));
+    if (params.q) {
+      const q = params.q.toLowerCase();
+      rows = rows.filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) || (item.sku ?? "").toLowerCase().includes(q),
+      );
+    }
+    return paginate(rows.map((item) => toCatalogItem(item, role)), params);
+  },
+
+  async getCatalogItem(id: string): Promise<CatalogItem> {
+    await wait();
+    const actor = requireUser();
+    const item = db.catalogItems.find((row) => row.id === id);
+    if (!item || (actor.role === "kasir" && !item.is_active)) {
+      throw new ApiError(404, "NOT_FOUND", "Item katalog tidak ditemukan.");
+    }
+    return toCatalogItem(item, actor.role);
+  },
+
+  async createCatalogItem(input: CatalogItemInput): Promise<CatalogItem> {
+    await wait();
+    const actor = requireOwner();
+    if (!input.name.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Nama item wajib diisi.", [{ field: "name" }]);
+    if (input.sell_price < 0 || !Number.isInteger(input.sell_price)) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Harga jual harus bilangan bulat ≥ 0.", [{ field: "sell_price" }]);
+    }
+    if (input.cost_price !== undefined && input.cost_price !== null && (input.cost_price < 0 || !Number.isInteger(input.cost_price))) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Harga modal harus bilangan bulat ≥ 0.", [{ field: "cost_price" }]);
+    }
+    if (input.category_id && !categoryById(input.category_id)) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Kategori tidak ditemukan.", [{ field: "category_id" }]);
+    }
+    const sku = input.sku?.trim() || null;
+    if (sku && db.catalogItems.some((item) => item.sku?.toLowerCase() === sku.toLowerCase())) {
+      throw new ApiError(409, "DUPLICATE_SKU", "SKU sudah dipakai item lain.");
+    }
+    const isService = input.type === "service";
+    const stockQty = isService ? null : input.stock_qty ?? 0;
+    const minStock = isService ? null : input.min_stock ?? null;
+    if (!isService && (stockQty === null || stockQty < 0 || !Number.isInteger(stockQty))) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Stok awal harus bilangan bulat ≥ 0.", [{ field: "stock_qty" }]);
+    }
+    if (minStock !== null && (minStock < 0 || !Number.isInteger(minStock))) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Batas stok menipis harus bilangan bulat ≥ 0.", [{ field: "min_stock" }]);
+    }
+    const item: CatalogItemRecord = {
+      id: nextId(input.type === "service" ? "svc" : "part"),
+      category_id: input.category_id ?? null,
+      sku,
+      name: input.name.trim(),
+      type: input.type,
+      unit: input.unit?.trim() || (isService ? "jasa" : "pcs"),
+      sell_price: input.sell_price,
+      cost_price: input.cost_price ?? null,
+      stock_qty: stockQty,
+      min_stock: minStock,
+      description: input.description ?? null,
+      is_active: input.is_active ?? true,
+    };
+    db.catalogItems.push(item);
+    return toCatalogItem(item, actor.role);
+  },
+
+  async updateCatalogItem(
+    id: string,
+    patch: Partial<{
+      category_id: string | null;
+      sku: string | null;
+      name: string;
+      unit: string;
+      sell_price: number;
+      cost_price: number | null;
+      min_stock: number | null;
+      description: string | null;
+      is_active: boolean;
+    }>,
+  ): Promise<CatalogItem> {
+    await wait();
+    const actor = requireOwner();
+    const item = db.catalogItems.find((row) => row.id === id);
+    if (!item) throw new ApiError(404, "NOT_FOUND", "Item katalog tidak ditemukan.");
+    if (patch.category_id !== undefined) {
+      if (patch.category_id && !categoryById(patch.category_id)) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Kategori tidak ditemukan.", [{ field: "category_id" }]);
+      }
+      item.category_id = patch.category_id;
+    }
+    if (patch.sku !== undefined) {
+      const sku = patch.sku?.trim() || null;
+      if (sku && db.catalogItems.some((row) => row.id !== id && row.sku?.toLowerCase() === sku.toLowerCase())) {
+        throw new ApiError(409, "DUPLICATE_SKU", "SKU sudah dipakai item lain.");
+      }
+      item.sku = sku;
+    }
+    if (patch.name !== undefined) {
+      if (!patch.name.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Nama item wajib diisi.", [{ field: "name" }]);
+      item.name = patch.name.trim();
+    }
+    if (patch.unit !== undefined) item.unit = patch.unit.trim() || item.unit;
+    if (patch.sell_price !== undefined) {
+      if (patch.sell_price < 0 || !Number.isInteger(patch.sell_price)) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Harga jual harus bilangan bulat ≥ 0.", [{ field: "sell_price" }]);
+      }
+      item.sell_price = patch.sell_price;
+    }
+    if (patch.cost_price !== undefined) {
+      if (patch.cost_price !== null && (patch.cost_price < 0 || !Number.isInteger(patch.cost_price))) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Harga modal harus bilangan bulat ≥ 0.", [{ field: "cost_price" }]);
+      }
+      item.cost_price = patch.cost_price;
+    }
+    if (patch.min_stock !== undefined) {
+      if (item.type === "service") {
+        item.min_stock = null;
+      } else {
+        if (patch.min_stock !== null && (patch.min_stock < 0 || !Number.isInteger(patch.min_stock))) {
+          throw new ApiError(400, "VALIDATION_ERROR", "Batas stok menipis harus bilangan bulat ≥ 0.", [{ field: "min_stock" }]);
+        }
+        item.min_stock = patch.min_stock;
+      }
+    }
+    if (patch.description !== undefined) item.description = patch.description;
+    if (patch.is_active !== undefined) item.is_active = patch.is_active;
+    return toCatalogItem(item, actor.role);
+  },
+
+  async updateCatalogItemStatus(id: string, is_active: boolean): Promise<{ id: string; is_active: boolean }> {
+    await wait();
+    requireOwner();
+    const item = db.catalogItems.find((row) => row.id === id);
+    if (!item) throw new ApiError(404, "NOT_FOUND", "Item katalog tidak ditemukan.");
+    item.is_active = is_active;
+    return { id: item.id, is_active: item.is_active };
+  },
+
+  async listStockIns(params: StockInListParams = {}): Promise<Paginated<StockInEntry>> {
+    await wait();
+    requireOwner();
+    let rows = [...db.stockIns].sort(
+      (a, b) => new Date(b.received_at).getTime() - new Date(a.received_at).getTime(),
+    );
+    if (params.catalog_item_id) rows = rows.filter((entry) => entry.catalog_item_id === params.catalog_item_id);
+    if (params.from) rows = rows.filter((entry) => wibDateKey(entry.received_at) >= params.from!);
+    if (params.to) rows = rows.filter((entry) => wibDateKey(entry.received_at) <= params.to!);
+    if (params.q) {
+      const q = params.q.toLowerCase();
+      rows = rows.filter((entry) => {
+        const item = db.catalogItems.find((row) => row.id === entry.catalog_item_id);
+        return (
+          (item?.name ?? "").toLowerCase().includes(q) ||
+          (entry.supplier_name ?? "").toLowerCase().includes(q) ||
+          (entry.reference_no ?? "").toLowerCase().includes(q)
+        );
+      });
+    }
+    return paginate(rows.map(stockInEntry), params);
+  },
+
+  async createStockIn(input: StockInInput): Promise<{ entry: StockInEntry; updated_stock_qty: number }> {
+    await wait();
+    const actor = requireOwner();
+    const item = db.catalogItems.find((row) => row.id === input.catalog_item_id);
+    if (!item) throw new ApiError(404, "NOT_FOUND", "Item katalog tidak ditemukan.");
+    if (item.type !== "part") {
+      throw new ApiError(400, "VALIDATION_ERROR", "Stok masuk hanya untuk item bertipe sparepart.", [{ field: "catalog_item_id" }]);
+    }
+    if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Jumlah masuk harus bilangan bulat > 0.", [{ field: "quantity" }]);
+    }
+    if (input.unit_cost !== undefined && input.unit_cost !== null && (input.unit_cost < 0 || !Number.isInteger(input.unit_cost))) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Harga modal harus bilangan bulat ≥ 0.", [{ field: "unit_cost" }]);
+    }
+    item.stock_qty = (item.stock_qty ?? 0) + input.quantity;
+    if (input.update_cost_price && input.unit_cost !== undefined && input.unit_cost !== null) {
+      item.cost_price = input.unit_cost;
+    }
+    const entry = {
+      id: nextId("sin"),
+      catalog_item_id: item.id,
+      quantity: input.quantity,
+      unit_cost: input.unit_cost ?? null,
+      supplier_name: input.supplier_name?.trim() || null,
+      reference_no: input.reference_no?.trim() || null,
+      notes: input.notes?.trim() || null,
+      received_at: input.received_at ?? nowIso(),
+      created_by: actor.id,
+    };
+    db.stockIns.unshift(entry);
+    return { entry: stockInEntry(entry), updated_stock_qty: item.stock_qty };
+  },
+
+  async listCustomers(params: CustomerListParams = {}): Promise<Paginated<Customer>> {
+    await wait();
+    requireUser();
+    let rows = [...db.customers];
+    if (params.is_active !== undefined) rows = rows.filter((customer) => customer.is_active === params.is_active);
+    if (params.q) {
+      const raw = params.q.trim().toLowerCase();
+      const digits = raw.replace(/\D/g, "");
+      const plate = normalizePlate(params.q);
+      rows = rows.filter((customer) => {
+        const customerVehicles = db.vehicles.filter((vehicle) => vehicle.customer_id === customer.id);
+        const nameMatch = customer.name.toLowerCase().includes(raw);
+        const phoneDigits = (customer.phone ?? "").replace(/\D/g, "");
+        const phoneMatch = digits.length > 0 && phoneDigits.includes(digits);
+        const plateMatch =
+          plate.length > 0 &&
+          customerVehicles.some(
+            (vehicle) =>
+              vehicle.plate_normalized.includes(plate) ||
+              vehicle.plate_number.toLowerCase().includes(raw),
+          );
+        return nameMatch || phoneMatch || plateMatch;
+      });
+    }
+    rows.sort((a, b) => a.name.localeCompare(b.name, "id"));
+    return paginate(rows.map(toCustomerSummary), params);
+  },
+
+  async getCustomer(id: string): Promise<CustomerDetail> {
+    await wait();
+    requireUser();
+    const customer = db.customers.find((row) => row.id === id);
+    if (!customer) throw new ApiError(404, "NOT_FOUND", "Pelanggan tidak ditemukan.");
+    return toCustomerDetail(customer);
+  },
+
+  async createCustomer(input: CustomerInput): Promise<CustomerDetail> {
+    await wait();
+    requireUser();
+    if (!input.name.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Nama pelanggan wajib diisi.", [{ field: "name" }]);
+    let initialVehicle: VehicleRecord | null = null;
+    if (input.initial_vehicle) {
+      const v = input.initial_vehicle;
+      if (!v.plate_number.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Plat nomor wajib diisi.", [{ field: "initial_vehicle.plate_number" }]);
+      if (!v.brand.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Merk kendaraan wajib diisi.", [{ field: "initial_vehicle.brand" }]);
+      if (!v.model.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Model kendaraan wajib diisi.", [{ field: "initial_vehicle.model" }]);
+      validateVehicleAttributes({ year: v.year ?? null, last_odometer_km: v.last_odometer_km ?? null }, "initial_vehicle");
+      const normalized = normalizePlate(v.plate_number);
+      if (db.vehicles.some((row) => row.plate_normalized === normalized)) {
+        throw new ApiError(409, "DUPLICATE_PLATE", "Plat nomor sudah terdaftar.");
+      }
+      initialVehicle = {
+        id: nextId("veh"),
+        customer_id: "",
+        plate_number: formatPlate(v.plate_number),
+        plate_normalized: normalized,
+        brand: v.brand.trim(),
+        model: v.model.trim(),
+        year: v.year ?? null,
+        color: v.color?.trim() || null,
+        last_odometer_km: v.last_odometer_km ?? null,
+        notes: v.notes ?? null,
+        is_active: true,
+      };
+    }
+    const customer: CustomerRecord = {
+      id: nextId("cust"),
+      name: input.name.trim(),
+      phone: input.phone?.trim() || null,
+      notes: input.notes?.trim() || null,
+      is_active: true,
+      created_at: nowIso(),
+    };
+    db.customers.push(customer);
+    if (initialVehicle) {
+      initialVehicle.customer_id = customer.id;
+      db.vehicles.push(initialVehicle);
+    }
+    return toCustomerDetail(customer);
+  },
+
+  async updateCustomer(id: string, patch: Partial<{ name: string; phone: string | null; notes: string | null; is_active: boolean }>): Promise<CustomerDetail> {
+    await wait();
+    requireUser();
+    const customer = db.customers.find((row) => row.id === id);
+    if (!customer) throw new ApiError(404, "NOT_FOUND", "Pelanggan tidak ditemukan.");
+    if (patch.name !== undefined) {
+      if (!patch.name.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Nama pelanggan wajib diisi.", [{ field: "name" }]);
+      customer.name = patch.name.trim();
+    }
+    if (patch.phone !== undefined) customer.phone = patch.phone?.trim() || null;
+    if (patch.notes !== undefined) customer.notes = patch.notes?.trim() || null;
+    if (patch.is_active !== undefined) customer.is_active = patch.is_active;
+    return toCustomerDetail(customer);
+  },
+
+  async listVehicles(params: VehicleListParams = {}): Promise<Paginated<Vehicle>> {
+    await wait();
+    requireUser();
+    let rows = [...db.vehicles];
+    if (params.customer_id) rows = rows.filter((vehicle) => vehicle.customer_id === params.customer_id);
+    if (params.q) {
+      const raw = params.q.trim().toLowerCase();
+      const plate = normalizePlate(params.q);
+      const digits = raw.replace(/\D/g, "");
+      rows = rows.filter((vehicle) => {
+        const customer = customerById(vehicle.customer_id);
+        const plateMatch = plate.length > 0 && vehicle.plate_normalized.includes(plate);
+        const modelMatch =
+          vehicle.brand.toLowerCase().includes(raw) ||
+          vehicle.model.toLowerCase().includes(raw) ||
+          `${vehicle.brand} ${vehicle.model}`.toLowerCase().includes(raw);
+        const nameMatch = (customer?.name ?? "").toLowerCase().includes(raw);
+        const phoneDigits = (customer?.phone ?? "").replace(/\D/g, "");
+        const phoneMatch = digits.length > 0 && phoneDigits.includes(digits);
+        return plateMatch || modelMatch || nameMatch || phoneMatch;
+      });
+    }
+    rows.sort((a, b) => a.plate_number.localeCompare(b.plate_number));
+    return paginate(rows.map(toVehicle), params);
+  },
+
+  async getVehicle(id: string): Promise<Vehicle> {
+    await wait();
+    requireUser();
+    const vehicle = vehicleById(id);
+    if (!vehicle) throw new ApiError(404, "NOT_FOUND", "Kendaraan tidak ditemukan.");
+    return toVehicle(vehicle);
+  },
+
+  async createVehicle(input: VehicleInput): Promise<Vehicle> {
+    await wait();
+    requireUser();
+    if (!input.customer_id || !customerById(input.customer_id)) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Pelanggan tidak ditemukan.", [{ field: "customer_id" }]);
+    }
+    if (!input.plate_number.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Plat nomor wajib diisi.", [{ field: "plate_number" }]);
+    if (!input.brand.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Merk kendaraan wajib diisi.", [{ field: "brand" }]);
+    if (!input.model.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Model kendaraan wajib diisi.", [{ field: "model" }]);
+    const normalized = normalizePlate(input.plate_number);
+    if (db.vehicles.some((row) => row.plate_normalized === normalized)) {
+      throw new ApiError(409, "DUPLICATE_PLATE", "Plat nomor sudah terdaftar.");
+    }
+    validateVehicleAttributes({ year: input.year ?? null, last_odometer_km: input.last_odometer_km ?? null });
+    const vehicleRecord: VehicleRecord = {
+      id: nextId("veh"),
+      customer_id: input.customer_id,
+      plate_number: formatPlate(input.plate_number),
+      plate_normalized: normalized,
+      brand: input.brand.trim(),
+      model: input.model.trim(),
+      year: input.year ?? null,
+      color: input.color?.trim() || null,
+      last_odometer_km: input.last_odometer_km ?? null,
+      notes: input.notes?.trim() || null,
+      is_active: true,
+    };
+    db.vehicles.push(vehicleRecord);
+    return toVehicle(vehicleRecord);
+  },
+
+  async updateVehicle(id: string, patch: Partial<VehicleInput>): Promise<Vehicle> {
+    await wait();
+    requireUser();
+    const vehicle = db.vehicles.find((row) => row.id === id);
+    if (!vehicle) throw new ApiError(404, "NOT_FOUND", "Kendaraan tidak ditemukan.");
+    if (patch.plate_number !== undefined) {
+      if (!patch.plate_number.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Plat nomor wajib diisi.", [{ field: "plate_number" }]);
+      const normalized = normalizePlate(patch.plate_number);
+      if (db.vehicles.some((row) => row.id !== id && row.plate_normalized === normalized)) {
+        throw new ApiError(409, "DUPLICATE_PLATE", "Plat nomor sudah terdaftar.");
+      }
+      vehicle.plate_number = formatPlate(patch.plate_number);
+      vehicle.plate_normalized = normalized;
+    }
+    if (patch.brand !== undefined) {
+      if (!patch.brand.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Merk kendaraan wajib diisi.", [{ field: "brand" }]);
+      vehicle.brand = patch.brand.trim();
+    }
+    if (patch.model !== undefined) {
+      if (!patch.model.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Model kendaraan wajib diisi.", [{ field: "model" }]);
+      vehicle.model = patch.model.trim();
+    }
+    if (patch.year !== undefined) {
+      validateVehicleAttributes({ year: patch.year });
+      vehicle.year = patch.year;
+    }
+    if (patch.color !== undefined) vehicle.color = patch.color?.trim() || null;
+    if (patch.last_odometer_km !== undefined) {
+      validateVehicleAttributes({ last_odometer_km: patch.last_odometer_km });
+      vehicle.last_odometer_km = patch.last_odometer_km;
+    }
+    if (patch.notes !== undefined) vehicle.notes = patch.notes?.trim() || null;
+    return toVehicle(vehicle);
+  },
+
+  async getVehicleHistory(
+    id: string,
+    params: { page?: number; limit?: number; include_voided?: boolean } = {},
+  ): Promise<Paginated<VehicleHistory["transactions"][number]> & { vehicle: VehicleHistory["vehicle"]; summary: VehicleHistory["summary"] }> {
+    await wait();
+    requireUser();
+    const vehicle = vehicleById(id);
+    if (!vehicle) throw new ApiError(404, "NOT_FOUND", "Kendaraan tidak ditemukan.");
+    const customer = customerById(vehicle.customer_id);
+    const includeVoided = params.include_voided ?? true;
+    const all = db.transactions
+      .filter((trx) => trx.vehicle_id === id)
+      .sort((a, b) => new Date(b.transacted_at).getTime() - new Date(a.transacted_at).getTime());
+    const completed = all.filter((trx) => trx.status === "completed");
+    const filtered = includeVoided ? all : completed;
+    const page = paginate(filtered, params);
+    return {
+      ...page,
+      data: page.data.map((trx) => ({
+        id: trx.id,
+        invoice_number: trx.invoice_number,
+        transacted_at: trx.transacted_at,
+        odometer_km: trx.odometer_km,
+        status: trx.status,
+        payment_method: trx.payment_method,
+        total_amount: trx.total_amount,
+        notes: trx.notes,
+        void_reason: trx.void_reason,
+        cashier_name: userById(trx.cashier_id)?.name ?? "—",
+        items: trx.items.map((item) => ({
+          item_type: item.item_type,
+          item_name: item.item_name,
+          item_unit: item.item_unit,
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+          line_total: item.line_total,
+        })),
+      })),
+      vehicle: {
+        id: vehicle.id,
+        plate_number: vehicle.plate_number,
+        brand: vehicle.brand,
+        model: vehicle.model,
+        year: vehicle.year,
+        color: vehicle.color,
+        last_odometer_km: vehicle.last_odometer_km,
+        customer: customer ? { id: customer.id, name: customer.name, phone: customer.phone } : null,
+      },
+      summary: {
+        total_visits: completed.length,
+        total_spent: completed.reduce((sum, trx) => sum + trx.total_amount, 0),
+        last_visit_at: completed[0]?.transacted_at ?? null,
+      },
+    };
+  },
+
+  async listTransactions(params: TransactionListParams = {}): Promise<Paginated<TransactionSummary>> {
+    await wait();
+    requireUser();
+    let rows = [...db.transactions].sort(
+      (a, b) => new Date(b.transacted_at).getTime() - new Date(a.transacted_at).getTime(),
+    );
+    if (params.from) rows = rows.filter((trx) => wibDateKey(trx.transacted_at) >= params.from!);
+    if (params.to) rows = rows.filter((trx) => wibDateKey(trx.transacted_at) <= params.to!);
+    if (params.payment_method && params.payment_method !== "all") {
+      rows = rows.filter((trx) => trx.payment_method === params.payment_method);
+    }
+    if (params.status && params.status !== "all") rows = rows.filter((trx) => trx.status === params.status);
+    if (params.customer_id) rows = rows.filter((trx) => trx.customer_id === params.customer_id);
+    if (params.vehicle_id) rows = rows.filter((trx) => trx.vehicle_id === params.vehicle_id);
+    if (params.q) {
+      const q = params.q.trim().toLowerCase();
+      const plate = normalizePlate(params.q);
+      rows = rows.filter((trx) => {
+        const customer = customerById(trx.customer_id);
+        const vehicle = vehicleById(trx.vehicle_id);
+        return (
+          trx.invoice_number.toLowerCase().includes(q) ||
+          (customer?.name ?? "").toLowerCase().includes(q) ||
+          (vehicle?.plate_number ?? "").toLowerCase().includes(q) ||
+          (plate.length > 0 && (vehicle?.plate_normalized ?? "").includes(plate))
+        );
+      });
+    }
+    const page = paginate(rows, params);
+    return {
+      ...page,
+      data: page.data.map((trx) => {
+        const customer = customerById(trx.customer_id);
+        const vehicle = vehicleById(trx.vehicle_id);
+        return {
+          id: trx.id,
+          invoice_number: trx.invoice_number,
+          transacted_at: trx.transacted_at,
+          customer_id: trx.customer_id,
+          customer_name: customer?.name ?? null,
+          vehicle_id: trx.vehicle_id,
+          plate_number: vehicle?.plate_number ?? null,
+          cashier_name: userById(trx.cashier_id)?.name ?? "—",
+          item_count: trx.items.reduce((sum, item) => sum + item.quantity, 0),
+          total_amount: trx.total_amount,
+          payment_method: trx.payment_method,
+          status: trx.status,
+        };
+      }),
+    };
+  },
+
+  async getTransaction(id: string): Promise<TransactionDetail> {
+    await wait();
+    requireUser();
+    const trx = db.transactions.find((row) => row.id === id);
+    if (!trx) throw new ApiError(404, "NOT_FOUND", "Transaksi tidak ditemukan.");
+    return transactionDetail(trx);
+  },
+
+  async createTransaction(input: {
+    customer_id?: string | null;
+    vehicle_id?: string | null;
+    odometer_km?: number | null;
+    discount_amount?: number;
+    payment_method: PaymentMethod;
+    paid_amount?: number;
+    notes?: string | null;
+    items: Array<{ catalog_item_id: string; quantity: number; notes?: string | null }>;
+    idempotency_key?: string;
+  }): Promise<TransactionDetail> {
+    await wait();
+    const actor = requireUser();
+    if (!input.items || input.items.length === 0) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Transaksi wajib memiliki minimal 1 item.", [{ field: "items" }]);
+    }
+    const payloadHash = hashPayload({
+      customer_id: input.customer_id ?? null,
+      vehicle_id: input.vehicle_id ?? null,
+      odometer_km: input.odometer_km ?? null,
+      discount_amount: input.discount_amount ?? 0,
+      payment_method: input.payment_method,
+      paid_amount: input.paid_amount ?? null,
+      notes: input.notes ?? null,
+      items: input.items,
+    });
+    if (input.idempotency_key) {
+      const existing = db.idempotency.get(input.idempotency_key);
+      if (existing) {
+        if (existing.hash !== payloadHash) {
+          throw new ApiError(409, "IDEMPOTENCY_CONFLICT", "Idempotency-Key sudah dipakai dengan payload berbeda.");
+        }
+        const trx = db.transactions.find((row) => row.id === existing.transactionId);
+        if (trx) return transactionDetail(trx);
+      }
+    }
+
+    let customerId = input.customer_id ?? null;
+    if (customerId && !customerById(customerId)) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Pelanggan tidak ditemukan.", [{ field: "customer_id" }]);
+    }
+    if (input.vehicle_id) {
+      const vehicle = vehicleById(input.vehicle_id);
+      if (!vehicle) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Kendaraan tidak ditemukan.", [{ field: "vehicle_id" }]);
+      }
+      if (customerId && vehicle.customer_id !== customerId) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Pelanggan tidak sesuai dengan pemilik kendaraan.", [{ field: "customer_id" }]);
+      }
+      if (!customerId) customerId = vehicle.customer_id;
+    }
+
+    const resolvedItems: TransactionItemRecord[] = [];
+    const stockRequests = new Map<string, number>();
+    for (let index = 0; index < input.items.length; index += 1) {
+      const line = input.items[index];
+      if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Jumlah item harus bilangan bulat > 0.", [{ field: `items[${index}].quantity` }]);
+      }
+      const item = db.catalogItems.find((row) => row.id === line.catalog_item_id);
+      if (!item || !item.is_active) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Item katalog tidak ditemukan atau nonaktif.", [{ field: `items[${index}].catalog_item_id` }]);
+      }
+      if (item.type === "part") {
+        stockRequests.set(item.id, (stockRequests.get(item.id) ?? 0) + line.quantity);
+      }
+      resolvedItems.push({
+        id: nextId("txi"),
+        catalog_item_id: item.id,
+        item_type: item.type,
+        item_name: item.name,
+        item_unit: item.unit,
+        quantity: line.quantity,
+        unit_price: item.sell_price,
+        line_total: item.sell_price * line.quantity,
+        unit_cost: item.cost_price,
+        notes: line.notes ?? null,
+      });
+    }
+    for (const [itemId, requested] of stockRequests) {
+      const item = db.catalogItems.find((row) => row.id === itemId)!;
+      const available = item.stock_qty ?? 0;
+      if (available < requested) {
+        throw new ApiError(409, "INSUFFICIENT_STOCK", "Stok sparepart tidak mencukupi.", [
+          {
+            field: `items[${input.items.findIndex((line) => line.catalog_item_id === itemId)}].quantity`,
+            item_id: item.id,
+            item_name: item.name,
+            requested,
+            available,
+          },
+        ]);
+      }
+    }
+
+    const subtotal = resolvedItems.reduce((sum, line) => sum + line.line_total, 0);
+    const discount = input.discount_amount ?? 0;
+    if (!Number.isInteger(discount) || discount < 0 || discount > subtotal) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Diskon harus 0 sampai subtotal.", [{ field: "discount_amount" }]);
+    }
+    const taxAmount = Math.round(((subtotal - discount) * (db.settings.tax_rate_percent ?? 0)) / 100);
+    const totalAmount = subtotal - discount + taxAmount;
+    let paidAmount: number;
+    let changeAmount: number;
+    if (input.payment_method === "cash") {
+      paidAmount = input.paid_amount ?? 0;
+      if (paidAmount < totalAmount) {
+        throw new ApiError(422, "INVALID_PAYMENT_AMOUNT", "Nominal bayar tunai kurang dari total.", [
+          { field: "paid_amount", total_amount: totalAmount, paid_amount: paidAmount },
+        ]);
+      }
+      changeAmount = paidAmount - totalAmount;
+    } else {
+      paidAmount = totalAmount;
+      changeAmount = 0;
+    }
+
+    for (const [itemId, requested] of stockRequests) {
+      const item = db.catalogItems.find((row) => row.id === itemId)!;
+      item.stock_qty = (item.stock_qty ?? 0) - requested;
+    }
+    if (input.vehicle_id && input.odometer_km !== undefined && input.odometer_km !== null) {
+      const vehicle = vehicleById(input.vehicle_id)!;
+      if (vehicle.last_odometer_km === null || input.odometer_km > vehicle.last_odometer_km) {
+        vehicle.last_odometer_km = input.odometer_km;
+      }
+    }
+    const dateKey = todayWib(new Date());
+    const sameDayCount = db.transactions.filter((trx) => trx.invoice_number.includes(dateKey.replace(/-/g, ""))).length;
+    const trx: TransactionRecord = {
+      id: nextId("trx"),
+      invoice_number: `INV-${dateKey.replace(/-/g, "")}-${String(sameDayCount + 1).padStart(4, "0")}`,
+      transacted_at: nowWibIso(),
+      customer_id: customerId,
+      vehicle_id: input.vehicle_id ?? null,
+      odometer_km: input.odometer_km ?? null,
+      status: "completed",
+      payment_method: input.payment_method,
+      subtotal,
+      discount_amount: discount,
+      tax_amount: taxAmount,
+      total_amount: totalAmount,
+      paid_amount: paidAmount,
+      change_amount: changeAmount,
+      notes: input.notes?.trim() || null,
+      void_reason: null,
+      voided_at: null,
+      voided_by: null,
+      cashier_id: actor.id,
+      items: resolvedItems,
+    };
+    db.transactions.push(trx);
+    if (input.idempotency_key) {
+      db.idempotency.set(input.idempotency_key, { hash: payloadHash, transactionId: trx.id });
+    }
+    return transactionDetail(trx);
+  },
+
+  async voidTransaction(
+    id: string,
+    voidReason: string,
+  ): Promise<{
+    id: string;
+    invoice_number: string;
+    status: TransactionStatus;
+    void_reason: string;
+    voided_at: string;
+    restocked_items_count: number;
+  }> {
+    await wait();
+    const actor = requireUser();
+    const trx = db.transactions.find((row) => row.id === id);
+    if (!trx) throw new ApiError(404, "NOT_FOUND", "Transaksi tidak ditemukan.");
+    if (trx.status === "voided") throw new ApiError(409, "ALREADY_VOIDED", "Transaksi sudah dibatalkan.");
+    if (!voidReason || voidReason.trim().length < 3) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Alasan pembatalan minimal 3 karakter.", [{ field: "void_reason" }]);
+    }
+    const restockLines = trx.items.filter((item) => item.item_type === "part");
+    for (const line of restockLines) {
+      const item = db.catalogItems.find((row) => row.id === line.catalog_item_id);
+      if (item) item.stock_qty = (item.stock_qty ?? 0) + line.quantity;
+    }
+    trx.status = "voided";
+    trx.void_reason = voidReason.trim();
+    trx.voided_at = nowIso();
+    trx.voided_by = actor.id;
+    return {
+      id: trx.id,
+      invoice_number: trx.invoice_number,
+      status: trx.status,
+      void_reason: trx.void_reason,
+      voided_at: trx.voided_at,
+      restocked_items_count: restockLines.length,
+    };
+  },
+
+  async getDashboard(date?: string): Promise<DashboardData> {
+    await wait();
+    requireOwner();
+    const targetDate = date ?? DEMO_TODAY;
+    const todaysCompleted = db.transactions.filter(
+      (trx) => trx.status === "completed" && wibDateKey(trx.transacted_at) === targetDate,
+    );
+    const today_revenue = todaysCompleted.reduce((sum, trx) => sum + trx.total_amount, 0);
+    const totalCogs = todaysCompleted.reduce(
+      (sum, trx) => sum + trx.items.reduce((itemSum, item) => itemSum + (item.unit_cost ?? 0) * item.quantity, 0),
+      0,
+    );
+    const totalSubtotal = todaysCompleted.reduce((sum, trx) => sum + trx.subtotal, 0);
+    const totalDiscount = todaysCompleted.reduce((sum, trx) => sum + trx.discount_amount, 0);
+    const lowStockItems = db.catalogItems
+      .filter((item) => item.is_active && isLowStock(item))
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        stock_qty: item.stock_qty ?? 0,
+        min_stock: item.min_stock ?? 0,
+        unit: item.unit,
+      }));
+    const recent = db.transactions
+      .filter((trx) => wibDateKey(trx.transacted_at) === targetDate)
+      .sort((a, b) => new Date(b.transacted_at).getTime() - new Date(a.transacted_at).getTime())
+      .slice(0, 5)
+      .map((trx) => {
+        const customer = customerById(trx.customer_id);
+        const vehicle = vehicleById(trx.vehicle_id);
+        return {
+          id: trx.id,
+          invoice_number: trx.invoice_number,
+          plate_number: vehicle?.plate_number ?? null,
+          customer_name: customer?.name ?? null,
+          total_amount: trx.total_amount,
+          payment_method: trx.payment_method,
+          status: trx.status,
+          transacted_at: trx.transacted_at,
+        };
+      });
+    return {
+      today_revenue,
+      today_transactions_count: todaysCompleted.length,
+      today_estimated_gross_profit: totalSubtotal - totalDiscount - totalCogs,
+      low_stock_count: lowStockItems.length,
+      low_stock_items: lowStockItems,
+      recent_transactions: recent,
+    };
+  },
+
+  async getSalesReport(from: string, to: string): Promise<SalesReport> {
+    await wait();
+    requireOwner();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Format tanggal harus YYYY-MM-DD.", [{ field: "from" }]);
+    }
+    if (from > to) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Tanggal mulai harus sebelum tanggal akhir.", [{ field: "from" }]);
+    }
+    return computeSalesReport(from, to);
+  },
+
+  async getSettings(): Promise<Settings> {
+    await wait();
+    requireUser();
+    return { ...db.settings };
+  },
+
+  async updateSettings(patch: Partial<Settings>): Promise<Settings> {
+    await wait();
+    requireOwner();
+    if (patch.tax_rate_percent !== undefined) {
+      if (patch.tax_rate_percent < 0 || patch.tax_rate_percent > 100) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Tarif pajak harus 0–100%.", [{ field: "tax_rate_percent" }]);
+      }
+      db.settings.tax_rate_percent = patch.tax_rate_percent;
+    }
+    const textFields: Array<keyof Settings> = [
+      "workshop_name",
+      "workshop_address",
+      "workshop_phone",
+      "receipt_header",
+      "receipt_footer",
+      "currency",
+    ];
+    for (const field of textFields) {
+      const value = patch[field];
+      if (value !== undefined) {
+        if (typeof value !== "string") continue;
+        if (field === "workshop_name" && !value.trim()) {
+          throw new ApiError(400, "VALIDATION_ERROR", "Nama bengkel wajib diisi.", [{ field }]);
+        }
+        (db.settings[field] as string) = value.trim();
+      }
+    }
+    return { ...db.settings };
+  },
+};
+
+export type MockAdapter = typeof mockAdapter;
+
+export function formatReportRangeLabel(from: string, to: string): string {
+  if (from === to) return formatDate(`${from}T12:00:00+07:00`);
+  return `${formatDate(`${from}T12:00:00+07:00`)} – ${formatDate(`${to}T12:00:00+07:00`)}`;
+}

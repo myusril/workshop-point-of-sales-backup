@@ -1,0 +1,363 @@
+export type Role = "owner" | "kasir";
+export type PaymentMethod = "cash" | "qris" | "transfer" | "card";
+export type TransactionStatus = "completed" | "voided";
+export type CatalogItemType = "service" | "part";
+export type CategoryType = "service" | "part" | "both";
+
+export interface ApiErrorShape {
+  code: string;
+  message: string;
+  details?: Array<Record<string, unknown>>;
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  total_pages: number;
+}
+
+export interface Paginated<T> {
+  data: T[];
+  meta: PaginationMeta;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  username: string;
+  role: Role;
+  is_active: boolean;
+  last_login_at?: string | null;
+  notes?: string | null;
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  username: string;
+  role: Role;
+}
+
+export interface LoginResult {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  user: AuthUser;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  type: CategoryType;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface CatalogItem {
+  id: string;
+  category_id: string | null;
+  category_name: string | null;
+  sku: string | null;
+  name: string;
+  type: CatalogItemType;
+  unit: string;
+  sell_price: number;
+  cost_price: number | null;
+  stock_qty: number | null;
+  min_stock: number | null;
+  is_low_stock: boolean;
+  is_active: boolean;
+  description?: string | null;
+}
+
+export interface CatalogItemInput {
+  category_id?: string | null;
+  sku?: string | null;
+  name: string;
+  type: CatalogItemType;
+  unit?: string;
+  sell_price: number;
+  cost_price?: number | null;
+  stock_qty?: number | null;
+  min_stock?: number | null;
+  description?: string | null;
+  is_active?: boolean;
+}
+
+export interface StockInEntry {
+  id: string;
+  catalog_item_id: string;
+  item_name: string;
+  item_sku: string | null;
+  quantity: number;
+  unit_cost: number | null;
+  supplier_name: string | null;
+  reference_no: string | null;
+  notes: string | null;
+  received_at: string;
+  created_by: string | null;
+  created_by_name: string;
+}
+
+export interface StockInInput {
+  catalog_item_id: string;
+  quantity: number;
+  unit_cost?: number | null;
+  update_cost_price?: boolean;
+  supplier_name?: string | null;
+  reference_no?: string | null;
+  notes?: string | null;
+  received_at?: string;
+}
+
+export interface Vehicle {
+  id: string;
+  customer_id: string;
+  customer_name?: string;
+  customer_phone?: string;
+  plate_number: string;
+  plate_normalized: string;
+  brand: string;
+  model: string;
+  year: number | null;
+  color: string | null;
+  last_odometer_km: number | null;
+  notes: string | null;
+  is_active?: boolean;
+}
+
+export interface VehicleSummary {
+  id: string;
+  plate_number: string;
+  brand: string;
+  model: string;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string | null;
+  notes: string | null;
+  is_active: boolean;
+  created_at: string;
+  vehicles: VehicleSummary[];
+  transaction_count: number;
+  last_transaction_at?: string | null;
+  last_service?: string | null;
+  total_spent?: number;
+}
+
+export interface CustomerDetail extends Omit<Customer, "vehicles"> {
+  vehicles: Vehicle[];
+}
+
+export interface CustomerInput {
+  name: string;
+  phone?: string | null;
+  notes?: string | null;
+  initial_vehicle?: VehicleInput;
+}
+
+export interface VehicleInput {
+  customer_id?: string;
+  plate_number: string;
+  brand: string;
+  model: string;
+  year?: number | null;
+  color?: string | null;
+  last_odometer_km?: number | null;
+  notes?: string | null;
+}
+
+export interface TransactionItem {
+  id?: string;
+  catalog_item_id?: string;
+  item_type: CatalogItemType;
+  item_name: string;
+  item_unit: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  unit_cost?: number | null;
+  notes?: string | null;
+}
+
+export interface TransactionSummary {
+  id: string;
+  invoice_number: string;
+  transacted_at: string;
+  customer_id: string | null;
+  customer_name: string | null;
+  vehicle_id: string | null;
+  plate_number: string | null;
+  cashier_name: string;
+  item_count: number;
+  total_amount: number;
+  payment_method: PaymentMethod;
+  status: TransactionStatus;
+}
+
+export interface TransactionDetail {
+  id: string;
+  invoice_number: string;
+  transacted_at: string;
+  customer_id: string | null;
+  vehicle_id: string | null;
+  odometer_km: number | null;
+  status: TransactionStatus;
+  payment_method: PaymentMethod;
+  subtotal: number;
+  discount_amount: number;
+  tax_amount: number;
+  total_amount: number;
+  paid_amount: number;
+  change_amount: number;
+  notes: string | null;
+  void_reason: string | null;
+  voided_at: string | null;
+  voided_by_name?: string | null;
+  items: TransactionItem[];
+  customer: { id: string; name: string; phone: string | null } | null;
+  vehicle: { id: string; plate_number: string; brand: string; model: string; year: number | null } | null;
+  cashier: { id: string; name: string } | null;
+  workshop: Settings;
+}
+
+export interface VehicleHistory {
+  vehicle: {
+    id: string;
+    plate_number: string;
+    brand: string;
+    model: string;
+    year: number | null;
+    color: string | null;
+    last_odometer_km: number | null;
+    customer: { id: string; name: string; phone: string | null } | null;
+  };
+  summary: {
+    total_visits: number;
+    total_spent: number;
+    last_visit_at: string | null;
+  };
+  transactions: Array<{
+    id: string;
+    invoice_number: string;
+    transacted_at: string;
+    odometer_km: number | null;
+    status: TransactionStatus;
+    payment_method: PaymentMethod;
+    total_amount: number;
+    notes: string | null;
+    void_reason: string | null;
+    cashier_name?: string;
+    items: Array<{
+      item_type: CatalogItemType;
+      item_name: string;
+      item_unit: string;
+      quantity: number;
+      unit_price: number;
+      line_total: number;
+    }>;
+  }>;
+}
+
+export interface DashboardData {
+  today_revenue: number;
+  today_transactions_count: number;
+  today_estimated_gross_profit: number;
+  low_stock_count: number;
+  low_stock_items: Array<{
+    id: string;
+    name: string;
+    stock_qty: number;
+    min_stock: number;
+    unit: string;
+  }>;
+  recent_transactions: Array<{
+    id: string;
+    invoice_number: string;
+    plate_number: string | null;
+    customer_name: string | null;
+    total_amount: number;
+    payment_method: PaymentMethod;
+    status: TransactionStatus;
+    transacted_at: string;
+  }>;
+}
+
+export interface SalesReport {
+  period: { from: string; to: string; timezone: "Asia/Jakarta" };
+  summary: {
+    total_subtotal: number;
+    total_discount: number;
+    total_tax: number;
+    total_revenue: number;
+    completed_transactions: number;
+    voided_transactions: number;
+    average_ticket: number;
+    total_recorded_cogs: number;
+    estimated_gross_profit: number;
+    items_without_cost_count: number;
+  };
+  by_payment_method: Array<{ method: PaymentMethod; transactions: number; total_amount: number }>;
+  daily_trend: Array<{ date: string; transactions: number; revenue: number }>;
+  top_services: Array<{ catalog_item_id: string; name: string; quantity_sold: number; revenue: number }>;
+  top_parts: Array<{ catalog_item_id: string; name: string; quantity_sold: number; revenue: number }>;
+}
+
+export interface Settings {
+  workshop_name: string;
+  workshop_address: string;
+  workshop_phone: string;
+  receipt_header: string;
+  receipt_footer: string;
+  tax_rate_percent: number;
+  currency: string;
+}
+
+export interface ListParams {
+  page?: number;
+  limit?: number;
+}
+
+export interface CatalogListParams extends ListParams {
+  q?: string;
+  type?: CatalogItemType | "all";
+  category_id?: string;
+  is_active?: boolean;
+  low_stock?: boolean;
+}
+
+export interface CustomerListParams extends ListParams {
+  q?: string;
+  is_active?: boolean;
+}
+
+export interface VehicleListParams extends ListParams {
+  q?: string;
+  customer_id?: string;
+}
+
+export interface TransactionListParams extends ListParams {
+  from?: string;
+  to?: string;
+  payment_method?: PaymentMethod | "all";
+  status?: TransactionStatus | "all";
+  customer_id?: string;
+  vehicle_id?: string;
+  q?: string;
+}
+
+export interface StockInListParams extends ListParams {
+  catalog_item_id?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+}
+
+export interface UserListParams extends ListParams {
+  role?: Role;
+  is_active?: boolean;
+  q?: string;
+}

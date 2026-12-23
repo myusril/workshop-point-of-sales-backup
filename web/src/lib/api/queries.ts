@@ -1,0 +1,116 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { api } from "./client";
+import type {
+  CatalogListParams,
+  CustomerListParams,
+  StockInListParams,
+  TransactionListParams,
+  UserListParams,
+  VehicleListParams,
+} from "./types";
+
+export const queryKeys = {
+  dashboard: (date?: string) => ["dashboard", date ?? "today"] as const,
+  customers: (params: CustomerListParams) => ["customers", params] as const,
+  customer: (id: string) => ["customer", id] as const,
+  vehicles: (params: VehicleListParams) => ["vehicles", params] as const,
+  vehicleHistory: (id: string, includeVoided: boolean) => ["vehicle-history", id, includeVoided] as const,
+  catalog: (params: CatalogListParams) => ["catalog", params] as const,
+  categories: () => ["categories"] as const,
+  stockIns: (params: StockInListParams) => ["stock-ins", params] as const,
+  transactions: (params: TransactionListParams) => ["transactions", params] as const,
+  transaction: (id: string) => ["transaction", id] as const,
+  report: (from: string, to: string) => ["report", from, to] as const,
+  users: (params: UserListParams) => ["users", params] as const,
+  settings: () => ["settings"] as const,
+};
+
+export function useDashboard(date?: string) {
+  return useQuery({
+    queryKey: queryKeys.dashboard(date),
+    queryFn: () => api.getDashboard(date),
+  });
+}
+
+export function useCustomers(params: CustomerListParams) {
+  return useQuery({
+    queryKey: queryKeys.customers(params),
+    queryFn: () => api.listCustomers(params),
+  });
+}
+
+export function useCustomer(id: string) {
+  return useQuery({
+    queryKey: queryKeys.customer(id),
+    queryFn: () => api.getCustomer(id),
+    enabled: Boolean(id),
+  });
+}
+
+export function useVehicleHistory(id: string, includeVoided = true, page = 1, limit = 20) {
+  return useQuery({
+    queryKey: queryKeys.vehicleHistory(id, includeVoided),
+    queryFn: () => api.getVehicleHistory(id, { include_voided: includeVoided, page, limit }),
+    enabled: Boolean(id),
+  });
+}
+
+export function useCatalog(params: CatalogListParams) {
+  return useQuery({
+    queryKey: queryKeys.catalog(params),
+    queryFn: () => api.listCatalogItems(params),
+  });
+}
+
+export function useCategories() {
+  return useQuery({
+    queryKey: queryKeys.categories(),
+    queryFn: () => api.listCategories(),
+  });
+}
+
+export function useStockIns(params: StockInListParams) {
+  return useQuery({
+    queryKey: queryKeys.stockIns(params),
+    queryFn: () => api.listStockIns(params),
+  });
+}
+
+export function useTransactions(params: TransactionListParams) {
+  return useQuery({
+    queryKey: queryKeys.transactions(params),
+    queryFn: () => api.listTransactions(params),
+  });
+}
+
+export function useTransaction(id: string) {
+  return useQuery({
+    queryKey: queryKeys.transaction(id),
+    queryFn: () => api.getTransaction(id),
+    enabled: Boolean(id),
+  });
+}
+
+export function useSalesReport(from: string, to: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.report(from, to),
+    queryFn: () => api.getSalesReport(from, to),
+    enabled: enabled && Boolean(from) && Boolean(to),
+  });
+}
+
+export function useUsers(params: UserListParams) {
+  return useQuery({
+    queryKey: queryKeys.users(params),
+    queryFn: () => api.listUsers(params),
+  });
+}
+
+export function useSettings() {
+  return useQuery({
+    queryKey: queryKeys.settings(),
+    queryFn: () => api.getSettings(),
+  });
+}

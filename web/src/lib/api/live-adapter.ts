@@ -1,0 +1,273 @@
+import type {
+  AuthUser,
+  CatalogItem,
+  CatalogItemInput,
+  CatalogListParams,
+  Category,
+  CategoryType,
+  Customer,
+  CustomerDetail,
+  CustomerInput,
+  CustomerListParams,
+  DashboardData,
+  LoginResult,
+  Paginated,
+  PaymentMethod,
+  Role,
+  SalesReport,
+  Settings,
+  StockInEntry,
+  StockInInput,
+  StockInListParams,
+  TransactionDetail,
+  TransactionListParams,
+  TransactionSummary,
+  User,
+  UserListParams,
+  Vehicle,
+  VehicleHistory,
+  VehicleInput,
+  VehicleListParams,
+} from "./types";
+import { ApiError, type MockAdapter } from "./mock-adapter";
+
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787/api/v1";
+
+let accessToken: string | null = null;
+
+function setAccessToken(access: string | null) {
+  accessToken = access;
+}
+
+function buildQuery(params: Record<string, unknown>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "" || value === "all") continue;
+    search.set(key, String(value));
+  }
+  const query = search.toString();
+  return query ? `?${query}` : "";
+}
+
+async function parseError(response: Response): Promise<ApiError> {
+  try {
+    const body = (await response.json()) as { error?: { code?: string; message?: string; details?: Array<Record<string, unknown>> } };
+    return new ApiError(
+      response.status,
+      body.error?.code ?? "INTERNAL_ERROR",
+      body.error?.message ?? "Terjadi kesalahan pada server.",
+      body.error?.details,
+    );
+  } catch {
+    return new ApiError(response.status, "INTERNAL_ERROR", "Terjadi kesalahan pada server.");
+  }
+}
+
+async function request<T>(
+  path: string,
+  options: { method?: string; body?: unknown; auth?: boolean; headers?: Record<string, string> } = {},
+  allowRetry = true,
+): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", ...(options.headers ?? {}) };
+  if (options.auth !== false && accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method: options.method ?? "GET",
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      credentials: "include",
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "Gagal terhubung ke server. Periksa koneksi Anda.");
+  }
+  if (response.status === 401 && allowRetry && path !== "/auth/login" && path !== "/auth/refresh") {
+    try {
+      const refreshed = await request<{ data: LoginResult }>("/auth/refresh", {
+        method: "POST",
+        auth: false,
+      });
+      setAccessToken(refreshed.data.access_token);
+      return request<T>(path, options, false);
+    } catch {
+      setAccessToken(null);
+    }
+  }
+  if (!response.ok) throw await parseError(response);
+  return (await response.json()) as T;
+}
+
+export const liveAdapter: MockAdapter = {
+  async login(username, password) {
+    const result = await request<{ data: LoginResult }>("/auth/login", {
+      method: "POST",
+      body: { username, password, device_info: "Web Back-Office" },
+      auth: false,
+    });
+    setAccessToken(result.data.access_token);
+    return result.data;
+  },
+  async refresh() {
+    const result = await request<{ data: LoginResult }>("/auth/refresh", {
+      method: "POST",
+      auth: false,
+    });
+    setAccessToken(result.data.access_token);
+    return result.data;
+  },
+  async logout() {
+    try {
+      await request<{ data: { logged_out: boolean } }>("/auth/logout", {
+        method: "POST",
+      });
+    } finally {
+      setAccessToken(null);
+    }
+    return { logged_out: true };
+  },
+  async me() {
+    const result = await request<{ data: AuthUser & { is_active: boolean } }>("/auth/me");
+    return result.data;
+  },
+  async listUsers(params: UserListParams = {}) {
+    return request<Paginated<User>>(`/users${buildQuery({ ...params })}`);
+  },
+  async createUser(input) {
+    const result = await request<{ data: User }>("/users", { method: "POST", body: input });
+    return result.data;
+  },
+  async updateUser(id, patch) {
+    const result = await request<{ data: User }>(`/users/${id}`, { method: "PATCH", body: patch });
+    return result.data;
+  },
+  async listCategories(params: { type?: CategoryType | "all"; is_active?: boolean } = {}) {
+    const result = await request<{ data: Category[] }>(`/categories${buildQuery({ ...params, is_active: params.is_active })}`);
+    return result.data;
+  },
+  async createCategory(input) {
+    const result = await request<{ data: Category }>("/categories", { method: "POST", body: input });
+    return result.data;
+  },
+  async updateCategory(id, patch) {
+    const result = await request<{ data: Category }>(`/categories/${id}`, { method: "PATCH", body: patch });
+    return result.data;
+  },
+  async listCatalogItems(params: CatalogListParams = {}) {
+    return request<Paginated<CatalogItem>>(`/catalog-items${buildQuery({ ...params })}`);
+  },
+  async getCatalogItem(id) {
+    const result = await request<{ data: CatalogItem }>(`/catalog-items/${id}`);
+    return result.data;
+  },
+  async createCatalogItem(input: CatalogItemInput) {
+    const result = await request<{ data: CatalogItem }>("/catalog-items", { method: "POST", body: input });
+    return result.data;
+  },
+  async updateCatalogItem(id, patch) {
+    const result = await request<{ data: CatalogItem }>(`/catalog-items/${id}`, { method: "PATCH", body: patch });
+    return result.data;
+  },
+  async updateCatalogItemStatus(id, is_active) {
+    const result = await request<{ data: { id: string; is_active: boolean } }>(`/catalog-items/${id}/status`, {
+      method: "PATCH",
+      body: { is_active },
+    });
+    return result.data;
+  },
+  async listStockIns(params: StockInListParams = {}) {
+    return await request<Paginated<StockInEntry>>(`/stock-ins${buildQuery({ ...params })}`);
+  },
+  async createStockIn(input: StockInInput) {
+    const result = await request<{ data: { entry: StockInEntry; updated_stock_qty: number } }>("/stock-ins", {
+      method: "POST",
+      body: input,
+    });
+    return result.data;
+  },
+  async listCustomers(params: CustomerListParams = {}) {
+    return await request<Paginated<Customer>>(`/customers${buildQuery({ ...params })}`);
+  },
+  async getCustomer(id) {
+    const result = await request<{ data: CustomerDetail }>(`/customers/${id}`);
+    return result.data;
+  },
+  async createCustomer(input: CustomerInput) {
+    const result = await request<{ data: CustomerDetail }>("/customers", { method: "POST", body: input });
+    return result.data;
+  },
+  async updateCustomer(id, patch) {
+    const result = await request<{ data: CustomerDetail }>(`/customers/${id}`, { method: "PATCH", body: patch });
+    return result.data;
+  },
+  async listVehicles(params: VehicleListParams = {}) {
+    return request<Paginated<Vehicle>>(`/vehicles${buildQuery({ ...params })}`);
+  },
+  async getVehicle(id) {
+    const result = await request<{ data: Vehicle }>(`/vehicles/${id}`);
+    return result.data;
+  },
+  async createVehicle(input: VehicleInput) {
+    const result = await request<{ data: Vehicle }>("/vehicles", { method: "POST", body: input });
+    return result.data;
+  },
+  async updateVehicle(id, patch) {
+    const result = await request<{ data: Vehicle }>(`/vehicles/${id}`, { method: "PATCH", body: patch });
+    return result.data;
+  },
+  async getVehicleHistory(id, params = {}) {
+    const result = await request<{ data: VehicleHistory; meta: Paginated<unknown>["meta"] }>(
+      `/vehicles/${id}/history${buildQuery({ ...params, include_voided: params.include_voided })}`,
+    );
+    return {
+      data: result.data.transactions,
+      meta: result.meta,
+      vehicle: result.data.vehicle,
+      summary: result.data.summary,
+    };
+  },
+  async listTransactions(params: TransactionListParams = {}) {
+    return await request<Paginated<TransactionSummary>>(`/transactions${buildQuery({ ...params })}`);
+  },
+  async getTransaction(id) {
+    const result = await request<{ data: TransactionDetail }>(`/transactions/${id}`);
+    return result.data;
+  },
+  async createTransaction(input) {
+    const result = await request<{ data: TransactionDetail }>("/transactions", {
+      method: "POST",
+      body: input,
+      headers: input.idempotency_key ? { "Idempotency-Key": input.idempotency_key } : undefined,
+    });
+    return result.data;
+  },
+  async voidTransaction(id, voidReason) {
+    const result = await request<{ data: Awaited<ReturnType<MockAdapter["voidTransaction"]>> }>(`/transactions/${id}/void`, {
+      method: "POST",
+      body: { void_reason: voidReason },
+    });
+    return result.data;
+  },
+  async getDashboard(date?: string) {
+    const result = await request<{ data: DashboardData }>(`/reports/dashboard${buildQuery({ date })}`);
+    return result.data;
+  },
+  async getSalesReport(from: string, to: string) {
+    const result = await request<{ data: SalesReport }>(`/reports/sales${buildQuery({ from, to })}`);
+    return result.data;
+  },
+  async getSettings() {
+    const result = await request<{ data: Settings }>("/settings");
+    return result.data;
+  },
+  async updateSettings(patch) {
+    const result = await request<{ data: Settings }>("/settings", { method: "PATCH", body: patch });
+    return result.data;
+  },
+};
+
+export function clearLiveTokens() {
+  setAccessToken(null);
+}
+
+export type { PaymentMethod, Role };
