@@ -2,6 +2,7 @@ import type {
   AuthUser,
   CatalogItem,
   CatalogItemInput,
+  CatalogItemType,
   CatalogListParams,
   Category,
   CategoryType,
@@ -17,9 +18,12 @@ import type {
   Role,
   SalesReport,
   Settings,
-  StockInEntry,
   StockInInput,
+  StockInItem,
+  StockInItemDetail,
   StockInListParams,
+  StockInReceipt,
+  StockInReceiptDetail,
   TransactionDetail,
   TransactionItem,
   TransactionListParams,
@@ -39,6 +43,8 @@ import {
   type CatalogItemRecord,
   type CustomerRecord,
   type Database,
+  type StockInItemRecord,
+  type StockInReceiptRecord,
   type TransactionItemRecord,
   type TransactionRecord,
   type UserRecord,
@@ -275,23 +281,85 @@ function transactionDetail(trx: TransactionRecord): TransactionDetail {
   };
 }
 
-function stockInEntry(entry: Database["stockIns"][number]): StockInEntry {
-  const item = db.catalogItems.find((row) => row.id === entry.catalog_item_id);
-  const creator = userById(entry.created_by);
+function toStockInItem(row: StockInItemRecord): StockInItem {
+  const item = db.catalogItems.find((catalogItem) => catalogItem.id === row.catalog_item_id);
   return {
-    id: entry.id,
-    catalog_item_id: entry.catalog_item_id,
+    id: row.id,
+    catalog_item_id: row.catalog_item_id,
     item_name: item?.name ?? "Item dihapus",
     item_sku: item?.sku ?? null,
-    quantity: entry.quantity,
-    unit_cost: entry.unit_cost,
-    supplier_name: entry.supplier_name,
-    reference_no: entry.reference_no,
-    notes: entry.notes,
-    received_at: entry.received_at,
-    created_by: entry.created_by,
-    created_by_name: creator?.name ?? "Sistem",
+    item_unit: item?.unit ?? "pcs",
+    quantity: row.quantity,
+    unit_cost: row.unit_cost,
+    line_total: row.line_total ?? (row.unit_cost !== null ? row.quantity * row.unit_cost : null),
   };
+}
+
+function toStockInItemDetail(row: StockInItemRecord): StockInItemDetail {
+  return {
+    ...toStockInItem(row),
+    previous_stock_qty: row.previous_stock_qty,
+    new_stock_qty: row.new_stock_qty,
+    previous_cost_price: row.previous_cost_price,
+    new_cost_price: row.new_cost_price,
+  };
+}
+
+function stockInRows(receiptId: string): StockInItemRecord[] {
+  return db.stockInItems.filter((item) => item.receipt_id === receiptId);
+}
+
+function toStockInReceipt(receipt: StockInReceiptRecord): StockInReceipt {
+  const rows = stockInRows(receipt.id);
+  const creator = userById(receipt.created_by);
+  return {
+    id: receipt.id,
+    receipt_number: receipt.receipt_number,
+    supplier_name: receipt.supplier_name,
+    reference_no: receipt.reference_no,
+    notes: receipt.notes,
+    received_at: receipt.received_at,
+    items_count: rows.length,
+    total_quantity: rows.reduce((sum, item) => sum + item.quantity, 0),
+    total_cost: receipt.total_cost,
+    created_by: receipt.created_by,
+    created_by_name: creator?.name ?? "Sistem",
+    created_at: receipt.created_at,
+    items: rows.map(toStockInItem),
+  };
+}
+
+function toStockInReceiptDetail(receipt: StockInReceiptRecord): StockInReceiptDetail {
+  const rows = stockInRows(receipt.id);
+  const creator = userById(receipt.created_by);
+  return {
+    id: receipt.id,
+    receipt_number: receipt.receipt_number,
+    supplier_name: receipt.supplier_name,
+    reference_no: receipt.reference_no,
+    notes: receipt.notes,
+    received_at: receipt.received_at,
+    items_count: rows.length,
+    total_quantity: rows.reduce((sum, item) => sum + item.quantity, 0),
+    total_cost: receipt.total_cost,
+    created_by: receipt.created_by,
+    created_by_name: creator?.name ?? "Sistem",
+    created_at: receipt.created_at,
+    items: rows.map(toStockInItemDetail),
+  };
+}
+
+function calculateWeightedAverageCost(
+  previousStockQty: number,
+  previousCostPrice: number | null,
+  quantity: number,
+  unitCost: number | null,
+): number | null {
+  if (unitCost === null) return previousCostPrice;
+  if (previousStockQty <= 0 || previousCostPrice === null) return unitCost;
+  const numerator = BigInt(previousStockQty) * BigInt(previousCostPrice) + BigInt(quantity) * BigInt(unitCost);
+  const denominator = BigInt(previousStockQty) + BigInt(quantity);
+  return Number((numerator * 2n + denominator) / (2n * denominator));
 }
 
 function nowIso(): string {
@@ -625,7 +693,15 @@ export const mockAdapter = {
     if (input.sell_price < 0 || !Number.isInteger(input.sell_price)) {
       throw new ApiError(400, "VALIDATION_ERROR", "Harga jual harus bilangan bulat ≥ 0.", [{ field: "sell_price" }]);
     }
-    if (input.cost_price !== undefined && input.cost_price !== null && (input.cost_price < 0 || !Number.isInteger(input.cost_price))) {
+    const isService = input.type === "service";
+    if (!isService) {
+      if (input.cost_price !== undefined && input.cost_price !== null) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Harga modal sparepart dihitung otomatis dari Stok Masuk.", [{ field: "cost_price" }]);
+      }
+      if (input.stock_qty !== undefined && input.stock_qty !== 0) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Stok awal sparepart hanya dapat dicatat melalui Stok Masuk.", [{ field: "stock_qty" }]);
+      }
+    } else if (input.cost_price !== undefined && input.cost_price !== null && (input.cost_price < 0 || !Number.isInteger(input.cost_price))) {
       throw new ApiError(400, "VALIDATION_ERROR", "Harga modal harus bilangan bulat ≥ 0.", [{ field: "cost_price" }]);
     }
     if (input.category_id && !categoryById(input.category_id)) {
@@ -635,12 +711,7 @@ export const mockAdapter = {
     if (sku && db.catalogItems.some((item) => item.sku?.toLowerCase() === sku.toLowerCase())) {
       throw new ApiError(409, "DUPLICATE_SKU", "SKU sudah dipakai item lain.");
     }
-    const isService = input.type === "service";
-    const stockQty = isService ? null : input.stock_qty ?? 0;
     const minStock = isService ? null : input.min_stock ?? null;
-    if (!isService && (stockQty === null || stockQty < 0 || !Number.isInteger(stockQty))) {
-      throw new ApiError(400, "VALIDATION_ERROR", "Stok awal harus bilangan bulat ≥ 0.", [{ field: "stock_qty" }]);
-    }
     if (minStock !== null && (minStock < 0 || !Number.isInteger(minStock))) {
       throw new ApiError(400, "VALIDATION_ERROR", "Batas stok menipis harus bilangan bulat ≥ 0.", [{ field: "min_stock" }]);
     }
@@ -652,8 +723,8 @@ export const mockAdapter = {
       type: input.type,
       unit: input.unit?.trim() || (isService ? "jasa" : "pcs"),
       sell_price: input.sell_price,
-      cost_price: input.cost_price ?? null,
-      stock_qty: stockQty,
+      cost_price: isService ? input.cost_price ?? null : null,
+      stock_qty: isService ? null : 0,
       min_stock: minStock,
       description: input.description ?? null,
       is_active: input.is_active ?? true,
@@ -668,9 +739,11 @@ export const mockAdapter = {
       category_id: string | null;
       sku: string | null;
       name: string;
+      type: CatalogItemType;
       unit: string;
       sell_price: number;
       cost_price: number | null;
+      stock_qty: number | null;
       min_stock: number | null;
       description: string | null;
       is_active: boolean;
@@ -680,6 +753,15 @@ export const mockAdapter = {
     const actor = requireOwner();
     const item = db.catalogItems.find((row) => row.id === id);
     if (!item) throw new ApiError(404, "NOT_FOUND", "Item katalog tidak ditemukan.");
+    if (patch.type !== undefined) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Tipe item katalog tidak dapat diubah.", [{ field: "type" }]);
+    }
+    if (patch.stock_qty !== undefined) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Stok sparepart hanya dapat diubah melalui Stok Masuk.", [{ field: "stock_qty" }]);
+    }
+    if (item.type === "part" && patch.cost_price !== undefined) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Harga modal sparepart dihitung otomatis dari Stok Masuk.", [{ field: "cost_price" }]);
+    }
     if (patch.category_id !== undefined) {
       if (patch.category_id && !categoryById(patch.category_id)) {
         throw new ApiError(400, "VALIDATION_ERROR", "Kategori tidak ditemukan.", [{ field: "category_id" }]);
@@ -704,7 +786,7 @@ export const mockAdapter = {
       }
       item.sell_price = patch.sell_price;
     }
-    if (patch.cost_price !== undefined) {
+    if (patch.cost_price !== undefined && item.type === "service") {
       if (patch.cost_price !== null && (patch.cost_price < 0 || !Number.isInteger(patch.cost_price))) {
         throw new ApiError(400, "VALIDATION_ERROR", "Harga modal harus bilangan bulat ≥ 0.", [{ field: "cost_price" }]);
       }
@@ -734,60 +816,146 @@ export const mockAdapter = {
     return { id: item.id, is_active: item.is_active };
   },
 
-  async listStockIns(params: StockInListParams = {}): Promise<Paginated<StockInEntry>> {
+  async listStockIns(params: StockInListParams = {}): Promise<Paginated<StockInReceipt>> {
     await wait();
     requireOwner();
-    let rows = [...db.stockIns].sort(
-      (a, b) => new Date(b.received_at).getTime() - new Date(a.received_at).getTime(),
+    let rows = [...db.stockInReceipts].sort(
+      (a, b) =>
+        new Date(b.received_at).getTime() - new Date(a.received_at).getTime() ||
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
     );
-    if (params.catalog_item_id) rows = rows.filter((entry) => entry.catalog_item_id === params.catalog_item_id);
-    if (params.from) rows = rows.filter((entry) => wibDateKey(entry.received_at) >= params.from!);
-    if (params.to) rows = rows.filter((entry) => wibDateKey(entry.received_at) <= params.to!);
+    if (params.catalog_item_id) {
+      rows = rows.filter((receipt) =>
+        stockInRows(receipt.id).some((item) => item.catalog_item_id === params.catalog_item_id),
+      );
+    }
+    if (params.from) rows = rows.filter((receipt) => wibDateKey(receipt.received_at) >= params.from!);
+    if (params.to) rows = rows.filter((receipt) => wibDateKey(receipt.received_at) <= params.to!);
     if (params.q) {
-      const q = params.q.toLowerCase();
-      rows = rows.filter((entry) => {
-        const item = db.catalogItems.find((row) => row.id === entry.catalog_item_id);
-        return (
-          (item?.name ?? "").toLowerCase().includes(q) ||
-          (entry.supplier_name ?? "").toLowerCase().includes(q) ||
-          (entry.reference_no ?? "").toLowerCase().includes(q)
-        );
+      const q = params.q.trim().toLowerCase();
+      rows = rows.filter((receipt) => {
+        if (
+          receipt.receipt_number.toLowerCase().includes(q) ||
+          (receipt.supplier_name ?? "").toLowerCase().includes(q) ||
+          (receipt.reference_no ?? "").toLowerCase().includes(q)
+        ) {
+          return true;
+        }
+        return stockInRows(receipt.id).some((row) => {
+          const item = db.catalogItems.find((catalogItem) => catalogItem.id === row.catalog_item_id);
+          return (
+            (item?.name ?? "").toLowerCase().includes(q) || (item?.sku ?? "").toLowerCase().includes(q)
+          );
+        });
       });
     }
-    return paginate(rows.map(stockInEntry), params);
+    return paginate(rows.map(toStockInReceipt), params);
   },
 
-  async createStockIn(input: StockInInput): Promise<{ entry: StockInEntry; updated_stock_qty: number }> {
+  async getStockIn(id: string): Promise<StockInReceiptDetail> {
+    await wait();
+    requireOwner();
+    const receipt = db.stockInReceipts.find((row) => row.id === id);
+    if (!receipt) throw new ApiError(404, "NOT_FOUND", "Nota stok masuk tidak ditemukan.");
+    return toStockInReceiptDetail(receipt);
+  },
+
+  async createStockIn(input: StockInInput): Promise<StockInReceiptDetail> {
     await wait();
     const actor = requireOwner();
-    const item = db.catalogItems.find((row) => row.id === input.catalog_item_id);
-    if (!item) throw new ApiError(404, "NOT_FOUND", "Item katalog tidak ditemukan.");
-    if (item.type !== "part") {
-      throw new ApiError(400, "VALIDATION_ERROR", "Stok masuk hanya untuk item bertipe sparepart.", [{ field: "catalog_item_id" }]);
+    if (!input.items || input.items.length === 0) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Nota stok masuk wajib memiliki minimal 1 baris item.", [{ field: "items" }]);
     }
-    if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
-      throw new ApiError(400, "VALIDATION_ERROR", "Jumlah masuk harus bilangan bulat > 0.", [{ field: "quantity" }]);
+    const seenIds = new Set<string>();
+    const duplicateDetails: Array<Record<string, unknown>> = [];
+    input.items.forEach((line, index) => {
+      if (seenIds.has(line.catalog_item_id)) {
+        duplicateDetails.push({
+          field: `items[${index}].catalog_item_id`,
+          message: "Sparepart yang sama tidak boleh muncul lebih dari satu baris.",
+          item_id: line.catalog_item_id,
+        });
+      }
+      seenIds.add(line.catalog_item_id);
+    });
+    if (duplicateDetails.length > 0) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Terdapat sparepart duplikat dalam satu nota stok masuk.", duplicateDetails);
     }
-    if (input.unit_cost !== undefined && input.unit_cost !== null && (input.unit_cost < 0 || !Number.isInteger(input.unit_cost))) {
-      throw new ApiError(400, "VALIDATION_ERROR", "Harga modal harus bilangan bulat ≥ 0.", [{ field: "unit_cost" }]);
+    const invalidDetails: Array<Record<string, unknown>> = [];
+    input.items.forEach((line, index) => {
+      if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
+        invalidDetails.push({ field: `items[${index}].quantity` });
+      }
+      if (line.unit_cost !== undefined && line.unit_cost !== null && (line.unit_cost < 0 || !Number.isInteger(line.unit_cost))) {
+        invalidDetails.push({ field: `items[${index}].unit_cost` });
+      }
+      const item = db.catalogItems.find((row) => row.id === line.catalog_item_id);
+      if (!item) {
+        invalidDetails.push({ field: `items[${index}].catalog_item_id`, message: "Item katalog tidak ditemukan.", item_id: line.catalog_item_id });
+      } else if (item.type !== "part") {
+        invalidDetails.push({
+          field: `items[${index}].catalog_item_id`,
+          message: "Stok masuk hanya dapat dicatat untuk item bertipe sparepart.",
+          item_id: line.catalog_item_id,
+          item_name: item.name,
+        });
+      }
+    });
+    if (invalidDetails.length > 0) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Terdapat baris stok masuk yang tidak valid.", invalidDetails);
     }
-    item.stock_qty = (item.stock_qty ?? 0) + input.quantity;
-    if (input.update_cost_price && input.unit_cost !== undefined && input.unit_cost !== null) {
-      item.cost_price = input.unit_cost;
-    }
-    const entry = {
-      id: nextId("sin"),
-      catalog_item_id: item.id,
-      quantity: input.quantity,
-      unit_cost: input.unit_cost ?? null,
+
+    const receivedAt = input.received_at ?? nowIso();
+    const now = nowIso();
+    const prefix = `SIN-${wibDateKey(receivedAt).replace(/-/g, "")}-`;
+    const maxTail = db.stockInReceipts
+      .filter((row) => row.receipt_number.startsWith(prefix))
+      .reduce((max, row) => {
+        const tail = Number(row.receipt_number.slice(prefix.length));
+        return Number.isFinite(tail) && tail > max ? tail : max;
+      }, 0);
+    const receiptNumber = `${prefix}${String(maxTail + 1).padStart(4, "0")}`;
+
+    const lines = input.items.map((line, index) => {
+      const item = db.catalogItems.find((row) => row.id === line.catalog_item_id)!;
+      const previousStockQty = item.stock_qty ?? 0;
+      const previousCostPrice = item.cost_price;
+      const unitCost = line.unit_cost ?? null;
+      const newStockQty = previousStockQty + line.quantity;
+      const newCostPrice = calculateWeightedAverageCost(previousStockQty, previousCostPrice, line.quantity, unitCost);
+      const lineTotal = unitCost === null ? null : line.quantity * unitCost;
+      return { item, quantity: line.quantity, unitCost, lineTotal, previousStockQty, newStockQty, previousCostPrice, newCostPrice, index };
+    });
+    const totalCost = lines.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0);
+    const receipt: StockInReceiptRecord = {
+      id: nextId("sinr"),
+      receipt_number: receiptNumber,
       supplier_name: input.supplier_name?.trim() || null,
       reference_no: input.reference_no?.trim() || null,
       notes: input.notes?.trim() || null,
-      received_at: input.received_at ?? nowIso(),
+      total_cost: totalCost,
+      received_at: receivedAt,
       created_by: actor.id,
+      created_at: now,
     };
-    db.stockIns.unshift(entry);
-    return { entry: stockInEntry(entry), updated_stock_qty: item.stock_qty };
+    db.stockInReceipts.push(receipt);
+    for (const line of lines) {
+      db.stockInItems.push({
+        id: nextId("sini"),
+        receipt_id: receipt.id,
+        catalog_item_id: line.item.id,
+        quantity: line.quantity,
+        unit_cost: line.unitCost,
+        line_total: line.lineTotal,
+        previous_stock_qty: line.previousStockQty,
+        new_stock_qty: line.newStockQty,
+        previous_cost_price: line.previousCostPrice,
+        new_cost_price: line.newCostPrice,
+      });
+      line.item.stock_qty = line.newStockQty;
+      line.item.cost_price = line.newCostPrice;
+    }
+    return toStockInReceiptDetail(receipt);
   },
 
   async listCustomers(params: CustomerListParams = {}): Promise<Paginated<Customer>> {

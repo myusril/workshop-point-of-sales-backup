@@ -39,16 +39,29 @@ export interface CatalogItemRecord {
   is_active: boolean;
 }
 
-export interface StockInRecord {
+export interface StockInReceiptRecord {
   id: string;
-  catalog_item_id: string;
-  quantity: number;
-  unit_cost: number | null;
+  receipt_number: string;
   supplier_name: string | null;
   reference_no: string | null;
   notes: string | null;
+  total_cost: number;
   received_at: string;
-  created_by: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface StockInItemRecord {
+  id: string;
+  receipt_id: string;
+  catalog_item_id: string;
+  quantity: number;
+  unit_cost: number | null;
+  line_total: number | null;
+  previous_stock_qty: number;
+  new_stock_qty: number;
+  previous_cost_price: number | null;
+  new_cost_price: number | null;
 }
 
 export interface CustomerRecord {
@@ -114,7 +127,8 @@ export interface Database {
   users: UserRecord[];
   categories: CategoryRecord[];
   catalogItems: CatalogItemRecord[];
-  stockIns: StockInRecord[];
+  stockInReceipts: StockInReceiptRecord[];
+  stockInItems: StockInItemRecord[];
   customers: CustomerRecord[];
   vehicles: VehicleRecord[];
   transactions: TransactionRecord[];
@@ -323,50 +337,113 @@ const catalogItems: CatalogItemRecord[] = [
   },
 ];
 
-const stockIns: StockInRecord[] = [
+const stockInReceipts: StockInReceiptRecord[] = [
   {
-    id: "sin-0004",
-    catalog_item_id: "part-oli",
-    quantity: 12,
-    unit_cost: 48000,
+    id: "sinr-0004",
+    receipt_number: "SIN-20261218-0001",
     supplier_name: "PT Sumber Sparepart",
     reference_no: "SJ-2026-1101",
-    notes: "Restok rutin oli mesin.",
+    notes: "Restok rutin oli mesin & filter oli.",
+    total_cost: 664_000,
     received_at: "2026-12-18T09:00:00+07:00",
     created_by: "usr-owner",
+    created_at: "2026-12-18T09:00:05+07:00",
   },
   {
-    id: "sin-0003",
-    catalog_item_id: "part-filter-oli",
-    quantity: 20,
-    unit_cost: 22000,
+    id: "sinr-0003",
+    receipt_number: "SIN-20261215-0001",
     supplier_name: "PT Sumber Sparepart",
     reference_no: "SJ-2026-1102",
     notes: "Restok filter oli.",
+    total_cost: 440_000,
     received_at: "2026-12-15T10:15:00+07:00",
     created_by: "usr-owner",
+    created_at: "2026-12-15T10:15:05+07:00",
   },
   {
-    id: "sin-0002",
-    catalog_item_id: "part-busi",
-    quantity: 8,
-    unit_cost: 52000,
+    id: "sinr-0002",
+    receipt_number: "SIN-20261211-0001",
     supplier_name: "CV Jaya Motor",
     reference_no: "SJ-2026-1088",
     notes: "Restok busi iridium.",
+    total_cost: 416_000,
     received_at: "2026-12-11T13:40:00+07:00",
     created_by: "usr-owner",
+    created_at: "2026-12-11T13:40:05+07:00",
   },
   {
-    id: "sin-0001",
-    catalog_item_id: "part-kampas",
-    quantity: 6,
-    unit_cost: 98000,
+    id: "sinr-0001",
+    receipt_number: "SIN-20261206-0001",
     supplier_name: "CV Jaya Motor",
     reference_no: "SJ-2026-1075",
     notes: "Restok kampas rem depan.",
+    total_cost: 588_000,
     received_at: "2026-12-06T08:30:00+07:00",
     created_by: "usr-owner",
+    created_at: "2026-12-06T08:30:05+07:00",
+  },
+];
+
+const stockInItems: StockInItemRecord[] = [
+  {
+    id: "sini-0007",
+    receipt_id: "sinr-0004",
+    catalog_item_id: "part-oli",
+    quantity: 12,
+    unit_cost: 48_000,
+    line_total: 576_000,
+    previous_stock_qty: 6,
+    new_stock_qty: 18,
+    previous_cost_price: 48_000,
+    new_cost_price: 48_000,
+  },
+  {
+    id: "sini-0006",
+    receipt_id: "sinr-0004",
+    catalog_item_id: "part-filter-oli",
+    quantity: 4,
+    unit_cost: 22_000,
+    line_total: 88_000,
+    previous_stock_qty: 20,
+    new_stock_qty: 24,
+    previous_cost_price: 22_000,
+    new_cost_price: 22_000,
+  },
+  {
+    id: "sini-0005",
+    receipt_id: "sinr-0003",
+    catalog_item_id: "part-filter-oli",
+    quantity: 20,
+    unit_cost: 22_000,
+    line_total: 440_000,
+    previous_stock_qty: 0,
+    new_stock_qty: 20,
+    previous_cost_price: null,
+    new_cost_price: 22_000,
+  },
+  {
+    id: "sini-0004",
+    receipt_id: "sinr-0002",
+    catalog_item_id: "part-busi",
+    quantity: 8,
+    unit_cost: 52_000,
+    line_total: 416_000,
+    previous_stock_qty: 0,
+    new_stock_qty: 8,
+    previous_cost_price: null,
+    new_cost_price: 52_000,
+  },
+  {
+    id: "sini-0003",
+    receipt_id: "sinr-0001",
+    catalog_item_id: "part-kampas",
+    quantity: 6,
+    unit_cost: 98_000,
+    line_total: 588_000,
+    previous_stock_qty: 0,
+    new_stock_qty: 6,
+    previous_cost_price: null,
+    new_cost_price: 98_000,
   },
 ];
 
@@ -533,7 +610,8 @@ export function createSeedDatabase(): Database {
     users: users.map((user) => ({ ...user })),
     categories: categories.map((category) => ({ ...category })),
     catalogItems: catalogItems.map((item) => ({ ...item })),
-    stockIns: stockIns.map((entry) => ({ ...entry })),
+    stockInReceipts: stockInReceipts.map((receipt) => ({ ...receipt })),
+    stockInItems: stockInItems.map((item) => ({ ...item })),
     customers: customers.map((customer) => ({ ...customer })),
     vehicles: vehicles.map((v) => ({ ...v })),
     transactions: buildTransactions(),

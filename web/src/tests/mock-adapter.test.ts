@@ -98,10 +98,9 @@ describe("mock adapter — paritas kontrak AutoPOS", () => {
     await expect(mockAdapter.getDashboard()).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
     await expect(mockAdapter.listStockIns()).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
     await expect(mockAdapter.listUsers()).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
-    await expect(mockAdapter.createStockIn({ catalog_item_id: "part-kampas", quantity: 1 })).rejects.toMatchObject({
-      status: 403,
-      code: "FORBIDDEN",
-    });
+    await expect(
+      mockAdapter.createStockIn({ items: [{ catalog_item_id: "part-kampas", quantity: 1 }] }),
+    ).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
   });
 
   it("void transaksi mengembalikan stok, menolak void ganda, dan mewajibkan alasan", async () => {
@@ -131,35 +130,238 @@ describe("mock adapter — paritas kontrak AutoPOS", () => {
     expect((await mockAdapter.getCatalogItem("part-busi")).stock_qty).toBe(5);
   });
 
-  it("stok masuk menambah stok sparepart dan opsional memperbarui harga modal", async () => {
+  it("stok masuk multi-item: nota, snapshot, moving weighted average, dan pembaruan katalog", async () => {
     await loginOwner();
     const result = await mockAdapter.createStockIn({
-      catalog_item_id: "part-kampas",
-      quantity: 5,
-      unit_cost: 100_000,
-      update_cost_price: true,
       supplier_name: "PT Sumber Sparepart",
       reference_no: "SJ-2026-2001",
+      notes: "Restok gabungan",
       received_at: "2026-12-22T09:00:00+07:00",
+      items: [
+        { catalog_item_id: "part-kampas", quantity: 5, unit_cost: 100_000 },
+        { catalog_item_id: "part-oli", quantity: 10, unit_cost: 60_000 },
+      ],
     });
-    expect(result.updated_stock_qty).toBe(10);
-    expect(result.entry.created_by_name).toBe("Andi Wijaya");
-    expect(result.entry.item_name).toBe("Kampas Rem Depan");
+    expect(result.receipt_number).toBe("SIN-20261222-0001");
+    expect(result.items_count).toBe(2);
+    expect(result.total_quantity).toBe(15);
+    expect(result.total_cost).toBe(1_100_000);
+    expect(result.created_by_name).toBe("Andi Wijaya");
 
-    const item = await mockAdapter.getCatalogItem("part-kampas");
-    expect(item.stock_qty).toBe(10);
-    expect(item.cost_price).toBe(100_000);
-    expect(item.is_low_stock).toBe(false);
+    const [kampasLine, oliLine] = result.items;
+    expect(kampasLine).toMatchObject({
+      item_name: "Kampas Rem Depan",
+      quantity: 5,
+      unit_cost: 100_000,
+      line_total: 500_000,
+      previous_stock_qty: 5,
+      new_stock_qty: 10,
+      previous_cost_price: 98_000,
+      new_cost_price: 99_000,
+    });
+    expect(oliLine).toMatchObject({
+      item_name: "Oli Mesin 10W-40 1L",
+      quantity: 10,
+      unit_cost: 60_000,
+      line_total: 600_000,
+      previous_stock_qty: 18,
+      new_stock_qty: 28,
+      previous_cost_price: 48_000,
+      new_cost_price: 52_286,
+    });
 
-    await expect(
-      mockAdapter.createStockIn({ catalog_item_id: "svc-oli", quantity: 2 }),
-    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
-    await expect(
-      mockAdapter.createStockIn({ catalog_item_id: "part-kampas", quantity: 0 }),
-    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+    const kampas = await mockAdapter.getCatalogItem("part-kampas");
+    expect(kampas.stock_qty).toBe(10);
+    expect(kampas.cost_price).toBe(99_000);
+    expect(kampas.is_low_stock).toBe(false);
+    const oli = await mockAdapter.getCatalogItem("part-oli");
+    expect(oli.stock_qty).toBe(28);
+    expect(oli.cost_price).toBe(52_286);
+
+    const detail = await mockAdapter.getStockIn(result.id);
+    expect(detail.receipt_number).toBe("SIN-20261222-0001");
+    expect(detail.items).toHaveLength(2);
 
     const list = await mockAdapter.listStockIns({ q: "Kampas" });
-    expect(list.data[0].reference_no).toBe("SJ-2026-2001");
+    expect(list.data[0].receipt_number).toBe(result.receipt_number);
+    expect(list.data[0].items_count).toBe(2);
+    expect(list.data[0].total_cost).toBe(1_100_000);
+
+    const second = await mockAdapter.createStockIn({
+      received_at: "2026-12-22T10:00:00+07:00",
+      items: [{ catalog_item_id: "part-kampas", quantity: 1 }],
+    });
+    expect(second.receipt_number).toBe("SIN-20261222-0002");
+  });
+
+  it("stok masuk moving weighted average: stok lama 0, HPP lama null, dan unit_cost null", async () => {
+    await loginOwner();
+    const fromZero = await mockAdapter.createStockIn({
+      items: [{ catalog_item_id: "part-filter-udara", quantity: 5, unit_cost: 30_000 }],
+    });
+    expect(fromZero.items[0]).toMatchObject({
+      previous_stock_qty: 0,
+      previous_cost_price: null,
+      new_stock_qty: 5,
+      new_cost_price: 30_000,
+      line_total: 150_000,
+    });
+
+    const created = await mockAdapter.createCatalogItem({
+      name: "Part Uji HPP Null",
+      type: "part",
+      sell_price: 50_000,
+    });
+    expect(created.stock_qty).toBe(0);
+    expect(created.cost_price).toBeNull();
+
+    const nullCost = await mockAdapter.createStockIn({
+      items: [{ catalog_item_id: created.id, quantity: 4 }],
+    });
+    expect(nullCost.items[0]).toMatchObject({
+      previous_stock_qty: 0,
+      previous_cost_price: null,
+      new_stock_qty: 4,
+      new_cost_price: null,
+      unit_cost: null,
+      line_total: null,
+    });
+    expect(nullCost.total_cost).toBe(0);
+
+    const afterNull = await mockAdapter.createStockIn({
+      items: [{ catalog_item_id: created.id, quantity: 2, unit_cost: 20_000 }],
+    });
+    expect(afterNull.items[0]).toMatchObject({
+      previous_stock_qty: 4,
+      previous_cost_price: null,
+      new_stock_qty: 6,
+      new_cost_price: 20_000,
+    });
+
+    const noCost = await mockAdapter.createStockIn({
+      items: [{ catalog_item_id: "part-kampas", quantity: 3 }],
+    });
+    expect(noCost.items[0]).toMatchObject({
+      previous_stock_qty: 5,
+      previous_cost_price: 98_000,
+      new_stock_qty: 8,
+      new_cost_price: 98_000,
+      unit_cost: null,
+      line_total: null,
+    });
+    expect(noCost.total_cost).toBe(0);
+    expect((await mockAdapter.getCatalogItem("part-kampas")).cost_price).toBe(98_000);
+  });
+
+  it("stok masuk menolak duplikat, service, item tidak ditemukan, dan rollback atomik", async () => {
+    await loginOwner();
+    const kampasBefore = await mockAdapter.getCatalogItem("part-kampas");
+
+    await expect(
+      mockAdapter.createStockIn({
+        items: [
+          { catalog_item_id: "part-kampas", quantity: 1 },
+          { catalog_item_id: "part-kampas", quantity: 2 },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+
+    await expect(
+      mockAdapter.createStockIn({
+        items: [
+          { catalog_item_id: "part-kampas", quantity: 2, unit_cost: 100_000 },
+          { catalog_item_id: "svc-oli", quantity: 1 },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+
+    await expect(
+      mockAdapter.createStockIn({
+        items: [
+          { catalog_item_id: "part-kampas", quantity: 2 },
+          { catalog_item_id: "part-tidak-ada", quantity: 1 },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+
+    await expect(
+      mockAdapter.createStockIn({ items: [{ catalog_item_id: "part-kampas", quantity: 0 }] }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+
+    await expect(mockAdapter.createStockIn({ items: [] })).rejects.toMatchObject({
+      status: 400,
+      code: "VALIDATION_ERROR",
+    });
+
+    const kampasAfter = await mockAdapter.getCatalogItem("part-kampas");
+    expect(kampasAfter.stock_qty).toBe(kampasBefore.stock_qty);
+    expect(kampasAfter.cost_price).toBe(kampasBefore.cost_price);
+  });
+
+  it("daftar stok masuk: filter rentang tanggal WIB inklusif, pencarian, dan ringkasan nota", async () => {
+    await loginOwner();
+    const all = await mockAdapter.listStockIns({ limit: 100 });
+    expect(all.meta.total).toBe(4);
+
+    const ranged = await mockAdapter.listStockIns({ from: "2026-12-15", to: "2026-12-18" });
+    expect(ranged.data.map((receipt) => receipt.receipt_number)).toEqual([
+      "SIN-20261218-0001",
+      "SIN-20261215-0001",
+    ]);
+
+    const single = await mockAdapter.listStockIns({ from: "2026-12-11", to: "2026-12-11" });
+    expect(single.data).toHaveLength(1);
+    expect(single.data[0].receipt_number).toBe("SIN-20261211-0001");
+
+    const byItem = await mockAdapter.listStockIns({ q: "busi" });
+    expect(byItem.data[0].receipt_number).toBe("SIN-20261211-0001");
+
+    const bySupplier = await mockAdapter.listStockIns({ q: "sumber sparepart" });
+    expect(bySupplier.data).toHaveLength(2);
+
+    const multi = all.data.find((receipt) => receipt.receipt_number === "SIN-20261218-0001");
+    expect(multi?.items_count).toBe(2);
+    expect(multi?.total_quantity).toBe(16);
+    expect(multi?.total_cost).toBe(664_000);
+    expect(multi?.items.map((item) => item.item_name)).toContain("Oli Mesin 10W-40 1L");
+  });
+
+  it("katalog sparepart: cost_price & stock_qty tidak dapat diisi manual, service tetap boleh", async () => {
+    await loginOwner();
+    await expect(
+      mockAdapter.createCatalogItem({ name: "Part Salah", type: "part", sell_price: 10_000, cost_price: 5_000 }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR", details: [{ field: "cost_price" }] });
+    await expect(
+      mockAdapter.createCatalogItem({ name: "Part Salah", type: "part", sell_price: 10_000, stock_qty: 5 }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR", details: [{ field: "stock_qty" }] });
+
+    const created = await mockAdapter.createCatalogItem({ name: "Part Baru", type: "part", sell_price: 10_000 });
+    expect(created.stock_qty).toBe(0);
+    expect(created.cost_price).toBeNull();
+
+    await expect(
+      mockAdapter.updateCatalogItem("part-kampas", { cost_price: 120_000 }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR", details: [{ field: "cost_price" }] });
+    await expect(
+      mockAdapter.updateCatalogItem("part-kampas", { stock_qty: 99 }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR", details: [{ field: "stock_qty" }] });
+    await expect(
+      mockAdapter.updateCatalogItem("part-kampas", { type: "service" }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR", details: [{ field: "type" }] });
+
+    const updatedPart = await mockAdapter.updateCatalogItem("part-kampas", { name: "Kampas Rem Depan OEM" });
+    expect(updatedPart.cost_price).toBe(98_000);
+    expect(updatedPart.stock_qty).toBe(5);
+
+    const service = await mockAdapter.updateCatalogItem("svc-oli", { cost_price: 25_000 });
+    expect(service.cost_price).toBe(25_000);
+    const newService = await mockAdapter.createCatalogItem({
+      name: "Jasa Baru",
+      type: "service",
+      sell_price: 80_000,
+      cost_price: 30_000,
+    });
+    expect(newService.cost_price).toBe(30_000);
   });
 
   it("pendaftaran kendaraan menormalkan plat dan menolak duplikat", async () => {

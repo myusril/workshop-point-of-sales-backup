@@ -16,9 +16,9 @@ import type {
   Role,
   SalesReport,
   Settings,
-  StockInEntry,
-  StockInInput,
   StockInListParams,
+  StockInReceipt,
+  StockInReceiptDetail,
   TransactionDetail,
   TransactionListParams,
   TransactionSummary,
@@ -176,10 +176,14 @@ export const liveAdapter: MockAdapter = {
     return result.data;
   },
   async listStockIns(params: StockInListParams = {}) {
-    return await request<Paginated<StockInEntry>>(`/stock-ins${buildQuery({ ...params })}`);
+    return await request<Paginated<StockInReceipt>>(`/stock-ins${buildQuery({ ...params })}`);
   },
-  async createStockIn(input: StockInInput) {
-    const result = await request<{ data: { entry: StockInEntry; updated_stock_qty: number } }>("/stock-ins", {
+  async getStockIn(id) {
+    const result = await request<{ data: StockInReceiptDetail }>(`/stock-ins/${id}`);
+    return result.data;
+  },
+  async createStockIn(input) {
+    const result = await request<{ data: StockInReceiptDetail }>("/stock-ins", {
       method: "POST",
       body: input,
     });

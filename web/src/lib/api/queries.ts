@@ -20,6 +20,7 @@ export const queryKeys = {
   catalog: (params: CatalogListParams) => ["catalog", params] as const,
   categories: () => ["categories"] as const,
   stockIns: (params: StockInListParams) => ["stock-ins", params] as const,
+  stockIn: (id: string) => ["stock-in", id] as const,
   transactions: (params: TransactionListParams) => ["transactions", params] as const,
   transaction: (id: string) => ["transaction", id] as const,
   report: (from: string, to: string) => ["report", from, to] as const,
@@ -75,6 +76,14 @@ export function useStockIns(params: StockInListParams) {
   return useQuery({
     queryKey: queryKeys.stockIns(params),
     queryFn: () => api.listStockIns(params),
+  });
+}
+
+export function useStockIn(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.stockIn(id ?? ""),
+    queryFn: () => api.getStockIn(id as string),
+    enabled: Boolean(id),
   });
 }
 

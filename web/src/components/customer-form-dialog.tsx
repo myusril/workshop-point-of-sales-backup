@@ -229,7 +229,7 @@ export function CustomerFormDialog({ open, onOpenChange, customer }: CustomerFor
                         />
                       </div>
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 sm:col-span-2">
                       <Label htmlFor="customer-odo">KM Terakhir</Label>
                       <Input
                         id="customer-odo"

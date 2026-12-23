@@ -168,7 +168,7 @@ export function VehicleFormDialog({ open, onOpenChange, customerId, vehicle }: V
                 />
               </div>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="vehicle-odo">KM Terakhir</Label>
               <Input
                 id="vehicle-odo"

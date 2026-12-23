@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -20,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api/client";
 import type { CatalogItem, CatalogItemType, Category } from "@/lib/api/types";
-import { formatCurrencyInput, parseCurrencyInput } from "@/lib/utils";
+import { formatCurrency, formatCurrencyInput, parseCurrencyInput } from "@/lib/utils";
 
 interface CatalogItemDialogProps {
   open: boolean;
@@ -37,7 +38,6 @@ interface FormState {
   unit: string;
   sellPrice: string;
   costPrice: string;
-  stockQty: string;
   minStock: string;
   description: string;
   isActive: boolean;
@@ -51,7 +51,6 @@ const EMPTY: FormState = {
   unit: "",
   sellPrice: "",
   costPrice: "",
-  stockQty: "0",
   minStock: "5",
   description: "",
   isActive: true,
@@ -75,7 +74,6 @@ export function CatalogItemDialog({ open, onOpenChange, item, categories }: Cata
         unit: item.unit,
         sellPrice: String(item.sell_price),
         costPrice: item.cost_price !== null ? String(item.cost_price) : "",
-        stockQty: item.stock_qty !== null ? String(item.stock_qty) : "0",
         minStock: item.min_stock !== null ? String(item.min_stock) : "",
         description: item.description ?? "",
         isActive: item.is_active,
@@ -95,28 +93,28 @@ export function CatalogItemDialog({ open, onOpenChange, item, categories }: Cata
       if (!name) throw new Error("Nama item wajib diisi.");
       const sellPrice = parseCurrencyInput(form.sellPrice);
       if (!form.sellPrice.trim() || sellPrice < 0) throw new Error("Harga jual wajib diisi.");
-      const costPrice = form.costPrice.trim() ? parseCurrencyInput(form.costPrice) : null;
+      const isService = form.type === "service";
+      const costPrice = isService && form.costPrice.trim() ? parseCurrencyInput(form.costPrice) : null;
       const categoryId = form.categoryId === "none" ? null : form.categoryId;
       const minStock = form.type === "part" && form.minStock.trim() ? Number(form.minStock) : null;
       if (minStock !== null && (!Number.isInteger(minStock) || minStock < 0)) {
         throw new Error("Batas stok menipis harus bilangan bulat ≥ 0.");
       }
       if (item) {
-        return api.updateCatalogItem(item.id, {
+        const patch: Parameters<typeof api.updateCatalogItem>[1] = {
           name,
           sku: form.sku.trim() || null,
           category_id: categoryId,
           unit: form.unit.trim() || (form.type === "service" ? "jasa" : "pcs"),
           sell_price: sellPrice,
-          cost_price: costPrice,
           min_stock: minStock,
           description: form.description.trim() || null,
           is_active: form.isActive,
-        });
-      }
-      const stockQty = form.type === "part" ? Number(form.stockQty || "0") : null;
-      if (form.type === "part" && (!Number.isInteger(stockQty) || stockQty === null || stockQty < 0)) {
-        throw new Error("Stok awal harus bilangan bulat ≥ 0.");
+        };
+        if (isService) {
+          patch.cost_price = costPrice;
+        }
+        return api.updateCatalogItem(item.id, patch);
       }
       return api.createCatalogItem({
         name,
@@ -125,9 +123,7 @@ export function CatalogItemDialog({ open, onOpenChange, item, categories }: Cata
         type: form.type,
         unit: form.unit.trim() || undefined,
         sell_price: sellPrice,
-        cost_price: costPrice,
-        stock_qty: stockQty,
-        min_stock: minStock,
+        ...(isService ? { cost_price: costPrice } : { min_stock: minStock }),
         description: form.description.trim() || null,
         is_active: true,
       });
@@ -149,7 +145,7 @@ export function CatalogItemDialog({ open, onOpenChange, item, categories }: Cata
         <DialogHeader>
           <DialogTitle>{editing ? "Ubah Item Katalog" : "Tambah Item Katalog"}</DialogTitle>
           <DialogDescription>
-            Jasa tidak memiliki stok. Sparepart memiliki stok dan batas stok menipis opsional.
+            Jasa tidak memiliki stok. Stok awal dan harga modal sparepart dicatat lewat menu Stok Masuk.
           </DialogDescription>
         </DialogHeader>
 
@@ -235,52 +231,57 @@ export function CatalogItemDialog({ open, onOpenChange, item, categories }: Cata
                 />
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="item-cost">
-                Harga Modal <span className="font-normal text-[var(--text-muted)]">(opsional)</span>
-              </Label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[var(--text-muted)]">Rp</span>
-                <Input
-                  id="item-cost"
-                  inputMode="numeric"
-                  value={formatCurrencyInput(form.costPrice)}
-                  onChange={(event) => update("costPrice", parseCurrencyInput(event.target.value).toString())}
-                  placeholder="Kosongkan bila belum diketahui"
-                  className="pl-9 tabular-nums"
-                />
+            {form.type === "service" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="item-cost">
+                  Harga Modal <span className="font-normal text-[var(--text-muted)]">(opsional)</span>
+                </Label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[var(--text-muted)]">Rp</span>
+                  <Input
+                    id="item-cost"
+                    inputMode="numeric"
+                    value={formatCurrencyInput(form.costPrice)}
+                    onChange={(event) => update("costPrice", parseCurrencyInput(event.target.value).toString())}
+                    placeholder="Kosongkan bila belum diketahui"
+                    className="pl-9 tabular-nums"
+                  />
+                </div>
+                <p className="text-[12px] text-[var(--text-muted)]">Dipakai untuk estimasi laba kotor.</p>
               </div>
-              <p className="text-[12px] text-[var(--text-muted)]">Dipakai untuk estimasi laba kotor.</p>
-            </div>
+            ) : null}
 
             {form.type === "part" ? (
               <>
                 {editing ? (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="item-stock-readonly">Stok Saat Ini</Label>
-                    <Input id="item-stock-readonly" value={form.stockQty} readOnly disabled className="tabular-nums" />
-                    <p className="text-[12px] text-[var(--text-muted)]">
-                      Penambahan stok melalui menu Stok Masuk agar jejaknya tercatat.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="item-stock">Stok Awal</Label>
-                    <Input
-                      id="item-stock"
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      value={form.stockQty}
-                      onChange={(event) => update("stockQty", event.target.value)}
-                      className="tabular-nums"
-                    />
-                  </div>
-                )}
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="item-stock-readonly">Stok Saat Ini</Label>
+                      <Input
+                        id="item-stock-readonly"
+                        value={String(item?.stock_qty ?? 0)}
+                        readOnly
+                        aria-readonly="true"
+                        className="border-[var(--border)] bg-[var(--surface-2)] tabular-nums text-[var(--text-muted)]"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="item-cost-readonly">Harga Modal</Label>
+                      <Input
+                        id="item-cost-readonly"
+                        value={item?.cost_price !== null && item?.cost_price !== undefined ? formatCurrency(item.cost_price) : "—"}
+                        readOnly
+                        aria-readonly="true"
+                        className="border-[var(--border)] bg-[var(--surface-2)] tabular-nums text-[var(--text-muted)]"
+                      />
+                      <p className="text-[12px] text-[var(--text-muted)]">
+                        Dihitung otomatis dari rata-rata Stok Masuk.
+                      </p>
+                    </div>
+                  </>
+                ) : null}
                 <div className="space-y-1.5">
-                  <Label htmlFor="item-min-stock">
-                    Batas Stok Menipis <span className="font-normal text-[var(--text-muted)]">(opsional)</span>
-                  </Label>
+                  <Label htmlFor="item-min-stock">Batas Stok Menipis</Label>
                   <Input
                     id="item-min-stock"
                     type="number"
@@ -291,8 +292,20 @@ export function CatalogItemDialog({ open, onOpenChange, item, categories }: Cata
                     placeholder="contoh: 5"
                     className="tabular-nums"
                   />
-                  <p className="text-[12px] text-[var(--text-muted)]">Item ditandai menipis bila stok ≤ nilai ini.</p>
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    Opsional. Tandai menipis bila stok ≤ nilai ini.
+                  </p>
                 </div>
+                {!editing ? (
+                  <div className="space-y-1.5 sm:col-span-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-3 text-[12.5px] text-[var(--text-muted)]">
+                    Stok awal <span className="font-medium text-[var(--text)]">0</span> dan Harga Modal kosong. Stok awal dan
+                    harga modal sparepart dicatat lewat menu{" "}
+                    <Link href="/stock-in/new" className="font-medium text-[var(--accent)] hover:underline">
+                      Stok Masuk
+                    </Link>
+                    .
+                  </div>
+                ) : null}
               </>
             ) : null}
 

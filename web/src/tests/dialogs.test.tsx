@@ -134,4 +134,40 @@ describe("CatalogItemDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tambah Item" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Nama item wajib diisi.");
   });
+
+  it("Edit Sparepart: Stok Saat Ini dan Harga Modal read-only, payload tanpa cost_price/stock_qty", async () => {
+    const spy = vi
+      .spyOn(api, "updateCatalogItem")
+      .mockResolvedValue({ ...partItem, name: "Kampas Rem Depan OEM" });
+    renderWithQuery(<CatalogItemDialog open onOpenChange={() => {}} item={partItem} categories={[]} />);
+
+    const stockInput = screen.getByLabelText("Stok Saat Ini") as HTMLInputElement;
+    const costInput = screen.getByLabelText("Harga Modal") as HTMLInputElement;
+    expect(stockInput).toHaveAttribute("readonly");
+    expect(costInput).toHaveAttribute("readonly");
+    expect(stockInput.value).toBe("5");
+    expect(costInput.value).toMatch(/98\.000/);
+    expect(screen.getByText(/Dihitung otomatis dari rata-rata Stok Masuk/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Nama Item"), { target: { value: "Kampas Rem Depan OEM" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan Perubahan" }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    const payload = spy.mock.calls[0][1] as Record<string, unknown>;
+    expect(payload.name).toBe("Kampas Rem Depan OEM");
+    expect("cost_price" in payload).toBe(false);
+    expect("stock_qty" in payload).toBe(false);
+    expect(payload.min_stock).toBe(5);
+  });
+
+  it("Edit Jasa: Harga Modal tetap dapat diubah", async () => {
+    const spy = vi.spyOn(api, "updateCatalogItem").mockResolvedValue({ ...serviceItem, cost_price: 25_000 });
+    renderWithQuery(<CatalogItemDialog open onOpenChange={() => {}} item={serviceItem} categories={[]} />);
+
+    const costInput = screen.getByLabelText(/Harga Modal/i) as HTMLInputElement;
+    expect(costInput).not.toHaveAttribute("readonly");
+    fireEvent.change(costInput, { target: { value: "25000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan Perubahan" }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect(spy.mock.calls[0][1]).toMatchObject({ cost_price: 25_000 });
+  });
 });

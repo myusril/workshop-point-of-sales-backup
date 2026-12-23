@@ -85,30 +85,56 @@ export interface CatalogItemInput {
   is_active?: boolean;
 }
 
-export interface StockInEntry {
+export interface StockInItem {
   id: string;
   catalog_item_id: string;
   item_name: string;
   item_sku: string | null;
+  item_unit: string;
   quantity: number;
   unit_cost: number | null;
+  line_total: number | null;
+}
+
+export interface StockInItemDetail extends StockInItem {
+  previous_stock_qty: number;
+  new_stock_qty: number;
+  previous_cost_price: number | null;
+  new_cost_price: number | null;
+}
+
+export interface StockInReceipt {
+  id: string;
+  receipt_number: string;
   supplier_name: string | null;
   reference_no: string | null;
   notes: string | null;
   received_at: string;
-  created_by: string | null;
+  items_count: number;
+  total_quantity: number;
+  total_cost: number;
+  created_by: string;
   created_by_name: string;
+  created_at: string;
+  items: StockInItem[];
 }
 
-export interface StockInInput {
+export interface StockInReceiptDetail extends Omit<StockInReceipt, "items"> {
+  items: StockInItemDetail[];
+}
+
+export interface StockInInputItem {
   catalog_item_id: string;
   quantity: number;
   unit_cost?: number | null;
-  update_cost_price?: boolean;
+}
+
+export interface StockInInput {
   supplier_name?: string | null;
   reference_no?: string | null;
   notes?: string | null;
   received_at?: string;
+  items: StockInInputItem[];
 }
 
 export interface Vehicle {
