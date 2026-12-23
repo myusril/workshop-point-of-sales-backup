@@ -8,6 +8,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -64,18 +65,15 @@ export const catalogItems = pgTable(
   ],
 );
 
-export const stockInEntries = pgTable(
-  'stock_in_entries',
+export const stockInReceipts = pgTable(
+  'stock_in_receipts',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    catalogItemId: uuid('catalog_item_id')
-      .notNull()
-      .references(() => catalogItems.id, { onDelete: 'restrict' }),
-    quantity: integer('quantity').notNull(),
-    unitCost: integer('unit_cost'),
+    receiptNumber: varchar('receipt_number', { length: 30 }).notNull().unique(),
     supplierName: varchar('supplier_name', { length: 120 }),
     referenceNo: varchar('reference_no', { length: 80 }),
     notes: text('notes'),
+    totalCost: integer('total_cost').notNull().default(0),
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
     createdBy: uuid('created_by')
       .notNull()
@@ -83,8 +81,49 @@ export const stockInEntries = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check('chk_stock_in_total_cost', sql`${t.totalCost} >= 0`),
+    index('idx_stock_in_receipts_received_at').on(t.receivedAt.desc()),
+  ],
+);
+
+export const stockInItems = pgTable(
+  'stock_in_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    receiptId: uuid('receipt_id')
+      .notNull()
+      .references(() => stockInReceipts.id, { onDelete: 'cascade' }),
+    catalogItemId: uuid('catalog_item_id')
+      .notNull()
+      .references(() => catalogItems.id, { onDelete: 'restrict' }),
+    quantity: integer('quantity').notNull(),
+    unitCost: integer('unit_cost'),
+    lineTotal: integer('line_total'),
+    previousStockQty: integer('previous_stock_qty').notNull(),
+    newStockQty: integer('new_stock_qty').notNull(),
+    previousCostPrice: integer('previous_cost_price'),
+    newCostPrice: integer('new_cost_price'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('uq_stock_in_items_receipt_catalog').on(t.receiptId, t.catalogItemId),
     check('chk_stock_in_quantity', sql`${t.quantity} > 0`),
     check('chk_stock_in_unit_cost', sql`${t.unitCost} IS NULL OR ${t.unitCost} >= 0`),
-    index('idx_stock_in_item_date').on(t.catalogItemId, t.receivedAt),
+    check(
+      'chk_stock_in_line_total',
+      sql`(${t.unitCost} IS NULL AND ${t.lineTotal} IS NULL) OR (${t.unitCost} IS NOT NULL AND ${t.lineTotal} = ${t.quantity} * ${t.unitCost})`,
+    ),
+    check('chk_stock_in_previous_stock', sql`${t.previousStockQty} >= 0`),
+    check(
+      'chk_stock_in_new_stock',
+      sql`${t.newStockQty} = ${t.previousStockQty} + ${t.quantity}`,
+    ),
+    check(
+      'chk_stock_in_previous_cost',
+      sql`${t.previousCostPrice} IS NULL OR ${t.previousCostPrice} >= 0`,
+    ),
+    check('chk_stock_in_new_cost', sql`${t.newCostPrice} IS NULL OR ${t.newCostPrice} >= 0`),
+    index('idx_stock_in_items_receipt_id').on(t.receiptId),
+    index('idx_stock_in_items_catalog_item').on(t.catalogItemId, t.createdAt.desc()),
   ],
 );

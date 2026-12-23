@@ -68,6 +68,7 @@ Dokumen ini mendefinisikan alur navigasi, interaksi per halaman/layar, dan penan
    - Jika `Sparepart`: **tanpa input `Harga Modal`** (stok awal `0` dan `cost_price` kosong sampai ada pencatatan **Stok Masuk** pertama) serta tampilkan field Batas Stok Menipis. Sertakan info singkat bahwa stok awal dan harga modal dicatat lewat menu **Stok Masuk**.
 4. Aksi **Ubah** membuka dialog form **Edit**:
    - Jika `Sparepart`: tampilkan `Stok Saat Ini` dan `Harga Modal` sebagai **read-only** dengan keterangan: *"Dihitung otomatis dari rata-rata Stok Masuk"* (tidak bisa diubah manual).
+   - Payload `PATCH /api/v1/catalog-items/:id` untuk `Sparepart` **tidak boleh menyertakan `cost_price` maupun `stock_qty`**; backend menolak dengan `400 VALIDATION_ERROR`.
 5. Tombol kelola kategori (dialog ringan untuk tambah/ubah nama kategori).
 
 #### E. Stok Masuk (`/stock-in` & `/stock-in/new`) — *Owner Only*
@@ -83,7 +84,7 @@ Dokumen ini mendefinisikan alur navigasi, interaksi per halaman/layar, dan penan
      - Tiap baris berisi: Pilih Sparepart (hanya item `type = 'part'` aktif, menampilkan stok & HPP saat ini; mencegah pemilihan sparepart yang sama pada lebih dari 1 baris), Jumlah Masuk (integer > 0), Harga Beli Satuan (opsional, IDR), dan **Subtotal Baris** (`qty × harga beli`, dihitung otomatis real-time; tampil `—` jika harga beli kosong).
      - **Tanpa checkbox manual *"Perbarui harga modal default di katalog"*** — sertakan keterangan ringkas bahwa **Harga Modal (HPP) katalog diperbarui otomatis** menggunakan rata-rata tertimbang (*moving weighted average*) untuk setiap baris yang mencantumkan harga beli.
      - Mendukung query param `?itemId=...` (dari tombol cepat Alert Stok Menipis di Dashboard) untuk pra-isi baris pertama.
-   - **Ringkasan Total Nilai Pembelian:** Menampilkan total jumlah jenis item, total qty masuk, dan **Total Nilai Pembelian** (penjumlahan subtotal seluruh baris).
+   - **Ringkasan Total Nilai Pembelian:** Menampilkan total jumlah jenis item, total qty masuk, dan **Total Nilai Pembelian** = `SUM(COALESCE(line_total, 0))` — baris tanpa Harga Beli dihitung `0` dalam total, namun subtotal baris tersebut tetap tampil `—`.
    - Aksi: **Batal** dan **Simpan Stok Masuk** (tanpa tombol *Simpan draft*).
    - Sukses: toast konfirmasi dan kembali ke `/stock-in` dengan data terbaru.
 

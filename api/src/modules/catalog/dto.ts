@@ -69,9 +69,11 @@ export const updateCatalogItemSchema = z
     category_id: z.string().uuid().nullable().optional(),
     sku: z.string().trim().max(50).nullable().optional(),
     name: z.string().trim().min(1).max(150).optional(),
+    type: catalogItemTypeSchema.optional(),
     unit: z.string().trim().min(1).max(30).optional(),
     sell_price: z.number().int().min(0).max(INT4_MAX).optional(),
     cost_price: z.number().int().min(0).max(INT4_MAX).nullable().optional(),
+    stock_qty: z.number().int().min(0).max(INT4_MAX).optional(),
     min_stock: z.number().int().min(0).max(INT4_MAX).nullable().optional(),
     description: z.string().trim().max(1000).nullable().optional(),
     is_active: z.boolean().optional(),
@@ -80,47 +82,66 @@ export const updateCatalogItemSchema = z
 
 export const updateCatalogStatusSchema = z.object({ is_active: z.boolean() }).strict();
 
-export const stockInEntrySchema = z.object({
+export const stockInItemSchema = z.object({
   id: z.string(),
   catalog_item_id: z.string(),
   item_name: z.string(),
   item_sku: z.string().nullable(),
+  item_unit: z.string(),
   quantity: z.number().int(),
   unit_cost: z.number().int().nullable(),
+  line_total: z.number().int().nullable(),
+});
+
+export const stockInDetailItemSchema = stockInItemSchema.extend({
+  previous_stock_qty: z.number().int(),
+  new_stock_qty: z.number().int(),
+  previous_cost_price: z.number().int().nullable(),
+  new_cost_price: z.number().int().nullable(),
+});
+
+const stockInHeaderFields = {
+  id: z.string(),
+  receipt_number: z.string(),
   supplier_name: z.string().nullable(),
   reference_no: z.string().nullable(),
   notes: z.string().nullable(),
   received_at: z.string(),
+  items_count: z.number().int(),
+  total_quantity: z.number().int(),
+  total_cost: z.number().int(),
   created_by: z.string(),
   created_by_name: z.string(),
   created_at: z.string(),
+};
+
+export const stockInReceiptSchema = z.object({
+  ...stockInHeaderFields,
+  items: z.array(stockInItemSchema),
 });
 
-export const createStockInSchema = z
+export const stockInReceiptDetailSchema = z.object({
+  ...stockInHeaderFields,
+  items: z.array(stockInDetailItemSchema),
+});
+
+export const createStockInItemSchema = z
   .object({
     catalog_item_id: z.string().uuid(),
     quantity: z.number().int().min(1).max(INT4_MAX),
     unit_cost: z.number().int().min(0).max(INT4_MAX).nullable().optional(),
-    update_cost_price: z.boolean().optional(),
+  })
+  .strict();
+
+export const createStockInSchema = z
+  .object({
     supplier_name: z.string().trim().max(120).nullable().optional(),
     reference_no: z.string().trim().max(80).nullable().optional(),
     notes: z.string().trim().max(1000).nullable().optional(),
     received_at: z.string().datetime({ offset: true }).optional(),
+    items: z.array(createStockInItemSchema).min(1),
   })
   .strict();
-
-export const stockInCreateResponseSchema = z.object({
-  entry: z.object({
-    id: z.string(),
-    catalog_item_id: z.string(),
-    quantity: z.number().int(),
-    unit_cost: z.number().int().nullable(),
-    supplier_name: z.string().nullable(),
-    reference_no: z.string().nullable(),
-    received_at: z.string(),
-  }),
-  updated_stock_qty: z.number().int(),
-});
 
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;

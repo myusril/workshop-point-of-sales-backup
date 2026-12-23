@@ -1,6 +1,7 @@
 import type { Database, DbExecutor, Transaction } from '../../db/client';
-import { appError } from '../../lib/errors';
+import { appError, type ErrorDetail } from '../../lib/errors';
 import { isPgUniqueViolation } from '../../lib/http';
+import { wibInvoiceDate } from '../../lib/time';
 import type { SystemService } from '../system/service';
 import type { catalogItems as catalogItemsTable, serviceCategories as categoriesTable } from './schema';
 import type {
@@ -14,15 +15,20 @@ import {
   decrementStock,
   findCatalogItemWithCategory,
   findCategoryById,
+  findStockInReceiptById,
+  getMaxReceiptNumberForPrefix,
   incrementStock,
   insertCatalogItem,
   insertCategory,
-  insertStockInEntry,
+  insertStockInItems,
+  insertStockInReceipt,
   listCatalogItemRows,
   listCategoryRows,
   listLowStockRows,
-  listStockInRows,
+  listStockInItemsByReceiptIds,
+  listStockInReceiptRows,
   lockCatalogItemsForUpdate,
+  setCatalogItemStockAndCost,
   updateCatalogItemRow,
   updateCategoryRow,
   type CatalogItemListFilters,
@@ -30,6 +36,8 @@ import {
   type CatalogItemWithCategory,
   type CategoryRow,
   type StockInFilters,
+  type StockInItemWithCatalog,
+  type StockInReceiptRow,
 } from './repository';
 
 type Meta = { ipAddress?: string | null };
@@ -74,35 +82,80 @@ function toCatalogItemDto(item: CatalogItemWithCategory, includeCost: boolean) {
   };
 }
 
-function toStockInDto(row: {
-  id: string;
-  catalogItemId: string;
-  quantity: number;
-  unitCost: number | null;
-  supplierName: string | null;
-  referenceNo: string | null;
-  notes: string | null;
-  receivedAt: Date;
-  createdBy: string;
-  createdAt: Date;
-  itemName: string;
-  itemSku: string | null;
-  createdByName: string;
-}) {
+function calculateWeightedAverageCost(
+  previousStockQty: number,
+  previousCostPrice: number | null,
+  quantity: number,
+  unitCost: number | null,
+): number | null {
+  if (unitCost === null) return previousCostPrice;
+  if (previousStockQty <= 0 || previousCostPrice === null) return unitCost;
+  const numerator =
+    BigInt(previousStockQty) * BigInt(previousCostPrice) + BigInt(quantity) * BigInt(unitCost);
+  const denominator = BigInt(previousStockQty) + BigInt(quantity);
+  const rounded = (numerator * 2n + denominator) / (2n * denominator);
+  return Number(rounded);
+}
+
+function toStockInItemBase(item: StockInItemWithCatalog) {
   return {
-    id: row.id,
-    catalog_item_id: row.catalogItemId,
-    item_name: row.itemName,
-    item_sku: row.itemSku,
-    quantity: row.quantity,
-    unit_cost: row.unitCost,
-    supplier_name: row.supplierName,
-    reference_no: row.referenceNo,
-    notes: row.notes,
-    received_at: row.receivedAt.toISOString(),
-    created_by: row.createdBy,
-    created_by_name: row.createdByName,
-    created_at: row.createdAt.toISOString(),
+    id: item.id,
+    catalog_item_id: item.catalogItemId,
+    item_name: item.itemName,
+    item_sku: item.itemSku,
+    item_unit: item.itemUnit,
+    quantity: item.quantity,
+    unit_cost: item.unitCost,
+    line_total: item.lineTotal,
+  };
+}
+
+function stockInHeaderDto(
+  receipt: StockInReceiptRow,
+  items: StockInItemWithCatalog[],
+  createdByName: string,
+) {
+  return {
+    id: receipt.id,
+    receipt_number: receipt.receiptNumber,
+    supplier_name: receipt.supplierName,
+    reference_no: receipt.referenceNo,
+    notes: receipt.notes,
+    received_at: receipt.receivedAt.toISOString(),
+    items_count: items.length,
+    total_quantity: items.reduce((sum, item) => sum + item.quantity, 0),
+    total_cost: receipt.totalCost,
+    created_by: receipt.createdBy,
+    created_by_name: createdByName,
+    created_at: receipt.createdAt.toISOString(),
+  };
+}
+
+function buildStockInListDto(
+  receipt: StockInReceiptRow,
+  items: StockInItemWithCatalog[],
+  createdByName: string,
+) {
+  return {
+    ...stockInHeaderDto(receipt, items, createdByName),
+    items: items.map(toStockInItemBase),
+  };
+}
+
+function buildStockInDetailDto(
+  receipt: StockInReceiptRow,
+  items: StockInItemWithCatalog[],
+  createdByName: string,
+) {
+  return {
+    ...stockInHeaderDto(receipt, items, createdByName),
+    items: items.map((item) => ({
+      ...toStockInItemBase(item),
+      previous_stock_qty: item.previousStockQty,
+      new_stock_qty: item.newStockQty,
+      previous_cost_price: item.previousCostPrice,
+      new_cost_price: item.newCostPrice,
+    })),
   };
 }
 
@@ -213,8 +266,22 @@ export class CatalogService {
   }
 
   async createCatalogItem(actorId: string, input: CreateCatalogItemInput, meta?: Meta) {
-    await this.ensureCategoryExists(this.db, input.category_id);
     const isService = input.type === 'service';
+    if (!isService) {
+      if (input.cost_price !== undefined && input.cost_price !== null) {
+        throw appError.validation(
+          'Harga modal sparepart dihitung otomatis dari Stok Masuk.',
+          [{ field: 'cost_price' }],
+        );
+      }
+      if (input.stock_qty !== undefined && input.stock_qty !== 0) {
+        throw appError.validation(
+          'Stok awal sparepart hanya dapat dicatat melalui Stok Masuk.',
+          [{ field: 'stock_qty' }],
+        );
+      }
+    }
+    await this.ensureCategoryExists(this.db, input.category_id);
     const unit = input.unit ?? (isService ? 'jasa' : 'pcs');
     const sku = normalizeNullableText(input.sku) ?? null;
     try {
@@ -225,8 +292,8 @@ export class CatalogService {
         type: input.type,
         unit,
         sellPrice: input.sell_price,
-        costPrice: input.cost_price ?? null,
-        stockQty: isService ? null : (input.stock_qty ?? 0),
+        costPrice: isService ? (input.cost_price ?? null) : null,
+        stockQty: isService ? null : 0,
         minStock: isService ? null : (input.min_stock ?? null),
         description: input.description ?? null,
         isActive: input.is_active ?? true,
@@ -254,6 +321,21 @@ export class CatalogService {
   async updateCatalogItem(actorId: string, id: string, input: UpdateCatalogItemInput, meta?: Meta) {
     const existing = await findCatalogItemWithCategory(this.db, id);
     if (!existing) throw appError.notFound('Item katalog tidak ditemukan.');
+    if (input.type !== undefined) {
+      throw appError.validation('Tipe item katalog tidak dapat diubah.', [{ field: 'type' }]);
+    }
+    if (input.stock_qty !== undefined) {
+      throw appError.validation(
+        'Stok sparepart hanya dapat diubah melalui Stok Masuk.',
+        [{ field: 'stock_qty' }],
+      );
+    }
+    if (existing.type === 'part' && input.cost_price !== undefined) {
+      throw appError.validation(
+        'Harga modal sparepart dihitung otomatis dari Stok Masuk.',
+        [{ field: 'cost_price' }],
+      );
+    }
     if (input.category_id !== undefined) {
       await this.ensureCategoryExists(this.db, input.category_id);
     }
@@ -263,7 +345,9 @@ export class CatalogService {
     if (input.name !== undefined) patch.name = input.name;
     if (input.unit !== undefined) patch.unit = input.unit;
     if (input.sell_price !== undefined) patch.sellPrice = input.sell_price;
-    if (input.cost_price !== undefined) patch.costPrice = input.cost_price;
+    if (input.cost_price !== undefined && existing.type === 'service') {
+      patch.costPrice = input.cost_price;
+    }
     if (input.min_stock !== undefined && existing.type === 'part') {
       patch.minStock = input.min_stock;
     }
@@ -314,77 +398,191 @@ export class CatalogService {
     filters: StockInFilters,
     pagination: { limit: number; offset: number },
   ) {
-    const { rows, total } = await listStockInRows(this.db, filters, pagination);
+    const { rows, total } = await listStockInReceiptRows(this.db, filters, pagination);
+    const items = await listStockInItemsByReceiptIds(
+      this.db,
+      rows.map((row) => row.id),
+    );
+    const itemsByReceipt = new Map<string, StockInItemWithCatalog[]>();
+    for (const item of items) {
+      const bucket = itemsByReceipt.get(item.receiptId);
+      if (bucket) bucket.push(item);
+      else itemsByReceipt.set(item.receiptId, [item]);
+    }
     const names = await this.getUserNames(rows.map((row) => row.createdBy));
     return {
-      rows: rows.map((row) =>
-        toStockInDto({ ...row, createdByName: names.get(row.createdBy) ?? 'Pengguna' }),
+      rows: rows.map((receipt) =>
+        buildStockInListDto(
+          receipt,
+          itemsByReceipt.get(receipt.id) ?? [],
+          names.get(receipt.createdBy) ?? 'Pengguna',
+        ),
       ),
       total,
     };
   }
 
+  async getStockIn(id: string) {
+    const receipt = await findStockInReceiptById(this.db, id);
+    if (!receipt) throw appError.notFound('Nota stok masuk tidak ditemukan.');
+    const items = await listStockInItemsByReceiptIds(this.db, [receipt.id]);
+    const names = await this.getUserNames([receipt.createdBy]);
+    return buildStockInDetailDto(receipt, items, names.get(receipt.createdBy) ?? 'Pengguna');
+  }
+
   async createStockIn(actorId: string, input: CreateStockInInput, meta?: Meta) {
-    const receivedAt = input.received_at ? new Date(input.received_at) : new Date();
-    return this.db.transaction(async (tx) => {
-      const items = await lockCatalogItemsForUpdate(tx, [input.catalog_item_id]);
-      const item = items[0];
-      if (!item) throw appError.notFound('Item katalog tidak ditemukan.');
-      if (item.type !== 'part') {
-        throw appError.validation('Stok masuk hanya dapat dicatat untuk item bertipe sparepart.', [
-          { field: 'catalog_item_id' },
-        ]);
+    const duplicateDetails: ErrorDetail[] = [];
+    const seenIds = new Set<string>();
+    input.items.forEach((item, index) => {
+      if (seenIds.has(item.catalog_item_id)) {
+        duplicateDetails.push({
+          field: `items[${index}].catalog_item_id`,
+          message: 'Sparepart yang sama tidak boleh muncul lebih dari satu baris.',
+          item_id: item.catalog_item_id,
+        });
       }
-      const useCostPrice =
-        input.update_cost_price === true && input.unit_cost !== undefined && input.unit_cost !== null;
-      const updatedStock = await incrementStock(
-        tx,
-        item.id,
-        input.quantity,
-        useCostPrice ? input.unit_cost : undefined,
+      seenIds.add(item.catalog_item_id);
+    });
+    if (duplicateDetails.length > 0) {
+      throw appError.validation(
+        'Terdapat sparepart duplikat dalam satu nota stok masuk.',
+        duplicateDetails,
       );
-      if (updatedStock === null) throw appError.notFound('Item katalog tidak ditemukan.');
-      const entry = await insertStockInEntry(tx, {
-        catalogItemId: item.id,
-        quantity: input.quantity,
-        unitCost: input.unit_cost ?? null,
-        supplierName: input.supplier_name ?? null,
-        referenceNo: input.reference_no ?? null,
-        notes: input.notes ?? null,
+    }
+
+    const receivedAt = input.received_at ? new Date(input.received_at) : new Date();
+    const receiptId = await this.db.transaction(async (tx) => {
+      const sortedIds = [...seenIds].sort();
+      const locked = await lockCatalogItemsForUpdate(tx, sortedIds);
+      const byId = new Map(locked.map((item) => [item.id, item]));
+
+      const invalidDetails: ErrorDetail[] = [];
+      input.items.forEach((item, index) => {
+        const catalogItem = byId.get(item.catalog_item_id);
+        if (!catalogItem) {
+          invalidDetails.push({
+            field: `items[${index}].catalog_item_id`,
+            message: 'Item katalog tidak ditemukan.',
+            item_id: item.catalog_item_id,
+          });
+          return;
+        }
+        if (catalogItem.type !== 'part') {
+          invalidDetails.push({
+            field: `items[${index}].catalog_item_id`,
+            message: 'Stok masuk hanya dapat dicatat untuk item bertipe sparepart.',
+            item_id: item.catalog_item_id,
+            item_name: catalogItem.name,
+          });
+        }
+      });
+      if (invalidDetails.length > 0) {
+        throw appError.validation('Terdapat baris stok masuk yang tidak valid.', invalidDetails);
+      }
+
+      const baseTime = new Date();
+      const itemLines = input.items.map((item, index) => {
+        const catalogItem = byId.get(item.catalog_item_id);
+        if (!catalogItem) throw new Error('Locked catalog item is missing');
+        const previousStockQty = catalogItem.stockQty ?? 0;
+        const previousCostPrice = catalogItem.costPrice;
+        const unitCost = item.unit_cost ?? null;
+        const newStockQty = previousStockQty + item.quantity;
+        const newCostPrice = calculateWeightedAverageCost(
+          previousStockQty,
+          previousCostPrice,
+          item.quantity,
+          unitCost,
+        );
+        const lineTotal = unitCost === null ? null : item.quantity * unitCost;
+        return {
+          catalogItem,
+          quantity: item.quantity,
+          unitCost,
+          lineTotal,
+          previousStockQty,
+          newStockQty,
+          previousCostPrice,
+          newCostPrice,
+          createdAt: new Date(baseTime.getTime() + index),
+        };
+      });
+      const totalCost = itemLines.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0);
+
+      const now = new Date();
+      const prefix = `SIN-${wibInvoiceDate(receivedAt)}-`;
+      const maxReceipt = await getMaxReceiptNumberForPrefix(tx, prefix);
+      let nextSequence = 1;
+      if (maxReceipt) {
+        const tail = Number(maxReceipt.slice(prefix.length));
+        if (Number.isFinite(tail) && tail >= 0) nextSequence = tail + 1;
+      }
+      const receiptNumber = `${prefix}${String(nextSequence).padStart(4, '0')}`;
+
+      const receipt = await insertStockInReceipt(tx, {
+        receiptNumber,
+        supplierName: normalizeNullableText(input.supplier_name) ?? null,
+        referenceNo: normalizeNullableText(input.reference_no) ?? null,
+        notes: normalizeNullableText(input.notes) ?? null,
+        totalCost,
         receivedAt,
         createdBy: actorId,
+        createdAt: now,
       });
-      if (!entry) throw new Error('Failed to create stock-in entry');
+      if (!receipt) throw new Error('Failed to create stock-in receipt');
+
+      await insertStockInItems(
+        tx,
+        itemLines.map((line) => ({
+          receiptId: receipt.id,
+          catalogItemId: line.catalogItem.id,
+          quantity: line.quantity,
+          unitCost: line.unitCost,
+          lineTotal: line.lineTotal,
+          previousStockQty: line.previousStockQty,
+          newStockQty: line.newStockQty,
+          previousCostPrice: line.previousCostPrice,
+          newCostPrice: line.newCostPrice,
+          createdAt: line.createdAt,
+        })),
+      );
+
+      for (const line of itemLines) {
+        const updated = await setCatalogItemStockAndCost(tx, line.catalogItem.id, {
+          stockQty: line.newStockQty,
+          costPrice: line.newCostPrice,
+        });
+        if (!updated) throw new Error('Failed to update catalog item stock');
+      }
+
       await this.systemService.recordAudit(
         {
           actorId,
           action: 'stock_in.create',
-          entityType: 'catalog_item',
-          entityId: item.id,
+          entityType: 'stock_in_receipt',
+          entityId: receipt.id,
           metadata: {
-            entry_id: entry.id,
-            quantity: input.quantity,
-            stock_before: item.stockQty,
-            stock_after: updatedStock,
-            cost_price_updated: useCostPrice,
+            receipt_number: receipt.receiptNumber,
+            items_count: itemLines.length,
+            total_quantity: itemLines.reduce((sum, line) => sum + line.quantity, 0),
+            total_cost: totalCost,
+            items: itemLines.map((line) => ({
+              catalog_item_id: line.catalogItem.id,
+              quantity: line.quantity,
+              stock_before: line.previousStockQty,
+              stock_after: line.newStockQty,
+              cost_price_before: line.previousCostPrice,
+              cost_price_after: line.newCostPrice,
+            })),
           },
           ipAddress: meta?.ipAddress ?? null,
         },
         tx,
       );
-      return {
-        entry: {
-          id: entry.id,
-          catalog_item_id: entry.catalogItemId,
-          quantity: entry.quantity,
-          unit_cost: entry.unitCost,
-          supplier_name: entry.supplierName,
-          reference_no: entry.referenceNo,
-          received_at: entry.receivedAt.toISOString(),
-        },
-        updated_stock_qty: updatedStock,
-      };
+      return receipt.id;
     });
+
+    return this.getStockIn(receiptId);
   }
 
   // ---- Service interface for other modules (pos / reports) ----

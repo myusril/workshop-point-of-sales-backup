@@ -1,6 +1,6 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, ilike, inArray, isNotNull, like, or, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../../db/client';
-import { catalogItems, serviceCategories, stockInEntries } from './schema';
+import { catalogItems, serviceCategories, stockInItems, stockInReceipts } from './schema';
 
 export type CategoryRow = typeof serviceCategories.$inferSelect;
 export type CatalogItemRow = typeof catalogItems.$inferSelect;
@@ -213,67 +213,159 @@ export type StockInFilters = {
   q?: string;
 };
 
-function stockInConditions(filters: StockInFilters) {
+function stockInConditions(executor: DbExecutor, filters: StockInFilters) {
   const conditions = [];
   if (filters.catalogItemId) {
-    conditions.push(eq(stockInEntries.catalogItemId, filters.catalogItemId));
+    conditions.push(
+      exists(
+        executor
+          .select({ id: stockInItems.id })
+          .from(stockInItems)
+          .where(
+            and(
+              eq(stockInItems.receiptId, stockInReceipts.id),
+              eq(stockInItems.catalogItemId, filters.catalogItemId),
+            ),
+          ),
+      ),
+    );
   }
-  if (filters.from) conditions.push(sql`${stockInEntries.receivedAt} >= ${filters.from.toISOString()}`);
+  if (filters.from) {
+    conditions.push(sql`${stockInReceipts.receivedAt} >= ${filters.from.toISOString()}`);
+  }
   if (filters.toExclusive) {
-    conditions.push(sql`${stockInEntries.receivedAt} < ${filters.toExclusive.toISOString()}`);
+    conditions.push(sql`${stockInReceipts.receivedAt} < ${filters.toExclusive.toISOString()}`);
   }
   if (filters.q) {
     const term = `%${filters.q}%`;
     conditions.push(
       or(
-        ilike(catalogItems.name, term),
-        ilike(catalogItems.sku, term),
-        ilike(stockInEntries.supplierName, term),
-        ilike(stockInEntries.referenceNo, term),
+        ilike(stockInReceipts.receiptNumber, term),
+        ilike(stockInReceipts.supplierName, term),
+        ilike(stockInReceipts.referenceNo, term),
+        exists(
+          executor
+            .select({ id: stockInItems.id })
+            .from(stockInItems)
+            .innerJoin(catalogItems, eq(stockInItems.catalogItemId, catalogItems.id))
+            .where(
+              and(
+                eq(stockInItems.receiptId, stockInReceipts.id),
+                or(ilike(catalogItems.name, term), ilike(catalogItems.sku, term)),
+              ),
+            ),
+        ),
       ),
     );
   }
   return conditions;
 }
 
-export async function listStockInRows(
+export type StockInReceiptRow = typeof stockInReceipts.$inferSelect;
+export type StockInItemRow = typeof stockInItems.$inferSelect;
+
+export type StockInItemWithCatalog = StockInItemRow & {
+  itemName: string;
+  itemSku: string | null;
+  itemUnit: string;
+};
+
+export async function listStockInReceiptRows(
   executor: DbExecutor,
   filters: StockInFilters,
   pagination: { limit: number; offset: number },
 ) {
-  const conditions = stockInConditions(filters);
+  const conditions = stockInConditions(executor, filters);
   const where = conditions.length > 0 ? and(...conditions) : undefined;
   const rows = await executor
-    .select({
-      entry: stockInEntries,
-      itemName: catalogItems.name,
-      itemSku: catalogItems.sku,
-    })
-    .from(stockInEntries)
-    .innerJoin(catalogItems, eq(stockInEntries.catalogItemId, catalogItems.id))
+    .select()
+    .from(stockInReceipts)
     .where(where)
-    .orderBy(desc(stockInEntries.receivedAt), desc(stockInEntries.createdAt))
+    .orderBy(desc(stockInReceipts.receivedAt), desc(stockInReceipts.createdAt))
     .limit(pagination.limit)
     .offset(pagination.offset);
   const totalRows = await executor
     .select({ value: count() })
-    .from(stockInEntries)
-    .innerJoin(catalogItems, eq(stockInEntries.catalogItemId, catalogItems.id))
+    .from(stockInReceipts)
     .where(where);
-  return {
-    rows: rows.map((row) => ({
-      ...row.entry,
-      itemName: row.itemName,
-      itemSku: row.itemSku,
-    })),
-    total: totalRows[0]?.value ?? 0,
-  };
+  return { rows, total: totalRows[0]?.value ?? 0 };
 }
 
-export async function insertStockInEntry(
+export async function findStockInReceiptById(
   executor: DbExecutor,
-  values: typeof stockInEntries.$inferInsert,
+  id: string,
+): Promise<StockInReceiptRow | null> {
+  const rows = await executor
+    .select()
+    .from(stockInReceipts)
+    .where(eq(stockInReceipts.id, id))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function listStockInItemsByReceiptIds(
+  executor: DbExecutor,
+  receiptIds: string[],
+): Promise<StockInItemWithCatalog[]> {
+  if (receiptIds.length === 0) return [];
+  const rows = await executor
+    .select({
+      item: stockInItems,
+      itemName: catalogItems.name,
+      itemSku: catalogItems.sku,
+      itemUnit: catalogItems.unit,
+    })
+    .from(stockInItems)
+    .innerJoin(catalogItems, eq(stockInItems.catalogItemId, catalogItems.id))
+    .where(inArray(stockInItems.receiptId, receiptIds))
+    .orderBy(asc(stockInItems.createdAt), asc(stockInItems.id));
+  return rows.map((row) => ({
+    ...row.item,
+    itemName: row.itemName,
+    itemSku: row.itemSku,
+    itemUnit: row.itemUnit,
+  }));
+}
+
+export async function getMaxReceiptNumberForPrefix(executor: DbExecutor, prefix: string) {
+  const rows = await executor
+    .select({ receiptNumber: stockInReceipts.receiptNumber })
+    .from(stockInReceipts)
+    .where(like(stockInReceipts.receiptNumber, `${prefix}%`))
+    .orderBy(desc(stockInReceipts.receiptNumber))
+    .limit(1);
+  return rows[0]?.receiptNumber ?? null;
+}
+
+export async function insertStockInReceipt(
+  executor: DbExecutor,
+  values: typeof stockInReceipts.$inferInsert,
 ) {
-  const rows = await executor.insert(stockInEntries).values(values).returning();
+  const rows = await executor.insert(stockInReceipts).values(values).returning();
+  return rows[0] ?? null;
+}
+
+export async function insertStockInItems(
+  executor: DbExecutor,
+  values: Array<typeof stockInItems.$inferInsert>,
+) {
+  if (values.length === 0) return [];
+  return executor.insert(stockInItems).values(values).returning();
+}
+
+export async function setCatalogItemStockAndCost(
+  executor: DbExecutor,
+  id: string,
+  values: { stockQty: number; costPrice: number | null },
+) {
+  const rows = await executor
+    .update(catalogItems)
+    .set({
+      stockQty: values.stockQty,
+      costPrice: values.costPrice,
+      updatedAt: new Date(),
+    })
+    .where(eq(catalogItems.id, id))
+    .returning({ stockQty: catalogItems.stockQty, costPrice: catalogItems.costPrice });
   return rows[0] ?? null;
 }

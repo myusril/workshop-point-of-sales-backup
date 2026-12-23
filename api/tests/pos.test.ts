@@ -27,6 +27,43 @@ async function listTransactions(query = 'limit=100') {
   return response.json;
 }
 
+async function createPartWithStock(input: {
+  sku: string;
+  name: string;
+  unit?: string;
+  sell_price: number;
+  min_stock?: number;
+  cost_price: number;
+  stock_qty: number;
+}) {
+  const created = await env.request('POST', '/api/v1/catalog-items', {
+    token: ownerToken,
+    body: {
+      sku: input.sku,
+      name: input.name,
+      type: 'part',
+      unit: input.unit ?? 'pcs',
+      sell_price: input.sell_price,
+      min_stock: input.min_stock ?? 0,
+    },
+  });
+  expect(created.status, JSON.stringify(created.json)).toBe(201);
+  const stockIn = await env.request('POST', '/api/v1/stock-ins', {
+    token: ownerToken,
+    body: {
+      items: [
+        {
+          catalog_item_id: created.json.data.id,
+          quantity: input.stock_qty,
+          unit_cost: input.cost_price,
+        },
+      ],
+    },
+  });
+  expect(stockIn.status, JSON.stringify(stockIn.json)).toBe(201);
+  return created.json.data as { id: string };
+}
+
 beforeAll(async () => {
   env = await startTestEnv();
   await env.seed();
@@ -430,21 +467,15 @@ describe('transactions POS', () => {
   });
 
   it('replays concurrent Idempotency-Key requests even when the last unit of stock is consumed', async () => {
-    const createdPart = await env.request('POST', '/api/v1/catalog-items', {
-      token: ownerToken,
-      body: {
-        sku: 'POS-CONC-REPLAY',
-        name: 'Part Replay Konkuren',
-        type: 'part',
-        unit: 'pcs',
-        sell_price: 50000,
-        cost_price: 30000,
-        stock_qty: 1,
-        min_stock: 0,
-      },
+    const createdPart = await createPartWithStock({
+      sku: 'POS-CONC-REPLAY',
+      name: 'Part Replay Konkuren',
+      sell_price: 50000,
+      cost_price: 30000,
+      stock_qty: 1,
+      min_stock: 0,
     });
-    expect(createdPart.status).toBe(201);
-    const partId = createdPart.json.data.id;
+    const partId = createdPart.id;
     const body = {
       payment_method: 'qris',
       items: [{ catalog_item_id: partId, quantity: 1 }],
@@ -472,21 +503,15 @@ describe('transactions POS', () => {
   });
 
   it('returns 409 IDEMPOTENCY_CONFLICT for concurrent same-key requests with different payloads', async () => {
-    const createdPart = await env.request('POST', '/api/v1/catalog-items', {
-      token: ownerToken,
-      body: {
-        sku: 'POS-CONC-CONFLICT',
-        name: 'Part Konflik Konkuren',
-        type: 'part',
-        unit: 'pcs',
-        sell_price: 50000,
-        cost_price: 30000,
-        stock_qty: 5,
-        min_stock: 0,
-      },
+    const createdPart = await createPartWithStock({
+      sku: 'POS-CONC-CONFLICT',
+      name: 'Part Konflik Konkuren',
+      sell_price: 50000,
+      cost_price: 30000,
+      stock_qty: 5,
+      min_stock: 0,
     });
-    expect(createdPart.status).toBe(201);
-    const partId = createdPart.json.data.id;
+    const partId = createdPart.id;
 
     const [one, two] = await Promise.all([
       env.request('POST', '/api/v1/transactions', {
@@ -512,21 +537,14 @@ describe('transactions POS', () => {
   });
 
   it('voids transactions, restores stock, and rejects double void', async () => {
-    const createdPart = await env.request('POST', '/api/v1/catalog-items', {
-      token: ownerToken,
-      body: {
-        sku: 'POS-VOID-PART',
-        name: 'Part Untuk Void',
-        type: 'part',
-        unit: 'pcs',
-        sell_price: 20000,
-        cost_price: 10000,
-        stock_qty: 10,
-        min_stock: 2,
-      },
+    const part = await createPartWithStock({
+      sku: 'POS-VOID-PART',
+      name: 'Part Untuk Void',
+      sell_price: 20000,
+      cost_price: 10000,
+      stock_qty: 10,
+      min_stock: 2,
     });
-    expect(createdPart.status).toBe(201);
-    const part = createdPart.json.data;
     const jasa = await findCatalog('JSA-002');
 
     const created = await env.request('POST', '/api/v1/transactions', {

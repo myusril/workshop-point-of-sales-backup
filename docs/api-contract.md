@@ -249,7 +249,7 @@ Semua respons non-2xx menggunakan struktur berikut:
 ```
 - **Aturan:**
   - Jika `type === 'service'`, `stock_qty` dan `min_stock` diabaikan/diset `null`, `cost_price` opsional, dan default `unit` adalah `"jasa"`.
-  - Jika `type === 'part'`, default `unit` adalah `"pcs"`, `stock_qty` default `0` (stok awal bengkel dicatat lewat nota **Stok Masuk** pertama), dan `cost_price` default `null` (dihitung otomatis dari rata-rata tertimbang Stok Masuk; jika payload mengirim `cost_price` non-null untuk `part`, tolak dengan `400 VALIDATION_ERROR` `details: [{ field: "cost_price" }]`).
+  - Jika `type === 'part'`, default `unit` adalah `"pcs"`, `stock_qty` default `0` (stok awal bengkel dicatat lewat nota **Stok Masuk** pertama), dan `cost_price` default `null` (dihitung otomatis dari rata-rata tertimbang Stok Masuk; jika payload mengirim `cost_price` non-null untuk `part`, tolak dengan `400 VALIDATION_ERROR` `details: [{ field: "cost_price" }]`). Jika payload mengirim `stock_qty` selain `0` untuk `part`, tolak dengan `400 VALIDATION_ERROR` `details: [{ field: "stock_qty" }]` (tidak ada jalur stok awal tanpa jejak Stok Masuk).
   - Jika `category_id` dikirim namun tidak ditemukan, kembalikan `400 VALIDATION_ERROR` (`details: [{ field: "category_id" }]`).
 - **Response `201`:** Item baru. **Errors:** `409 DUPLICATE_SKU`, `400 VALIDATION_ERROR`.
 
@@ -268,7 +268,7 @@ Semua respons non-2xx menggunakan struktur berikut:
 
 ### `GET /api/v1/stock-ins`
 - **Auth:** `owner`
-- **Query:** `catalog_item_id` (filter nota yang memuat sparepart tersebut), `from` (`YYYY-MM-DD` / ISO date), `to` (`YYYY-MM-DD` / ISO date), `q` (pencarian `receipt_number`, `supplier_name`, `reference_no`, atau nama/SKU barang pada baris nota), `page`, `limit`.
+- **Query:** `catalog_item_id` (filter nota yang memuat sparepart tersebut), `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`) — rentang tanggal bersifat **inklusif dalam zona waktu `Asia/Jakarta` (WIB)**: `[from 00:00:00+07:00, to 23:59:59.999+07:00]` —, `q` (pencarian `receipt_number`, `supplier_name`, `reference_no`, atau nama/SKU barang pada baris nota), `page`, `limit`.
 - **Response `200`:** Paginated list header nota (`stock_in_receipts`) beserta ringkasan baris item:
 ```json
 {

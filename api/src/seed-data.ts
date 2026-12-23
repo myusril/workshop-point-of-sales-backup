@@ -5,7 +5,7 @@ import { hashPassword } from './lib/password';
 import { normalizePlate } from './lib/plate';
 import { normalizePhone } from './lib/phone';
 import { users } from './modules/auth/schema';
-import { catalogItems, stockInEntries } from './modules/catalog/schema';
+import { catalogItems, stockInReceipts } from './modules/catalog/schema';
 import { customers, vehicles } from './modules/crm/schema';
 import type { AuthUser } from './types';
 
@@ -83,7 +83,6 @@ export async function seedDemo(db: Database, services: Services) {
     type: 'service' | 'part';
     unit: string;
     sell_price: number;
-    cost_price?: number | null;
     min_stock?: number | null;
     category_id: string;
     description?: string;
@@ -133,7 +132,6 @@ export async function seedDemo(db: Database, services: Services) {
     type: 'part',
     unit: 'liter',
     sell_price: 85000,
-    cost_price: 62000,
     min_stock: 5,
     category_id: catOli,
     description: 'Oli mesin sintetik 10W-40 kemasan 1 liter.',
@@ -144,7 +142,6 @@ export async function seedDemo(db: Database, services: Services) {
     type: 'part',
     unit: 'pcs',
     sell_price: 45000,
-    cost_price: 28000,
     min_stock: 3,
     category_id: catOli,
     description: 'Original OEM',
@@ -155,7 +152,6 @@ export async function seedDemo(db: Database, services: Services) {
     type: 'part',
     unit: 'set',
     sell_price: 120000,
-    cost_price: 80000,
     min_stock: 2,
     category_id: catRem,
   });
@@ -165,7 +161,6 @@ export async function seedDemo(db: Database, services: Services) {
     type: 'part',
     unit: 'pcs',
     sell_price: 65000,
-    cost_price: 45000,
     min_stock: 4,
     category_id: catKelistrikan,
   });
@@ -178,16 +173,23 @@ export async function seedDemo(db: Database, services: Services) {
     supplier_name: string;
   }) => {
     const existing = await db
-      .select({ id: stockInEntries.id })
-      .from(stockInEntries)
-      .where(eq(stockInEntries.referenceNo, input.reference_no))
+      .select({ id: stockInReceipts.id })
+      .from(stockInReceipts)
+      .where(eq(stockInReceipts.referenceNo, input.reference_no))
       .limit(1);
     if (existing[0]) return;
     await services.catalog.createStockIn(owner.id, {
-      ...input,
-      update_cost_price: false,
+      supplier_name: input.supplier_name,
+      reference_no: input.reference_no,
       notes: 'Seed demo',
       received_at: new Date().toISOString(),
+      items: [
+        {
+          catalog_item_id: input.catalog_item_id,
+          quantity: input.quantity,
+          unit_cost: input.unit_cost,
+        },
+      ],
     });
   };
 

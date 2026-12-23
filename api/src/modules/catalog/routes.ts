@@ -17,8 +17,8 @@ import {
   createCatalogItemSchema,
   createCategorySchema,
   createStockInSchema,
-  stockInCreateResponseSchema,
-  stockInEntrySchema,
+  stockInReceiptDetailSchema,
+  stockInReceiptSchema,
   updateCatalogItemSchema,
   updateCatalogStatusSchema,
   updateCategorySchema,
@@ -290,7 +290,7 @@ export function createCatalogRoutes(deps: Deps) {
       }),
     },
     responses: {
-      200: { description: 'Daftar stok masuk', ...jsonContent(paginatedResponseSchema(stockInEntrySchema)) },
+      200: { description: 'Daftar nota stok masuk', ...jsonContent(paginatedResponseSchema(stockInReceiptSchema)) },
       400: errorResponses[400],
       401: errorResponses[401],
       403: errorResponses[403],
@@ -312,18 +312,44 @@ export function createCatalogRoutes(deps: Deps) {
     return c.json({ data: result.rows, meta: paginationMeta(pagination, result.total) }, 200);
   });
 
+  const getStockInRoute = createRoute({
+    method: 'get',
+    path: '/stock-ins/{id}',
+    tags: ['catalog'],
+    summary: 'Detail nota stok masuk (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: { params: z.object({ id: z.string().uuid() }) },
+    responses: {
+      200: {
+        description: 'Detail nota stok masuk',
+        ...jsonContent(okResponseSchema(stockInReceiptDetailSchema)),
+      },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+      404: errorResponses[404],
+    },
+  });
+
+  app.openapi(getStockInRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const result = await deps.catalog.getStockIn(id);
+    return c.json({ data: result }, 200);
+  });
+
   const createStockInRoute = createRoute({
     method: 'post',
     path: '/stock-ins',
     tags: ['catalog'],
-    summary: 'Catat stok masuk sparepart (owner)',
+    summary: 'Catat stok masuk multi-item (owner)',
     middleware: [authMiddleware, ownerOnly] as const,
     security,
     request: { body: { required: true, ...jsonContent(createStockInSchema) } },
     responses: {
       201: {
-        description: 'Stok masuk tercatat',
-        ...jsonContent(okResponseSchema(stockInCreateResponseSchema)),
+        description: 'Nota stok masuk tercatat',
+        ...jsonContent(okResponseSchema(stockInReceiptDetailSchema)),
       },
       400: errorResponses[400],
       401: errorResponses[401],

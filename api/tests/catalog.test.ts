@@ -27,6 +27,26 @@ async function findItemBySku(sku: string, token = ownerToken) {
   return response.json.data.find((item: { sku: string }) => item.sku === sku);
 }
 
+async function createPart(sku: string, name: string, extra: Record<string, unknown> = {}) {
+  const response = await env.request('POST', '/api/v1/catalog-items', {
+    token: ownerToken,
+    body: {
+      sku,
+      name,
+      type: 'part',
+      unit: 'pcs',
+      sell_price: 50000,
+      ...extra,
+    },
+  });
+  expect(response.status, JSON.stringify(response.json)).toBe(201);
+  return response.json.data as { id: string; stock_qty: number; cost_price: number | null };
+}
+
+async function stockIn(body: Record<string, unknown>, token = ownerToken) {
+  return env.request('POST', '/api/v1/stock-ins', { token, body });
+}
+
 describe('categories', () => {
   it('creates, lists, updates categories and rejects duplicates', async () => {
     const created = await env.request('POST', '/api/v1/categories', {
@@ -65,7 +85,7 @@ describe('categories', () => {
 });
 
 describe('catalog items', () => {
-  it('applies type defaults and validates category/SKU', async () => {
+  it('applies type defaults and validates part initial stock/cost', async () => {
     const serviceItem = await env.request('POST', '/api/v1/catalog-items', {
       token: ownerToken,
       body: {
@@ -94,7 +114,7 @@ describe('catalog items', () => {
         name: 'Part Test',
         type: 'part',
         sell_price: 10000,
-        cost_price: 7000,
+        stock_qty: 0,
         min_stock: 4,
       },
     });
@@ -103,9 +123,38 @@ describe('catalog items', () => {
       type: 'part',
       unit: 'pcs',
       stock_qty: 0,
+      cost_price: null,
       min_stock: 4,
       is_low_stock: true,
     });
+
+    const partWithCost = await env.request('POST', '/api/v1/catalog-items', {
+      token: ownerToken,
+      body: {
+        sku: 'TEST-PART-COST',
+        name: 'Part Dengan Modal',
+        type: 'part',
+        sell_price: 10000,
+        cost_price: 7000,
+      },
+    });
+    expect(partWithCost.status).toBe(400);
+    expect(partWithCost.json.error.code).toBe('VALIDATION_ERROR');
+    expect(partWithCost.json.error.details.some((d: { field: string }) => d.field === 'cost_price')).toBe(true);
+
+    const partWithStock = await env.request('POST', '/api/v1/catalog-items', {
+      token: ownerToken,
+      body: {
+        sku: 'TEST-PART-STOCK',
+        name: 'Part Dengan Stok Awal',
+        type: 'part',
+        sell_price: 10000,
+        stock_qty: 5,
+      },
+    });
+    expect(partWithStock.status).toBe(400);
+    expect(partWithStock.json.error.code).toBe('VALIDATION_ERROR');
+    expect(partWithStock.json.error.details.some((d: { field: string }) => d.field === 'stock_qty')).toBe(true);
 
     const duplicateSku = await env.request('POST', '/api/v1/catalog-items', {
       token: ownerToken,
@@ -197,22 +246,39 @@ describe('catalog items', () => {
     expect(patchResponse.status).toBe(400);
     expect(patchResponse.json.error.code).toBe('VALIDATION_ERROR');
 
-    const stockInResponse = await env.request('POST', '/api/v1/stock-ins', {
-      token: ownerToken,
-      body: { catalog_item_id: part.id, quantity: 3_000_000_000 },
+    const stockInResponse = await stockIn({
+      items: [{ catalog_item_id: part.id, quantity: 3_000_000_000 }],
     });
     expect(stockInResponse.status).toBe(400);
     expect(stockInResponse.json.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('does not allow changing type or stock_qty via PATCH', async () => {
+  it('does not allow changing type, stock_qty, or part cost_price via PATCH', async () => {
     const item = await findItemBySku('TEST-PART-01');
-    const response = await env.request('PATCH', `/api/v1/catalog-items/${item.id}`, {
+
+    const forbiddenType = await env.request('PATCH', `/api/v1/catalog-items/${item.id}`, {
       token: ownerToken,
-      body: { stock_qty: 500, type: 'service', name: 'Part Test Update', min_stock: 2 },
+      body: { type: 'service' },
     });
-    expect(response.status).toBe(400);
-    expect(response.json.error.code).toBe('VALIDATION_ERROR');
+    expect(forbiddenType.status).toBe(400);
+    expect(forbiddenType.json.error.code).toBe('VALIDATION_ERROR');
+    expect(forbiddenType.json.error.details.some((d: { field: string }) => d.field === 'type')).toBe(true);
+
+    const forbiddenStock = await env.request('PATCH', `/api/v1/catalog-items/${item.id}`, {
+      token: ownerToken,
+      body: { stock_qty: 500 },
+    });
+    expect(forbiddenStock.status).toBe(400);
+    expect(forbiddenStock.json.error.code).toBe('VALIDATION_ERROR');
+    expect(forbiddenStock.json.error.details.some((d: { field: string }) => d.field === 'stock_qty')).toBe(true);
+
+    const forbiddenCost = await env.request('PATCH', `/api/v1/catalog-items/${item.id}`, {
+      token: ownerToken,
+      body: { cost_price: 9000 },
+    });
+    expect(forbiddenCost.status).toBe(400);
+    expect(forbiddenCost.json.error.code).toBe('VALIDATION_ERROR');
+    expect(forbiddenCost.json.error.details.some((d: { field: string }) => d.field === 'cost_price')).toBe(true);
 
     const valid = await env.request('PATCH', `/api/v1/catalog-items/${item.id}`, {
       token: ownerToken,
@@ -225,87 +291,377 @@ describe('catalog items', () => {
   });
 });
 
-describe('stock-in entries', () => {
-  it('increments stock atomically and optionally updates cost_price', async () => {
-    const item = await findItemBySku('TEST-PART-01');
-    const before = item.stock_qty as number;
+describe('stock-in multi-item & moving weighted average', () => {
+  it('records a multi-item receipt atomically and exposes list/detail views', async () => {
+    const partA = await createPart('SI-MULTI-A', 'Part Multi A');
+    const partB = await createPart('SI-MULTI-B', 'Part Multi B');
 
-    const stockIn = await env.request('POST', '/api/v1/stock-ins', {
-      token: ownerToken,
-      body: {
-        catalog_item_id: item.id,
-        quantity: 7,
-        unit_cost: 6500,
-        update_cost_price: true,
-        supplier_name: 'PT Test Supplier',
-        reference_no: 'REF-TEST-01',
-        notes: 'Restok test',
-      },
+    const created = await stockIn({
+      supplier_name: 'PT Sumber Oli Jaya',
+      reference_no: 'SJ-MULTI-001',
+      notes: 'Restok rutin Desember',
+      received_at: '2026-12-22T09:00:00Z',
+      items: [
+        { catalog_item_id: partA.id, quantity: 20, unit_cost: 60000 },
+        { catalog_item_id: partB.id, quantity: 10, unit_cost: 28000 },
+      ],
     });
-    expect(stockIn.status).toBe(201);
-    expect(stockIn.json.data.entry).toMatchObject({
-      catalog_item_id: item.id,
-      quantity: 7,
-      unit_cost: 6500,
-      supplier_name: 'PT Test Supplier',
-      reference_no: 'REF-TEST-01',
+    expect(created.status, JSON.stringify(created.json)).toBe(201);
+    const receipt = created.json.data;
+    expect(receipt.receipt_number).toMatch(/^SIN-\d{8}-\d{4}$/);
+    expect(receipt).toMatchObject({
+      supplier_name: 'PT Sumber Oli Jaya',
+      reference_no: 'SJ-MULTI-001',
+      notes: 'Restok rutin Desember',
+      items_count: 2,
+      total_quantity: 30,
+      total_cost: 1480000,
+      created_by_name: 'Pemilik Bengkel',
     });
-    expect(stockIn.json.data.updated_stock_qty).toBe(before + 7);
+    const itemA = receipt.items.find((i: { catalog_item_id: string }) => i.catalog_item_id === partA.id);
+    const itemB = receipt.items.find((i: { catalog_item_id: string }) => i.catalog_item_id === partB.id);
+    expect(itemA).toMatchObject({
+      item_name: 'Part Multi A',
+      item_sku: 'SI-MULTI-A',
+      item_unit: 'pcs',
+      quantity: 20,
+      unit_cost: 60000,
+      line_total: 1200000,
+      previous_stock_qty: 0,
+      new_stock_qty: 20,
+      previous_cost_price: null,
+      new_cost_price: 60000,
+    });
+    expect(itemB).toMatchObject({
+      quantity: 10,
+      unit_cost: 28000,
+      line_total: 280000,
+      previous_stock_qty: 0,
+      new_stock_qty: 10,
+      previous_cost_price: null,
+      new_cost_price: 28000,
+    });
 
-    const detail = await env.request('GET', `/api/v1/catalog-items/${item.id}`, {
-      token: ownerToken,
-    });
-    expect(detail.json.data.stock_qty).toBe(before + 7);
-    expect(detail.json.data.cost_price).toBe(6500);
+    const detail = await env.request('GET', `/api/v1/stock-ins/${receipt.id}`, { token: ownerToken });
+    expect(detail.status).toBe(200);
+    expect(detail.json.data).toEqual(receipt);
 
-    const list = await env.request('GET', '/api/v1/stock-ins?catalog_item_id=' + item.id, {
-      token: ownerToken,
-    });
+    const list = await env.request('GET', '/api/v1/stock-ins?q=SJ-MULTI-001', { token: ownerToken });
     expect(list.status).toBe(200);
     expect(list.json.meta.total).toBe(1);
     expect(list.json.data[0]).toMatchObject({
-      item_name: 'Part Test Update',
-      item_sku: 'TEST-PART-01',
+      id: receipt.id,
+      receipt_number: receipt.receipt_number,
+      items_count: 2,
+      total_quantity: 30,
+      total_cost: 1480000,
       created_by_name: 'Pemilik Bengkel',
     });
+    expect(list.json.data[0].items[0]).not.toHaveProperty('previous_stock_qty');
+    expect(list.json.data[0].items[0]).toHaveProperty('item_unit', 'pcs');
+
+    const byItem = await env.request('GET', `/api/v1/stock-ins?catalog_item_id=${partB.id}`, {
+      token: ownerToken,
+    });
+    expect(byItem.status).toBe(200);
+    expect(byItem.json.data.some((r: { id: string }) => r.id === receipt.id)).toBe(true);
+
+    const byItemName = await env.request('GET', '/api/v1/stock-ins?q=Part%20Multi%20A', {
+      token: ownerToken,
+    });
+    expect(byItemName.json.data.some((r: { id: string }) => r.id === receipt.id)).toBe(true);
+
+    const aAfter = (await env.request('GET', `/api/v1/catalog-items/${partA.id}`, { token: ownerToken })).json.data;
+    const bAfter = (await env.request('GET', `/api/v1/catalog-items/${partB.id}`, { token: ownerToken })).json.data;
+    expect(aAfter.stock_qty).toBe(20);
+    expect(aAfter.cost_price).toBe(60000);
+    expect(bAfter.stock_qty).toBe(10);
+    expect(bAfter.cost_price).toBe(28000);
+
+    const missing = await env.request(
+      'GET',
+      '/api/v1/stock-ins/11111111-1111-4111-8111-111111111111',
+      { token: ownerToken },
+    );
+    expect(missing.status).toBe(404);
+    expect(missing.json.error.code).toBe('NOT_FOUND');
   });
 
-  it('rejects stock-in for services, missing items, and non-positive quantity', async () => {
+  it('rejects duplicate catalog_item_id within one receipt', async () => {
+    const part = await createPart('SI-DUP-A', 'Part Duplikat');
+    const before = await env.request('GET', '/api/v1/stock-ins?limit=100', { token: ownerToken });
+
+    const response = await stockIn({
+      items: [
+        { catalog_item_id: part.id, quantity: 2, unit_cost: 10000 },
+        { catalog_item_id: part.id, quantity: 3, unit_cost: 10000 },
+      ],
+    });
+    expect(response.status).toBe(400);
+    expect(response.json.error.code).toBe('VALIDATION_ERROR');
+    expect(
+      response.json.error.details.some((d: { field: string }) => d.field === 'items[1].catalog_item_id'),
+    ).toBe(true);
+
+    const after = await env.request('GET', '/api/v1/stock-ins?limit=100', { token: ownerToken });
+    expect(after.json.meta.total).toBe(before.json.meta.total);
+    const unaffected = await findItemBySku('SI-DUP-A');
+    expect(unaffected.stock_qty).toBe(0);
+  });
+
+  it('rolls back atomically when any row is invalid (service or missing item)', async () => {
+    const partValid = await createPart('SI-ROLLBACK-A', 'Part Rollback Valid');
     const service = await findItemBySku('JSA-001');
-    const serviceResponse = await env.request('POST', '/api/v1/stock-ins', {
-      token: ownerToken,
-      body: { catalog_item_id: service.id, quantity: 5 },
+    const before = await env.request('GET', '/api/v1/stock-ins?limit=100', { token: ownerToken });
+
+    const serviceResponse = await stockIn({
+      reference_no: 'ROLLBACK-SERVICE',
+      items: [
+        { catalog_item_id: partValid.id, quantity: 5, unit_cost: 10000 },
+        { catalog_item_id: service.id, quantity: 1 },
+      ],
     });
     expect(serviceResponse.status).toBe(400);
     expect(serviceResponse.json.error.code).toBe('VALIDATION_ERROR');
-    expect(serviceResponse.json.error.details[0].field).toBe('catalog_item_id');
+    expect(
+      serviceResponse.json.error.details.some(
+        (d: { field: string }) => d.field === 'items[1].catalog_item_id',
+      ),
+    ).toBe(true);
 
-    const missing = await env.request('POST', '/api/v1/stock-ins', {
-      token: ownerToken,
-      body: { catalog_item_id: '11111111-1111-4111-8111-111111111111', quantity: 5 },
+    const missingResponse = await stockIn({
+      reference_no: 'ROLLBACK-MISSING',
+      items: [
+        { catalog_item_id: partValid.id, quantity: 5, unit_cost: 10000 },
+        { catalog_item_id: '11111111-1111-4111-8111-111111111111', quantity: 1 },
+      ],
     });
-    expect(missing.status).toBe(404);
-    expect(missing.json.error.code).toBe('NOT_FOUND');
+    expect(missingResponse.status).toBe(400);
+    expect(missingResponse.json.error.code).toBe('VALIDATION_ERROR');
+    expect(
+      missingResponse.json.error.details.some(
+        (d: { field: string }) => d.field === 'items[1].catalog_item_id',
+      ),
+    ).toBe(true);
 
-    const zeroQty = await env.request('POST', '/api/v1/stock-ins', {
-      token: ownerToken,
-      body: { catalog_item_id: service.id, quantity: 0 },
+    const partAfter = await findItemBySku('SI-ROLLBACK-A');
+    expect(partAfter.stock_qty).toBe(0);
+    expect(partAfter.cost_price).toBeNull();
+
+    const after = await env.request('GET', '/api/v1/stock-ins?limit=100', { token: ownerToken });
+    expect(after.json.meta.total).toBe(before.json.meta.total);
+  });
+
+  it('computes moving weighted average for a normal case', async () => {
+    const part = await createPart('SI-AVG-NORMAL', 'Part Average Normal');
+    const first = await stockIn({
+      items: [{ catalog_item_id: part.id, quantity: 4, unit_cost: 62000 }],
     });
-    expect(zeroQty.status).toBe(400);
-    expect(zeroQty.json.error.code).toBe('VALIDATION_ERROR');
+    expect(first.status).toBe(201);
+
+    const second = await stockIn({
+      items: [{ catalog_item_id: part.id, quantity: 20, unit_cost: 60000 }],
+    });
+    expect(second.status).toBe(201);
+    expect(second.json.data.total_cost).toBe(1200000);
+    expect(second.json.data.items[0]).toMatchObject({
+      previous_stock_qty: 4,
+      new_stock_qty: 24,
+      previous_cost_price: 62000,
+      new_cost_price: 60333,
+      line_total: 1200000,
+    });
+
+    const after = await findItemBySku('SI-AVG-NORMAL');
+    expect(after.stock_qty).toBe(24);
+    expect(after.cost_price).toBe(60333);
+  });
+
+  it('uses the new purchase cost when previous stock is zero or negative', async () => {
+    const part = await createPart('SI-AVG-ZERO', 'Part Average Stok Nol');
+    const first = await stockIn({
+      items: [{ catalog_item_id: part.id, quantity: 4, unit_cost: 62000 }],
+    });
+    expect(first.status).toBe(201);
+
+    const sale = await env.request('POST', '/api/v1/transactions', {
+      token: kasirToken,
+      body: {
+        payment_method: 'qris',
+        items: [{ catalog_item_id: part.id, quantity: 4 }],
+      },
+    });
+    expect(sale.status).toBe(201);
+
+    const depleted = await findItemBySku('SI-AVG-ZERO');
+    expect(depleted.stock_qty).toBe(0);
+    expect(depleted.cost_price).toBe(62000);
+
+    const second = await stockIn({
+      items: [{ catalog_item_id: part.id, quantity: 5, unit_cost: 58000 }],
+    });
+    expect(second.status).toBe(201);
+    expect(second.json.data.items[0]).toMatchObject({
+      previous_stock_qty: 0,
+      new_stock_qty: 5,
+      previous_cost_price: 62000,
+      new_cost_price: 58000,
+    });
+
+    const after = await findItemBySku('SI-AVG-ZERO');
+    expect(after.stock_qty).toBe(5);
+    expect(after.cost_price).toBe(58000);
+  });
+
+  it('uses the new purchase cost when previous cost is null', async () => {
+    const part = await createPart('SI-AVG-NULL-HPP', 'Part Average HPP Null');
+    const first = await stockIn({
+      items: [{ catalog_item_id: part.id, quantity: 5 }],
+    });
+    expect(first.status).toBe(201);
+    expect(first.json.data.total_cost).toBe(0);
+    expect(first.json.data.items[0]).toMatchObject({
+      unit_cost: null,
+      line_total: null,
+      previous_cost_price: null,
+      new_cost_price: null,
+    });
+
+    const second = await stockIn({
+      items: [{ catalog_item_id: part.id, quantity: 5, unit_cost: 40000 }],
+    });
+    expect(second.status).toBe(201);
+    expect(second.json.data.items[0]).toMatchObject({
+      previous_stock_qty: 5,
+      new_stock_qty: 10,
+      previous_cost_price: null,
+      new_cost_price: 40000,
+    });
+
+    const after = await findItemBySku('SI-AVG-NULL-HPP');
+    expect(after.stock_qty).toBe(10);
+    expect(after.cost_price).toBe(40000);
+  });
+
+  it('leaves cost_price unchanged when unit_cost is null', async () => {
+    const part = await createPart('SI-AVG-NOCOST', 'Part Average Tanpa Beli');
+    const first = await stockIn({
+      items: [{ catalog_item_id: part.id, quantity: 4, unit_cost: 10000 }],
+    });
+    expect(first.status).toBe(201);
+
+    const second = await stockIn({
+      items: [{ catalog_item_id: part.id, quantity: 2 }],
+    });
+    expect(second.status).toBe(201);
+    expect(second.json.data.total_cost).toBe(0);
+    expect(second.json.data.items[0]).toMatchObject({
+      previous_stock_qty: 4,
+      new_stock_qty: 6,
+      unit_cost: null,
+      line_total: null,
+      previous_cost_price: 10000,
+      new_cost_price: 10000,
+    });
+
+    const after = await findItemBySku('SI-AVG-NOCOST');
+    expect(after.stock_qty).toBe(6);
+    expect(after.cost_price).toBe(10000);
+  });
+
+  it('filters from/to inclusively using Asia/Jakarta day boundaries', async () => {
+    const part = await createPart('SI-WIB-FILTER', 'Part Filter WIB');
+
+    const first = await stockIn({
+      reference_no: 'WIB-BOUNDARY-1',
+      received_at: '2026-12-22T16:59:59Z',
+      items: [{ catalog_item_id: part.id, quantity: 1, unit_cost: 1000 }],
+    });
+    expect(first.status).toBe(201);
+    const second = await stockIn({
+      reference_no: 'WIB-BOUNDARY-2',
+      received_at: '2026-12-22T17:00:00Z',
+      items: [{ catalog_item_id: part.id, quantity: 1, unit_cost: 1000 }],
+    });
+    expect(second.status).toBe(201);
+
+    const day22 = await env.request(
+      'GET',
+      '/api/v1/stock-ins?from=2026-12-22&to=2026-12-22&q=WIB-BOUNDARY',
+      { token: ownerToken },
+    );
+    expect(day22.status).toBe(200);
+    expect(day22.json.meta.total).toBe(1);
+    expect(day22.json.data[0].reference_no).toBe('WIB-BOUNDARY-1');
+
+    const day23 = await env.request(
+      'GET',
+      '/api/v1/stock-ins?from=2026-12-23&to=2026-12-23&q=WIB-BOUNDARY',
+      { token: ownerToken },
+    );
+    expect(day23.status).toBe(200);
+    expect(day23.json.meta.total).toBe(1);
+    expect(day23.json.data[0].reference_no).toBe('WIB-BOUNDARY-2');
+
+    const both = await env.request(
+      'GET',
+      '/api/v1/stock-ins?from=2026-12-22&to=2026-12-23&q=WIB-BOUNDARY',
+      { token: ownerToken },
+    );
+    expect(both.status).toBe(200);
+    expect(both.json.meta.total).toBe(2);
+    expect(both.json.data.map((r: { reference_no: string }) => r.reference_no).sort()).toEqual([
+      'WIB-BOUNDARY-1',
+      'WIB-BOUNDARY-2',
+    ]);
+
+    const invalidDate = await env.request('GET', '/api/v1/stock-ins?from=2026-13-40', {
+      token: ownerToken,
+    });
+    expect(invalidDate.status).toBe(400);
+    expect(invalidDate.json.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('forbids kasir from listing, viewing, or creating stock-ins', async () => {
+    const receipt = await env.request('GET', '/api/v1/stock-ins?limit=1', { token: ownerToken });
+    const receiptId = receipt.json.data[0].id as string;
+    const part = await findItemBySku('SI-MULTI-A');
+
+    const list = await env.request('GET', '/api/v1/stock-ins', { token: kasirToken });
+    expect(list.status).toBe(403);
+    expect(list.json.error.code).toBe('FORBIDDEN');
+
+    const detail = await env.request('GET', `/api/v1/stock-ins/${receiptId}`, {
+      token: kasirToken,
+    });
+    expect(detail.status).toBe(403);
+    expect(detail.json.error.code).toBe('FORBIDDEN');
+
+    const create = await stockIn(
+      { items: [{ catalog_item_id: part.id, quantity: 1, unit_cost: 1000 }] },
+      kasirToken,
+    );
+    expect(create.status).toBe(403);
+    expect(create.json.error.code).toBe('FORBIDDEN');
   });
 
   it('is idempotent when seed script runs twice', async () => {
     const before = await env.request('GET', '/api/v1/stock-ins?limit=100', { token: ownerToken });
     const beforeTotal = before.json.meta.total;
+    const transactionsBefore = await env.request('GET', '/api/v1/transactions?limit=100', {
+      token: ownerToken,
+    });
+    const transactionTotal = transactionsBefore.json.meta.total;
     await seedDemo(env.database.db, env.services);
     const after = await env.request('GET', '/api/v1/stock-ins?limit=100', { token: ownerToken });
     expect(after.json.meta.total).toBe(beforeTotal);
     const transactions = await env.request('GET', '/api/v1/transactions?limit=100', {
       token: ownerToken,
     });
-    expect(transactions.json.meta.total).toBe(4);
+    expect(transactions.json.meta.total).toBe(transactionTotal);
+    expect(transactionTotal).toBeGreaterThanOrEqual(4);
     const oli = await findItemBySku('OLI-10W40-1L');
     expect(oli.stock_qty).toBe(4);
+    expect(oli.cost_price).toBe(62000);
   });
 });

@@ -30,7 +30,7 @@
 | **Pelanggan & Kendaraan** | Relasi 1 Pelanggan → N Kendaraan; plat nomor unik & ternormalisasi; atribut merk & model wajib; tahun, warna, dan kilometer terakhir opsional; pencarian cepat lintas **plat nomor / nama pelanggan / no. HP**. |
 | **Riwayat per Kendaraan** | Daftar kronologis seluruh transaksi dan pengerjaan pada satu kendaraan (tanggal, nomor nota, km saat servis, daftar jasa & sparepart, catatan pengerjaan, total, status selesai/void). |
 | **Katalog Jasa & Sparepart** | Manajemen kategori & item katalog dengan tipe eksplisit `service` (tanpa stok) dan `part` (stok integer, batas stok menipis opsional, harga modal opsional), status aktif/nonaktif. |
-| **Stok Masuk Sederhana** | Pencatatan penambahan stok sparepart (`stock_in_entries`) yang menambah `stock_qty` secara atomik, opsi memperbarui harga modal, catatan supplier/referensi. |
+| **Stok Masuk Sederhana** | Pencatatan penerimaan stok sparepart multi-item dalam satu nota (`stock_in_receipts` + `stock_in_items`) yang menambah `stock_qty` secara atomik, pembaruan otomatis `cost_price` melalui *moving weighted average*, catatan supplier/referensi. |
 | **Transaksi POS (Tanpa SPK)** | Pemilihan cepat Jasa & Sparepart, pengaitan Pelanggan & Kendaraan (atau walk-in opsional), input kilometer saat servis & catatan pengerjaan, diskon nominal opsional, pembayaran manual (**Tunai** + hitung kembalian, **QRIS**, **Transfer**, **Kartu**) tanpa payment gateway. |
 | **Pembatalan / Void Transaksi** | Full void transaksi dengan alasan wajib (`void_reason`), pengembalian stok sparepart secara atomik, pencatatan di `audit_logs`. |
 | **Cetak Nota** | Web Back-Office: cetak nota via browser print dialog (layout thermal/A5). Mobile POS: pratinjau nota & cetak via printer thermal Bluetooth ESC/POS (58mm/80mm). |
@@ -104,18 +104,18 @@ Fitur berikut **secara eksplisit tidak termasuk** dalam kontrak MVP dan memerluk
 ### AC-04: Katalog Jasa & Sparepart
 1. Setiap item katalog wajib memiliki `type`:
    - `service` (Jasa): tidak memiliki stok (`stock_qty = null`, `min_stock = null`).
-   - `part` (Sparepart): wajib memiliki `stock_qty` integer ≥ 0 dan opsional `min_stock` integer ≥ 0.
-2. Field item: `name` (wajib), `category_id` (opsional), `sku` (opsional, unik jika diisi), `unit` (default `"jasa"` untuk service, `"pcs"` untuk part), `sell_price` (integer ≥ 0, IDR), `cost_price` (opsional, integer ≥ 0, IDR), `is_active` (default `true`).
+   - `part` (Sparepart): wajib memiliki `stock_qty` integer ≥ 0 (default `0` saat create; stok awal hanya lewat nota **Stok Masuk** pertama) dan opsional `min_stock` integer ≥ 0.
+2. Field item: `name` (wajib), `category_id` (opsional), `sku` (opsional, unik jika diisi), `unit` (default `"jasa"` untuk service, `"pcs"` untuk part), `sell_price` (integer ≥ 0, IDR), `cost_price` (integer ≥ 0, IDR — untuk `part` bersifat **read-only** dan dihitung otomatis via *moving weighted average* dari Stok Masuk, sehingga `POST`/`PATCH` dengan `cost_price` untuk `part` ditolak `400 VALIDATION_ERROR`; untuk `service` opsional), `is_active` (default `true`). Payload `POST`/`PATCH` item `part` juga menolak `stock_qty` yang diubah manual (`400 VALIDATION_ERROR`).
 3. Item dengan `is_active = false` tidak muncul di layar POS untuk transaksi baru, tetapi tetap tampil utuh pada riwayat transaksi lama (menggunakan snapshot nama & harga saat transaksi).
 4. Item `part` dengan `min_stock != null` dan `stock_qty <= min_stock` muncul pada indikator **Stok Menipis** di Dashboard dan filter Katalog.
 
 ### AC-05: Stok Masuk Sederhana
 1. Hanya `owner` yang dapat mencatat stok masuk melalui halaman form khusus (*dedicated page*, tanpa fitur simpan draft).
 2. Stok masuk hanya boleh dibuat untuk item bertipe `part` (`quantity` integer > 0). Mencoba mencatat stok masuk pada item `service` ditolak dengan `400 VALIDATION_ERROR`.
-3. Saat stok masuk disimpan, sistem dalam satu transaksi database:
-   - Membuat record `stock_in_entries` (`catalog_item_id`, `quantity`, `unit_cost` opsional, `supplier_name` opsional, `reference_no` opsional, `notes` opsional, `received_at`, `created_by`).
-   - Menambahkan `catalog_items.stock_qty` sebesar `quantity`.
-   - Jika opsi `update_cost_price = true` dan `unit_cost` diisi, memperbarui `catalog_items.cost_price`.
+3. Saat stok masuk disimpan, sistem dalam satu transaksi database (multi-item, atomik — semua baris sukses atau semua rollback):
+   - Membuat record header `stock_in_receipts` (`receipt_number`, `supplier_name` opsional, `reference_no` opsional, `notes` opsional, `total_cost`, `received_at`, `created_by`) dan seluruh baris `stock_in_items` (`catalog_item_id`, `quantity` integer > 0, `unit_cost` opsional, `line_total`, snapshot `previous_stock_qty`/`new_stock_qty`/`previous_cost_price`/`new_cost_price`). Satu nota dapat memuat ≥ 1 sparepart berbeda, tanpa duplikasi `catalog_item_id`.
+   - Menambahkan `catalog_items.stock_qty` sebesar `quantity` untuk setiap baris.
+   - Jika `unit_cost` diisi, memperbarui `catalog_items.cost_price` secara otomatis dengan **moving weighted average**: `round(((stok_lama * HPP_lama) + (qty_masuk * harga_beli_baru)) / (stok_lama + qty_masuk))`; edge case `stok_lama <= 0` atau `HPP_lama IS NULL` → pakai `harga_beli_baru`; `unit_cost IS NULL` → `cost_price` tidak berubah. Tidak ada lagi opsi manual `update_cost_price`.
    - Mencatat entri pada `audit_logs`.
 
 ### AC-06: Transaksi POS (Tanpa SPK / Work Order)
