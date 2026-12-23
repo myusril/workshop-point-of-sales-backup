@@ -1,0 +1,25 @@
+[extend]
+useDefault = true
+
+# Rule-scoped allowlists with AND so only the exact false-positive secret is
+# ignored in the exact file, while any other finding in those files is still
+# reported.
+[[rules]]
+id = "generic-api-key"
+
+    # False positive: test-only high-entropy JWT secret fixture in env validation tests.
+    [[rules.allowlists]]
+    description = "env validation test strong-secret fixture"
+    condition = "AND"
+    regexTarget = "secret"
+    paths = ['''^api/tests/lib\.test\.ts$''']
+    regexes = ['''Zx9Q2mK7vL4pR8sT1uW6yB3nC5dF0gH2jK4lM6nP8qR''']
+
+    # False positive: public Cloudflare Web Analytics beacon token baked into the
+    # static design preview page (client-side public identifier, not a credential).
+    [[rules.allowlists]]
+    description = "design preview Cloudflare beacon token"
+    condition = "AND"
+    regexTarget = "secret"
+    paths = ['''^docs/design-preview/index\.html$''']
+    regexes = ['''e8267e6b880b48e1bc459a01d090b6b0''']
