@@ -14,7 +14,7 @@ Untuk menjaga kode backend Hono tetap **microservices-ready modular monolith**, 
 | --- | --- | --- |
 | **`auth`** | `users`, `refresh_tokens` | Autentikasi, otorisasi RBAC (`owner`, `kasir`), manajemen sesi |
 | **`crm`** | `customers`, `vehicles` | Data pelanggan, kendaraan (1→N), normalisasi & pencarian plat nomor |
-| **`catalog`** | `service_categories`, `catalog_items`, `stock_in_entries` | Master kategori, jasa, sparepart, kontrol stok & riwayat stok masuk |
+| **`catalog`** | `service_categories`, `catalog_items`, `stock_in_receipts`, `stock_in_items` | Master kategori, jasa, sparepart, kontrol stok & nota stok masuk multi-item |
 | **`pos`** | `transactions`, `transaction_items` | Transaksi POS, snapshot item/harga/modal, pembayaran manual, void |
 | **`system`** | `settings`, `audit_logs` | Profil bengkel/nota & jejak audit aksi sensitif |
 
@@ -34,7 +34,7 @@ Untuk menjaga kode backend Hono tetap **microservices-ready modular monolith**, 
 ```mermaid
 erDiagram
     users ||--o{ refresh_tokens : has
-    users ||--o{ stock_in_entries : records
+    users ||--o{ stock_in_receipts : records
     users ||--o{ transactions : creates_as_cashier
     users ||--o{ transactions : voids_as_actor
     users ||--o{ audit_logs : performs
@@ -44,7 +44,8 @@ erDiagram
     vehicles ||--o{ transactions : serviced_in
 
     service_categories ||--o{ catalog_items : groups
-    catalog_items ||--o{ stock_in_entries : restocked_by
+    stock_in_receipts ||--|{ stock_in_items : contains
+    catalog_items ||--o{ stock_in_items : restocked_in
     catalog_items ||--o{ transaction_items : referenced_in
 
     transactions ||--|{ transaction_items : contains
@@ -150,7 +151,7 @@ CREATE TYPE transaction_status_type AS ENUM ('completed', 'voided');
 | `type` | `catalog_item_type` | `NOT NULL` | `service` \| `part` |
 | `unit` | `varchar(30)` | `NOT NULL` | Satuan; default ditetapkan di service layer (`'jasa'` untuk `service`, `'pcs'` untuk `part`) |
 | `sell_price` | `integer` | `NOT NULL CHECK (sell_price >= 0)` | Harga jual (IDR) |
-| `cost_price` | `integer` | `NULL CHECK (cost_price IS NULL OR cost_price >= 0)` | Harga modal opsional (IDR) |
+| `cost_price` | `integer` | `NULL CHECK (cost_price IS NULL OR cost_price >= 0)` | Harga modal (IDR). Untuk `part`: dihitung otomatis melalui *moving weighted average* dari Stok Masuk (default `NULL` saat create, tidak diubah manual via `PATCH`). Untuk `service`: opsional |
 | `stock_qty` | `integer` | `NULL` | `NULL` untuk `service`, integer `>= 0` untuk `part` |
 | `min_stock` | `integer` | `NULL CHECK (min_stock IS NULL OR min_stock >= 0)` | Ambang alert stok menipis (hanya `part`) |
 | `description` | `text` | `NULL` | Deskripsi singkat opsional |
@@ -167,19 +168,47 @@ CONSTRAINT chk_catalog_stock_by_type CHECK (
 )
 ```
 
-#### `stock_in_entries`
+#### `stock_in_receipts`
+Header nota/faktur penerimaan stok masuk dari supplier. Satu nota dapat memuat satu atau banyak baris sparepart (`stock_in_items`).
+
 | Kolom | Tipe PostgreSQL | Constraint | Keterangan |
 | --- | --- | --- | --- |
-| `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | |
-| `catalog_item_id` | `uuid` | `NOT NULL REFERENCES catalog_items(id) ON DELETE RESTRICT` | Harus item `type = 'part'` (divalidasi service layer) |
-| `quantity` | `integer` | `NOT NULL CHECK (quantity > 0)` | Jumlah masuk (positif) |
-| `unit_cost` | `integer` | `NULL CHECK (unit_cost IS NULL OR unit_cost >= 0)` | Harga beli/modal satuan saat masuk |
+| `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | ID nota stok masuk |
+| `receipt_number` | `varchar(30)` | `NOT NULL UNIQUE` | Nomor nota internal otomatis (format `SIN-YYYYMMDD-XXXX`) |
 | `supplier_name` | `varchar(120)` | `NULL` | Nama supplier opsional |
-| `reference_no` | `varchar(80)` | `NULL` | Nomor nota supplier opsional |
+| `reference_no` | `varchar(80)` | `NULL` | Nomor nota/faktur supplier opsional |
 | `notes` | `text` | `NULL` | Catatan opsional |
+| `total_cost` | `integer` | `NOT NULL DEFAULT 0 CHECK (total_cost >= 0)` | Total nilai pembelian seluruh baris yang memiliki `unit_cost` (IDR) |
 | `received_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Waktu barang diterima |
 | `created_by` | `uuid` | `NOT NULL REFERENCES users(id) ON DELETE RESTRICT` | User `owner` pencatat |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
+
+#### `stock_in_items`
+Detail baris sparepart di dalam satu nota penerimaan (`stock_in_receipts`), lengkap dengan snapshot stok dan HPP sebelum/sesudah penerapan *moving weighted average* untuk jejak audit.
+
+| Kolom | Tipe PostgreSQL | Constraint | Keterangan |
+| --- | --- | --- | --- |
+| `id` | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` | ID baris item |
+| `receipt_id` | `uuid` | `NOT NULL REFERENCES stock_in_receipts(id) ON DELETE CASCADE` | Referensi ke header nota |
+| `catalog_item_id` | `uuid` | `NOT NULL REFERENCES catalog_items(id) ON DELETE RESTRICT` | Harus item `type = 'part'` (divalidasi service layer) |
+| `quantity` | `integer` | `NOT NULL CHECK (quantity > 0)` | Jumlah masuk (positif) |
+| `unit_cost` | `integer` | `NULL CHECK (unit_cost IS NULL OR unit_cost >= 0)` | Harga beli/modal satuan saat masuk (opsional, IDR) |
+| `line_total` | `integer` | `NULL` | Subtotal baris (`quantity * unit_cost`); `NULL` jika `unit_cost IS NULL` |
+| `previous_stock_qty` | `integer` | `NOT NULL CHECK (previous_stock_qty >= 0)` | Snapshot `stock_qty` sebelum stok masuk diterapkan |
+| `new_stock_qty` | `integer` | `NOT NULL CHECK (new_stock_qty = previous_stock_qty + quantity)` | Snapshot `stock_qty` sesudah stok masuk diterapkan |
+| `previous_cost_price` | `integer` | `NULL CHECK (previous_cost_price IS NULL OR previous_cost_price >= 0)` | Snapshot `cost_price` katalog sebelum masuk |
+| `new_cost_price` | `integer` | `NULL CHECK (new_cost_price IS NULL OR new_cost_price >= 0)` | Snapshot `cost_price` katalog sesudah *moving weighted average* |
+| `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
+
+**Table Constraints (`stock_in_items`):**
+```sql
+CONSTRAINT uq_stock_in_items_receipt_catalog UNIQUE (receipt_id, catalog_item_id),
+CONSTRAINT chk_stock_in_items_line_total CHECK (
+  (unit_cost IS NULL AND line_total IS NULL)
+  OR
+  (unit_cost IS NOT NULL AND line_total = quantity * unit_cost)
+)
+```
 
 ---
 
@@ -301,7 +330,9 @@ CREATE INDEX idx_transaction_items_tx_id ON transaction_items (transaction_id);
 CREATE INDEX idx_catalog_items_type_active ON catalog_items (type, is_active);
 CREATE INDEX idx_catalog_items_low_stock ON catalog_items (stock_qty)
   WHERE type = 'part' AND is_active = true AND min_stock IS NOT NULL;
-CREATE INDEX idx_stock_in_item_date ON stock_in_entries (catalog_item_id, received_at DESC);
+CREATE INDEX idx_stock_in_receipts_received_at ON stock_in_receipts (received_at DESC);
+CREATE INDEX idx_stock_in_items_receipt_id ON stock_in_items (receipt_id);
+CREATE INDEX idx_stock_in_items_catalog_item ON stock_in_items (catalog_item_id, created_at DESC);
 
 -- Audit & sesi
 CREATE INDEX idx_refresh_tokens_user_active ON refresh_tokens (user_id) WHERE revoked_at IS NULL;
@@ -326,5 +357,33 @@ CREATE INDEX idx_audit_logs_entity ON audit_logs (entity_type, entity_id, create
    - Jika `status === 'voided'`, lempar `409 ALREADY_VOIDED`.
    - Kunci baris `catalog_items` terkait (urutan ascending) dan kembalikan `stock_qty = stock_qty + qty` untuk semua `transaction_items` bertipe `part`.
    - Update `transactions` (`status = 'voided'`, `void_reason`, `voided_at`, `voided_by`) dan tulis `audit_logs`.
-3. **Stok Masuk (`POST /api/v1/stock-ins`):**
-   - Di dalam `db.transaction(...)`, kunci baris `catalog_items`, pastikan `type = 'part'`, tambah `stock_qty`, opsional update `cost_price`, insert `stock_in_entries`, dan tulis `audit_logs`.
+3. **Stok Masuk Multi-Item & Moving Weighted Average (`POST /api/v1/stock-ins`):**
+   - Validasi payload sebelum/di awal transaksi: `items` wajib memuat minimal 1 baris (`items.length >= 1`), setiap `quantity > 0`, `unit_cost` (bila ada) `>= 0`, dan tidak boleh ada duplikasi `catalog_item_id` dalam satu nota (`400 VALIDATION_ERROR`).
+   - Jalankan seluruh proses secara atomik di dalam `db.transaction(async (tx) => { ... })` — jika 1 baris item invalid atau gagal, seluruh transaksi di-rollback (tidak ada nota atau pembaruan stok parsial).
+   - Kumpulkan seluruh `catalog_item_id` dari `items`, urutkan ascending (mencegah deadlock saat beberapa request paralel menyentuh item yang sama), lalu kunci seluruh baris target pada `catalog_items` dengan `FOR UPDATE`.
+   - Validasi setiap `catalog_item_id`:
+     - Semua ID wajib ditemukan pada `catalog_items` (jika tidak ditemukan, rollback dan kembalikan `400 VALIDATION_ERROR` dengan `details[].field = "items[i].catalog_item_id"`).
+     - Semua item wajib bertipe `type = 'part'` (jika ada yang bertipe `service`, rollback dan kembalikan `400 VALIDATION_ERROR` dengan `details[].field = "items[i].catalog_item_id"`).
+   - Untuk setiap baris item, hitung stok baru dan **Moving Weighted Average `cost_price`**:
+     - Misalkan `stok_lama = item.stock_qty`, `HPP_lama = item.cost_price`, `qty_masuk = row.quantity`, `harga_beli_baru = row.unit_cost`.
+     - `stok_baru = stok_lama + qty_masuk`.
+     - Perhitungan `HPP_baru`:
+       - Jika `harga_beli_baru IS NULL` → `HPP_baru = HPP_lama` (`cost_price` katalog tidak berubah).
+       - Jika `harga_beli_baru IS NOT NULL` dan (`stok_lama <= 0` atau `HPP_lama IS NULL`) → `HPP_baru = harga_beli_baru`.
+       - Jika `harga_beli_baru IS NOT NULL`, `stok_lama > 0`, dan `HPP_lama IS NOT NULL` →
+         `HPP_baru = round(((stok_lama * HPP_lama) + (qty_masuk * harga_beli_baru)) / (stok_lama + qty_masuk))`
+         (gunakan pembulatan standar setengah ke atas / `Math.round` dengan aritmetika presisi aman agar terhindar dari overflow integer pada perkalian nilai besar).
+     - `line_total = harga_beli_baru IS NULL ? NULL : qty_masuk * harga_beli_baru`.
+   - Hitung `total_cost = SUM(COALESCE(line_total, 0))` untuk header nota.
+   - Generate `receipt_number` unik (`SIN-YYYYMMDD-XXXX`), insert 1 baris ke `stock_in_receipts`, insert seluruh baris ke `stock_in_items` (termasuk snapshot `previous_stock_qty`, `new_stock_qty`, `previous_cost_price`, `new_cost_price`), update `catalog_items.stock_qty = stok_baru` dan `catalog_items.cost_price = HPP_baru` (jika berubah), serta tulis 1 entri `audit_logs` (`action: 'stock_in.create'`, `entity_type: 'stock_in_receipt'`, `entity_id: receipt.id`).
+
+---
+
+## 7. Rencana Migrasi Skema dari Wave 1 (Clean Drop-Replace)
+
+Karena sistem **belum masuk produksi** (baru menyelesaikan fondasi Wave 1 pada lingkungan pengembangan/pengujian), pembaruan dari tabel tunggal `stock_in_entries` ke model header-detail `stock_in_receipts` + `stock_in_items` diterapkan dengan pendekatan **clean drop-replace** melalui file migrasi Drizzle baru (`0001_...sql`):
+
+1. **Hapus tabel lama:** `DROP TABLE IF EXISTS stock_in_entries CASCADE;` (sekaligus menghapus index `idx_stock_in_item_date`).
+2. **Buat tabel & index baru:** buat `stock_in_receipts` dan `stock_in_items` beserta seluruh `CHECK`, `UNIQUE (receipt_id, catalog_item_id)`, foreign key, dan index (`idx_stock_in_receipts_received_at`, `idx_stock_in_items_receipt_id`, `idx_stock_in_items_catalog_item`).
+3. **Kompatibilitas `catalog_items`:** tidak ada perubahan DDL pada `catalog_items` karena kolom `cost_price` sudah bertipe `integer NULL CHECK (cost_price IS NULL OR cost_price >= 0)` dan `stock_qty` sudah `integer`. Penegakan aturan `cost_price` read-only untuk `type = 'part'` (default `NULL` saat create, ditolak pada `PATCH`) dilakukan di service & validation layer Hono.
+4. **Reset data dev/test:** tidak diperlukan skrip migrasi data lama; lingkungan lokal/CI cukup menjalankan migrasi (`pnpm db:migrate`) dan memperbarui seed (`pnpm db:seed`) agar contoh stok masuk menggunakan `stock_in_receipts` + `stock_in_items`.

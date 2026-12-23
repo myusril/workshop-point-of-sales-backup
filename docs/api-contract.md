@@ -243,19 +243,22 @@ Semua respons non-2xx menggunakan struktur berikut:
   "type": "part",
   "unit": "pcs",
   "sell_price": 45000,
-  "cost_price": 28000,
-  "stock_qty": 12,
   "min_stock": 3,
   "description": "Original OEM"
 }
 ```
-- **Aturan:** Jika `type === 'service'`, `stock_qty` dan `min_stock` diabaikan/diset `null`, dan default `unit` adalah `"jasa"`. Jika `type === 'part'`, `stock_qty` default `0` (wajib ≥ 0) dan default `unit` adalah `"pcs"`. Jika `category_id` dikirim namun tidak ditemukan, kembalikan `400 VALIDATION_ERROR` (`details: [{ field: "category_id" }]`).
+- **Aturan:**
+  - Jika `type === 'service'`, `stock_qty` dan `min_stock` diabaikan/diset `null`, `cost_price` opsional, dan default `unit` adalah `"jasa"`.
+  - Jika `type === 'part'`, default `unit` adalah `"pcs"`, `stock_qty` default `0` (stok awal bengkel dicatat lewat nota **Stok Masuk** pertama), dan `cost_price` default `null` (dihitung otomatis dari rata-rata tertimbang Stok Masuk; jika payload mengirim `cost_price` non-null untuk `part`, tolak dengan `400 VALIDATION_ERROR` `details: [{ field: "cost_price" }]`).
+  - Jika `category_id` dikirim namun tidak ditemukan, kembalikan `400 VALIDATION_ERROR` (`details: [{ field: "category_id" }]`).
 - **Response `201`:** Item baru. **Errors:** `409 DUPLICATE_SKU`, `400 VALIDATION_ERROR`.
 
 ### `PATCH /api/v1/catalog-items/:id`
 - **Auth:** `owner`
-- **Request (parsial):** `category_id`, `sku`, `name`, `unit`, `sell_price`, `cost_price`, `min_stock`, `description`, `is_active`.
-- **Aturan:** `type` dan `stock_qty` tidak diubah langsung lewat endpoint ini (penambahan stok melalui `POST /api/v1/stock-ins` agar jejak stok tercatat).
+- **Request (parsial):** `category_id`, `sku`, `name`, `unit`, `sell_price`, `cost_price` (khusus `type = 'service'`), `min_stock` (khusus `type = 'part'`), `description`, `is_active`.
+- **Aturan:**
+  - `type` dan `stock_qty` tidak dapat diubah lewat endpoint ini (penambahan stok melalui `POST /api/v1/stock-ins` agar jejak stok tercatat; mengirim field terlarang ditolak dengan `400 VALIDATION_ERROR`).
+  - **Proteksi `cost_price` untuk Sparepart (`type = 'part'`):** perubahan manual `cost_price` **ditolak dengan `400 VALIDATION_ERROR`** (`details: [{ field: "cost_price" }]`) — harga modal sparepart hanya diperbarui otomatis oleh sistem melalui *moving weighted average* pada `POST /api/v1/stock-ins`.
 - **Response `200`:** Item terbaru.
 
 ### `PATCH /api/v1/catalog-items/:id/status`
@@ -265,42 +268,138 @@ Semua respons non-2xx menggunakan struktur berikut:
 
 ### `GET /api/v1/stock-ins`
 - **Auth:** `owner`
-- **Query:** `catalog_item_id`, `from` (ISO date), `to` (ISO date), `q` (nama barang/supplier/ref), `page`, `limit`
-- **Response `200`:** Paginated list `stock_in_entries` (termasuk `item_name`, `item_sku`, `created_by_name`).
-
-### `POST /api/v1/stock-ins`
-- **Auth:** `owner`
-- **Request:**
+- **Query:** `catalog_item_id` (filter nota yang memuat sparepart tersebut), `from` (`YYYY-MM-DD` / ISO date), `to` (`YYYY-MM-DD` / ISO date), `q` (pencarian `receipt_number`, `supplier_name`, `reference_no`, atau nama/SKU barang pada baris nota), `page`, `limit`.
+- **Response `200`:** Paginated list header nota (`stock_in_receipts`) beserta ringkasan baris item:
 ```json
 {
-  "catalog_item_id": "uuid",
-  "quantity": 20,
-  "unit_cost": 60000,
-  "update_cost_price": true,
-  "supplier_name": "PT Sumber Oli Jaya",
-  "reference_no": "SJ-2026-1102",
-  "notes": "Restok rutin Desember",
-  "received_at": "2026-12-22T09:00:00Z"
+  "data": [
+    {
+      "id": "uuid",
+      "receipt_number": "SIN-20261222-0001",
+      "supplier_name": "PT Sumber Oli Jaya",
+      "reference_no": "SJ-2026-1102",
+      "notes": "Restok rutin Desember",
+      "received_at": "2026-12-22T09:00:00.000Z",
+      "items_count": 2,
+      "total_quantity": 30,
+      "total_cost": 1480000,
+      "created_by": "uuid",
+      "created_by_name": "Budi Owner",
+      "created_at": "2026-12-22T09:00:05.000Z",
+      "items": [
+        {
+          "id": "uuid",
+          "catalog_item_id": "uuid-oli",
+          "item_name": "Oli Mesin 10W-40 1L",
+          "item_sku": "OLI-10W40-1L",
+          "item_unit": "liter",
+          "quantity": 20,
+          "unit_cost": 60000,
+          "line_total": 1200000
+        },
+        {
+          "id": "uuid",
+          "catalog_item_id": "uuid-filter",
+          "item_name": "Filter Oli Avanza/Xenia",
+          "item_sku": "FLT-OLI-AVZ",
+          "item_unit": "pcs",
+          "quantity": 10,
+          "unit_cost": 28000,
+          "line_total": 280000
+        }
+      ]
+    }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "total_pages": 1 }
 }
 ```
-- **Response `201`:**
+
+### `GET /api/v1/stock-ins/:id`
+- **Auth:** `owner`
+- **Response `200`:** Detail lengkap 1 nota stok masuk beserta snapshot perubahan stok & HPP per baris item:
 ```json
 {
   "data": {
-    "entry": {
-      "id": "uuid",
-      "catalog_item_id": "uuid",
-      "quantity": 20,
-      "unit_cost": 60000,
-      "supplier_name": "PT Sumber Oli Jaya",
-      "reference_no": "SJ-2026-1102",
-      "received_at": "2026-12-22T09:00:00.000Z"
-    },
-    "updated_stock_qty": 24
+    "id": "uuid",
+    "receipt_number": "SIN-20261222-0001",
+    "supplier_name": "PT Sumber Oli Jaya",
+    "reference_no": "SJ-2026-1102",
+    "notes": "Restok rutin Desember",
+    "received_at": "2026-12-22T09:00:00.000Z",
+    "items_count": 2,
+    "total_quantity": 30,
+    "total_cost": 1480000,
+    "created_by": "uuid",
+    "created_by_name": "Budi Owner",
+    "created_at": "2026-12-22T09:00:05.000Z",
+    "items": [
+      {
+        "id": "uuid",
+        "catalog_item_id": "uuid-oli",
+        "item_name": "Oli Mesin 10W-40 1L",
+        "item_sku": "OLI-10W40-1L",
+        "item_unit": "liter",
+        "quantity": 20,
+        "unit_cost": 60000,
+        "line_total": 1200000,
+        "previous_stock_qty": 4,
+        "new_stock_qty": 24,
+        "previous_cost_price": 62000,
+        "new_cost_price": 60333
+      },
+      {
+        "id": "uuid",
+        "catalog_item_id": "uuid-filter",
+        "item_name": "Filter Oli Avanza/Xenia",
+        "item_sku": "FLT-OLI-AVZ",
+        "item_unit": "pcs",
+        "quantity": 10,
+        "unit_cost": 28000,
+        "line_total": 280000,
+        "previous_stock_qty": 0,
+        "new_stock_qty": 10,
+        "previous_cost_price": null,
+        "new_cost_price": 28000
+      }
+    ]
   }
 }
 ```
-- **Errors:** `400 VALIDATION_ERROR` (bukan item `part` atau `quantity <= 0`), `404 NOT_FOUND`.
+- **Errors:** `404 NOT_FOUND`.
+
+### `POST /api/v1/stock-ins`
+- **Auth:** `owner`
+- **Request (Multi-Item Nota):**
+```json
+{
+  "supplier_name": "PT Sumber Oli Jaya",
+  "reference_no": "SJ-2026-1102",
+  "notes": "Restok rutin Desember",
+  "received_at": "2026-12-22T09:00:00Z",
+  "items": [
+    {
+      "catalog_item_id": "uuid-oli",
+      "quantity": 20,
+      "unit_cost": 60000
+    },
+    {
+      "catalog_item_id": "uuid-filter",
+      "quantity": 10,
+      "unit_cost": 28000
+    }
+  ]
+}
+```
+- **Aturan Bisnis & Moving Weighted Average:**
+  - `items` wajib berisi minimal 1 baris (`>= 1`) dan tidak boleh memiliki `catalog_item_id` duplikat dalam satu nota.
+  - Setiap baris: `catalog_item_id` wajib merujuk ke item `type = 'part'`, `quantity` integer `> 0`, dan `unit_cost` opsional (integer `>= 0` atau `null`).
+  - Field lama `update_cost_price` **dihapus**; pembaruan `cost_price` katalog berjalan otomatis melalui **moving weighted average** di dalam transaksi DB (`FOR UPDATE`):
+    - `HPP_baru = round(((stok_lama * HPP_lama) + (qty_masuk * harga_beli_baru)) / (stok_lama + qty_masuk))`
+    - Jika `stok_lama <= 0` atau `HPP_lama IS NULL` → `HPP_baru = harga_beli_baru`.
+    - Jika `harga_beli_baru IS NULL` → `cost_price` katalog tidak berubah (`new_cost_price = previous_cost_price`).
+  - Eksekusi bersifat **atomik penuh**: apabila 1 baris invalid (`catalog_item_id` tidak ditemukan, bertipe `service`, duplikat, atau `quantity <= 0`), seluruh nota di-rollback.
+- **Response `201`:** Objek nota stok masuk lengkap (struktur sama seperti `GET /api/v1/stock-ins/:id`).
+- **Errors:** `400 VALIDATION_ERROR` (daftar `items` kosong, duplikat `catalog_item_id`, `catalog_item_id` tidak ditemukan, item bukan `part`, atau `quantity <= 0` — menyertakan `details[].field`, mis. `items[1].catalog_item_id`).
 
 ---
 

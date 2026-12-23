@@ -61,18 +61,29 @@ Dokumen ini mendefinisikan alur navigasi, interaksi per halaman/layar, dan penan
 
 #### D. Katalog Jasa & Sparepart (`/catalog`) — *Owner Only*
 1. Filter tab: **Semua**, **Jasa**, **Sparepart**, plus filter status (`Aktif` / `Nonaktif`), toggle filter **Stok Menipis**, dan kotak pencarian nama/SKU.
-2. Tabel menampilkan: Nama & SKU, Jenis (`Jasa` / `Sparepart`), Kategori, Harga Jual, Harga Modal (opsional, tampil `—` jika kosong), Stok (`—` untuk Jasa; angka + badge peringatan amber jika `stock_qty <= min_stock`), Status (`Aktif` / `Nonaktif`), dan aksi borderless (**Ubah**, **Nonaktifkan/Aktifkan**).
-3. Tombol **+ Tambah Item** membuka dialog form:
+2. Tabel menampilkan: Nama & SKU, Jenis (`Jasa` / `Sparepart`), Kategori, Harga Jual, Harga Modal (opsional; tampil `—` jika kosong / belum pernah ada Stok Masuk dengan harga beli), Stok (`—` untuk Jasa; angka + badge peringatan amber jika `stock_qty <= min_stock`), Status (`Aktif` / `Nonaktif`), dan aksi borderless (**Ubah**, **Nonaktifkan/Aktifkan**).
+3. Tombol **+ Tambah Item** membuka dialog form **Create**:
    - Pilih jenis `Jasa` atau `Sparepart`.
-   - Jika `Jasa`: sembunyikan field Stok Awal & Batas Stok Menipis.
-   - Jika `Sparepart`: tampilkan field Stok Awal (saat create, read-only saat edit — penambahan stok lewat menu Stok Masuk) dan Batas Stok Menipis.
-4. Tombol kelola kategori (dialog ringan untuk tambah/ubah nama kategori).
+   - Jika `Jasa`: sembunyikan field Stok & Batas Stok Menipis; Harga Modal opsional.
+   - Jika `Sparepart`: **tanpa input `Harga Modal`** (stok awal `0` dan `cost_price` kosong sampai ada pencatatan **Stok Masuk** pertama) serta tampilkan field Batas Stok Menipis. Sertakan info singkat bahwa stok awal dan harga modal dicatat lewat menu **Stok Masuk**.
+4. Aksi **Ubah** membuka dialog form **Edit**:
+   - Jika `Sparepart`: tampilkan `Stok Saat Ini` dan `Harga Modal` sebagai **read-only** dengan keterangan: *"Dihitung otomatis dari rata-rata Stok Masuk"* (tidak bisa diubah manual).
+5. Tombol kelola kategori (dialog ringan untuk tambah/ubah nama kategori).
 
 #### E. Stok Masuk (`/stock-in` & `/stock-in/new`) — *Owner Only*
-1. **Daftar Riwayat (`/stock-in`):** Filter rentang tanggal & pencarian nama sparepart/supplier. Tabel menampilkan Tanggal Masuk, Nama Sparepart, Qty Masuk (`+N`), Harga Modal Satuan, Supplier/Referensi, Dicatat Oleh. Tombol utama **+ Catat Stok Masuk** menuju `/stock-in/new`.
+1. **Daftar Riwayat (`/stock-in`):**
+   - Filter rentang tanggal & pencarian nomor nota / nama supplier / no. referensi / nama sparepart.
+   - Tabel menampilkan per nota penerimaan (`stock_in_receipts`): Tanggal Masuk, No. Nota (`SIN-...`), Supplier & No. Referensi, Ringkasan Sparepart (jumlah jenis item & total qty masuk beserta cuplikan nama barang), Total Nilai Pembelian (`Rp ...`), Dicatat Oleh, dan aksi **Detail** (membuka rincian seluruh baris item nota dari `GET /api/v1/stock-ins/:id`, termasuk stok & HPP sebelum/sesudah).
+   - Tombol utama **+ Catat Stok Masuk** menuju `/stock-in/new`.
 2. **Form Tambah Stok Masuk (`/stock-in/new`):**
-   - Halaman khusus (*dedicated page*) dengan tombol kembali ikon panah kotak di kiri judul H1 **"Catat Stok Masuk"**.
-   - Field: Pilih Sparepart (hanya item `type = 'part'` aktif, menampilkan stok saat ini), Jumlah Masuk (integer > 0), Harga Modal Satuan (opsional) + checkbox *"Perbarui harga modal default di katalog"*, Nama Supplier (opsional), No. Referensi/Faktur (opsional), Tanggal Masuk (default hari ini), Catatan (opsional).
+   - Halaman khusus (*dedicated single page*, tanpa draft) dengan tombol kembali ikon panah kotak di kiri judul H1 **"Catat Stok Masuk"**.
+   - **Header Nota:** Nama Supplier (opsional), No. Referensi/Faktur Supplier (opsional), Tanggal Masuk (default hari ini), Catatan (opsional).
+   - **Daftar Baris Sparepart (Multi-Item):**
+     - Mendukung tombol **+ Tambah Baris Sparepart** dan tombol hapus baris (minimal 1 baris).
+     - Tiap baris berisi: Pilih Sparepart (hanya item `type = 'part'` aktif, menampilkan stok & HPP saat ini; mencegah pemilihan sparepart yang sama pada lebih dari 1 baris), Jumlah Masuk (integer > 0), Harga Beli Satuan (opsional, IDR), dan **Subtotal Baris** (`qty × harga beli`, dihitung otomatis real-time; tampil `—` jika harga beli kosong).
+     - **Tanpa checkbox manual *"Perbarui harga modal default di katalog"*** — sertakan keterangan ringkas bahwa **Harga Modal (HPP) katalog diperbarui otomatis** menggunakan rata-rata tertimbang (*moving weighted average*) untuk setiap baris yang mencantumkan harga beli.
+     - Mendukung query param `?itemId=...` (dari tombol cepat Alert Stok Menipis di Dashboard) untuk pra-isi baris pertama.
+   - **Ringkasan Total Nilai Pembelian:** Menampilkan total jumlah jenis item, total qty masuk, dan **Total Nilai Pembelian** (penjumlahan subtotal seluruh baris).
    - Aksi: **Batal** dan **Simpan Stok Masuk** (tanpa tombol *Simpan draft*).
    - Sukses: toast konfirmasi dan kembali ke `/stock-in` dengan data terbaru.
 
