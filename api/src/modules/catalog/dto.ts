@@ -1,0 +1,129 @@
+import { z } from '@hono/zod-openapi';
+import { INT4_MAX } from '../../lib/validation';
+
+export const categoryTypeSchema = z.enum(['service', 'part', 'both']);
+export const catalogItemTypeSchema = z.enum(['service', 'part']);
+
+export const categorySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: categoryTypeSchema,
+  sort_order: z.number().int(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const createCategorySchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    type: categoryTypeSchema.default('both'),
+    sort_order: z.number().int().min(-32768).max(32767).default(0),
+  })
+  .strict();
+
+export const updateCategorySchema = z
+  .object({
+    name: z.string().trim().min(1).max(80).optional(),
+    type: categoryTypeSchema.optional(),
+    sort_order: z.number().int().min(-32768).max(32767).optional(),
+    is_active: z.boolean().optional(),
+  })
+  .strict();
+
+export const catalogItemSchema = z.object({
+  id: z.string(),
+  category_id: z.string().nullable(),
+  category_name: z.string().nullable(),
+  sku: z.string().nullable(),
+  name: z.string(),
+  type: catalogItemTypeSchema,
+  unit: z.string(),
+  sell_price: z.number().int(),
+  cost_price: z.number().int().nullable(),
+  stock_qty: z.number().int().nullable(),
+  min_stock: z.number().int().nullable(),
+  is_low_stock: z.boolean(),
+  description: z.string().nullable(),
+  is_active: z.boolean(),
+});
+
+export const createCatalogItemSchema = z
+  .object({
+    category_id: z.string().uuid().nullable().optional(),
+    sku: z.string().trim().max(50).nullable().optional(),
+    name: z.string().trim().min(1).max(150),
+    type: catalogItemTypeSchema,
+    unit: z.string().trim().min(1).max(30).optional(),
+    sell_price: z.number().int().min(0).max(INT4_MAX),
+    cost_price: z.number().int().min(0).max(INT4_MAX).nullable().optional(),
+    stock_qty: z.number().int().min(0).max(INT4_MAX).optional(),
+    min_stock: z.number().int().min(0).max(INT4_MAX).nullable().optional(),
+    description: z.string().trim().max(1000).nullable().optional(),
+    is_active: z.boolean().optional(),
+  })
+  .strict();
+
+export const updateCatalogItemSchema = z
+  .object({
+    category_id: z.string().uuid().nullable().optional(),
+    sku: z.string().trim().max(50).nullable().optional(),
+    name: z.string().trim().min(1).max(150).optional(),
+    unit: z.string().trim().min(1).max(30).optional(),
+    sell_price: z.number().int().min(0).max(INT4_MAX).optional(),
+    cost_price: z.number().int().min(0).max(INT4_MAX).nullable().optional(),
+    min_stock: z.number().int().min(0).max(INT4_MAX).nullable().optional(),
+    description: z.string().trim().max(1000).nullable().optional(),
+    is_active: z.boolean().optional(),
+  })
+  .strict();
+
+export const updateCatalogStatusSchema = z.object({ is_active: z.boolean() }).strict();
+
+export const stockInEntrySchema = z.object({
+  id: z.string(),
+  catalog_item_id: z.string(),
+  item_name: z.string(),
+  item_sku: z.string().nullable(),
+  quantity: z.number().int(),
+  unit_cost: z.number().int().nullable(),
+  supplier_name: z.string().nullable(),
+  reference_no: z.string().nullable(),
+  notes: z.string().nullable(),
+  received_at: z.string(),
+  created_by: z.string(),
+  created_by_name: z.string(),
+  created_at: z.string(),
+});
+
+export const createStockInSchema = z
+  .object({
+    catalog_item_id: z.string().uuid(),
+    quantity: z.number().int().min(1).max(INT4_MAX),
+    unit_cost: z.number().int().min(0).max(INT4_MAX).nullable().optional(),
+    update_cost_price: z.boolean().optional(),
+    supplier_name: z.string().trim().max(120).nullable().optional(),
+    reference_no: z.string().trim().max(80).nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+    received_at: z.string().datetime({ offset: true }).optional(),
+  })
+  .strict();
+
+export const stockInCreateResponseSchema = z.object({
+  entry: z.object({
+    id: z.string(),
+    catalog_item_id: z.string(),
+    quantity: z.number().int(),
+    unit_cost: z.number().int().nullable(),
+    supplier_name: z.string().nullable(),
+    reference_no: z.string().nullable(),
+    received_at: z.string(),
+  }),
+  updated_stock_qty: z.number().int(),
+});
+
+export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
+export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
+export type CreateCatalogItemInput = z.infer<typeof createCatalogItemSchema>;
+export type UpdateCatalogItemInput = z.infer<typeof updateCatalogItemSchema>;
+export type CreateStockInInput = z.infer<typeof createStockInSchema>;

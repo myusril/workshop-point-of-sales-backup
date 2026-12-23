@@ -1,0 +1,344 @@
+import type { AppConfig } from '../../env';
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { errorResponses, jsonContent, okResponseSchema, paginatedResponseSchema, security } from '../../lib/openapi';
+import { paginationMeta, paginationQuery, resolvePagination } from '../../lib/http';
+import { getClientIp } from '../../lib/request';
+import { wibDayStart, wibNextDayStart } from '../../lib/time';
+import { isDateOnlyValue } from '../../lib/validation';
+import { createAuthMiddleware, requireRole } from '../../middleware/auth';
+import type { AppEnv } from '../../types';
+import type { AuthService } from '../auth/service';
+import type { TokenService } from '../../lib/tokens';
+import {
+  catalogItemSchema,
+  catalogItemTypeSchema,
+  categorySchema,
+  categoryTypeSchema,
+  createCatalogItemSchema,
+  createCategorySchema,
+  createStockInSchema,
+  stockInCreateResponseSchema,
+  stockInEntrySchema,
+  updateCatalogItemSchema,
+  updateCatalogStatusSchema,
+  updateCategorySchema,
+} from './dto';
+import type { CatalogService } from './service';
+
+type Deps = {
+  config: AppConfig;
+  auth: AuthService;
+  tokenService: TokenService;
+  catalog: CatalogService;
+};
+
+const dateQuery = z
+  .string()
+  .refine((value) => isDateOnlyValue(value), { message: 'Tanggal harus berformat YYYY-MM-DD' });
+
+export function createCatalogRoutes(deps: Deps) {
+  const app = new OpenAPIHono<AppEnv>();
+  const authMiddleware = createAuthMiddleware(deps);
+  const ownerOnly = requireRole('owner');
+
+  const listCategoriesRoute = createRoute({
+    method: 'get',
+    path: '/categories',
+    tags: ['catalog'],
+    summary: 'Daftar kategori jasa/sparepart',
+    middleware: [authMiddleware] as const,
+    security,
+    request: {
+      query: z.object({
+        type: categoryTypeSchema.optional(),
+        is_active: z.enum(['true', 'false']).optional(),
+      }),
+    },
+    responses: {
+      200: { description: 'Daftar kategori', ...jsonContent(okResponseSchema(z.array(categorySchema))) },
+      401: errorResponses[401],
+    },
+  });
+
+  app.openapi(listCategoriesRoute, async (c) => {
+    const query = c.req.valid('query');
+    const rows = await deps.catalog.listCategories({
+      type: query.type,
+      isActive: query.is_active === undefined ? undefined : query.is_active === 'true',
+    });
+    return c.json({ data: rows }, 200);
+  });
+
+  const createCategoryRoute = createRoute({
+    method: 'post',
+    path: '/categories',
+    tags: ['catalog'],
+    summary: 'Buat kategori (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: { body: { required: true, ...jsonContent(createCategorySchema) } },
+    responses: {
+      201: { description: 'Kategori baru', ...jsonContent(okResponseSchema(categorySchema)) },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+      409: errorResponses[409],
+    },
+  });
+
+  app.openapi(createCategoryRoute, async (c) => {
+    const input = c.req.valid('json');
+    const row = await deps.catalog.createCategory(c.get('auth').id, input, {
+      ipAddress: getClientIp(c, deps.config),
+    });
+    return c.json({ data: row }, 201);
+  });
+
+  const updateCategoryRoute = createRoute({
+    method: 'patch',
+    path: '/categories/{id}',
+    tags: ['catalog'],
+    summary: 'Ubah kategori (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: {
+      params: z.object({ id: z.string().uuid() }),
+      body: { required: true, ...jsonContent(updateCategorySchema) },
+    },
+    responses: {
+      200: { description: 'Kategori terbaru', ...jsonContent(okResponseSchema(categorySchema)) },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+      404: errorResponses[404],
+      409: errorResponses[409],
+    },
+  });
+
+  app.openapi(updateCategoryRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const input = c.req.valid('json');
+    const row = await deps.catalog.updateCategory(c.get('auth').id, id, input, {
+      ipAddress: getClientIp(c, deps.config),
+    });
+    return c.json({ data: row }, 200);
+  });
+
+  const listItemsRoute = createRoute({
+    method: 'get',
+    path: '/catalog-items',
+    tags: ['catalog'],
+    summary: 'Daftar jasa & sparepart',
+    middleware: [authMiddleware] as const,
+    security,
+    request: {
+      query: paginationQuery.extend({
+        q: z.string().trim().max(100).optional(),
+        type: catalogItemTypeSchema.optional(),
+        category_id: z.string().uuid().optional(),
+        is_active: z.enum(['true', 'false']).optional(),
+        low_stock: z.enum(['true', 'false']).optional(),
+      }),
+    },
+    responses: {
+      200: { description: 'Daftar item katalog', ...jsonContent(paginatedResponseSchema(catalogItemSchema)) },
+      400: errorResponses[400],
+      401: errorResponses[401],
+    },
+  });
+
+  app.openapi(listItemsRoute, async (c) => {
+    const query = c.req.valid('query');
+    const pagination = resolvePagination(query);
+    const result = await deps.catalog.listCatalogItems(
+      {
+        q: query.q,
+        type: query.type,
+        categoryId: query.category_id,
+        isActive: query.is_active === undefined ? undefined : query.is_active === 'true',
+        lowStock: query.low_stock === 'true',
+      },
+      c.get('auth').role,
+      { limit: pagination.limit, offset: pagination.offset },
+    );
+    return c.json({ data: result.rows, meta: paginationMeta(pagination, result.total) }, 200);
+  });
+
+  const getItemRoute = createRoute({
+    method: 'get',
+    path: '/catalog-items/{id}',
+    tags: ['catalog'],
+    summary: 'Detail item katalog',
+    middleware: [authMiddleware] as const,
+    security,
+    request: { params: z.object({ id: z.string().uuid() }) },
+    responses: {
+      200: { description: 'Detail item', ...jsonContent(okResponseSchema(catalogItemSchema)) },
+      401: errorResponses[401],
+      404: errorResponses[404],
+    },
+  });
+
+  app.openapi(getItemRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const item = await deps.catalog.getCatalogItem(id, c.get('auth').role);
+    return c.json({ data: item }, 200);
+  });
+
+  const createItemRoute = createRoute({
+    method: 'post',
+    path: '/catalog-items',
+    tags: ['catalog'],
+    summary: 'Buat item katalog (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: { body: { required: true, ...jsonContent(createCatalogItemSchema) } },
+    responses: {
+      201: { description: 'Item baru', ...jsonContent(okResponseSchema(catalogItemSchema)) },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+      409: errorResponses[409],
+    },
+  });
+
+  app.openapi(createItemRoute, async (c) => {
+    const input = c.req.valid('json');
+    const item = await deps.catalog.createCatalogItem(c.get('auth').id, input, {
+      ipAddress: getClientIp(c, deps.config),
+    });
+    return c.json({ data: item }, 201);
+  });
+
+  const updateItemRoute = createRoute({
+    method: 'patch',
+    path: '/catalog-items/{id}',
+    tags: ['catalog'],
+    summary: 'Ubah item katalog (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: {
+      params: z.object({ id: z.string().uuid() }),
+      body: { required: true, ...jsonContent(updateCatalogItemSchema) },
+    },
+    responses: {
+      200: { description: 'Item terbaru', ...jsonContent(okResponseSchema(catalogItemSchema)) },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+      404: errorResponses[404],
+      409: errorResponses[409],
+    },
+  });
+
+  app.openapi(updateItemRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const input = c.req.valid('json');
+    const item = await deps.catalog.updateCatalogItem(c.get('auth').id, id, input, {
+      ipAddress: getClientIp(c, deps.config),
+    });
+    return c.json({ data: item }, 200);
+  });
+
+  const updateStatusRoute = createRoute({
+    method: 'patch',
+    path: '/catalog-items/{id}/status',
+    tags: ['catalog'],
+    summary: 'Aktifkan/nonaktifkan item katalog (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: {
+      params: z.object({ id: z.string().uuid() }),
+      body: { required: true, ...jsonContent(updateCatalogStatusSchema) },
+    },
+    responses: {
+      200: {
+        description: 'Status terbaru',
+        ...jsonContent(
+          okResponseSchema(z.object({ id: z.string(), is_active: z.boolean() })),
+        ),
+      },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+      404: errorResponses[404],
+    },
+  });
+
+  app.openapi(updateStatusRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const input = c.req.valid('json');
+    const result = await deps.catalog.updateCatalogItemStatus(c.get('auth').id, id, input.is_active, {
+      ipAddress: getClientIp(c, deps.config),
+    });
+    return c.json({ data: result }, 200);
+  });
+
+  const listStockInsRoute = createRoute({
+    method: 'get',
+    path: '/stock-ins',
+    tags: ['catalog'],
+    summary: 'Riwayat stok masuk (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: {
+      query: paginationQuery.extend({
+        catalog_item_id: z.string().uuid().optional(),
+        from: dateQuery.optional(),
+        to: dateQuery.optional(),
+        q: z.string().trim().max(100).optional(),
+      }),
+    },
+    responses: {
+      200: { description: 'Daftar stok masuk', ...jsonContent(paginatedResponseSchema(stockInEntrySchema)) },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+    },
+  });
+
+  app.openapi(listStockInsRoute, async (c) => {
+    const query = c.req.valid('query');
+    const pagination = resolvePagination(query);
+    const result = await deps.catalog.listStockIns(
+      {
+        catalogItemId: query.catalog_item_id,
+        from: query.from ? wibDayStart(query.from) : undefined,
+        toExclusive: query.to ? wibNextDayStart(query.to) : undefined,
+        q: query.q,
+      },
+      { limit: pagination.limit, offset: pagination.offset },
+    );
+    return c.json({ data: result.rows, meta: paginationMeta(pagination, result.total) }, 200);
+  });
+
+  const createStockInRoute = createRoute({
+    method: 'post',
+    path: '/stock-ins',
+    tags: ['catalog'],
+    summary: 'Catat stok masuk sparepart (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: { body: { required: true, ...jsonContent(createStockInSchema) } },
+    responses: {
+      201: {
+        description: 'Stok masuk tercatat',
+        ...jsonContent(okResponseSchema(stockInCreateResponseSchema)),
+      },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+      404: errorResponses[404],
+    },
+  });
+
+  app.openapi(createStockInRoute, async (c) => {
+    const input = c.req.valid('json');
+    const result = await deps.catalog.createStockIn(c.get('auth').id, input, {
+      ipAddress: getClientIp(c, deps.config),
+    });
+    return c.json({ data: result }, 201);
+  });
+
+  return app;
+}

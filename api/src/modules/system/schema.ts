@@ -1,0 +1,51 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  jsonb,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+import { users } from '../auth/schema';
+
+export const settings = pgTable(
+  'settings',
+  {
+    id: varchar('id', { length: 20 }).primaryKey().default('default'),
+    workshopName: varchar('workshop_name', { length: 120 }).notNull().default('AutoPOS Bengkel'),
+    workshopAddress: text('workshop_address'),
+    workshopPhone: varchar('workshop_phone', { length: 30 }),
+    receiptHeader: text('receipt_header'),
+    receiptFooter: text('receipt_footer').default('Terima kasih atas kepercayaan Anda.'),
+    taxRatePercent: smallint('tax_rate_percent').notNull().default(0),
+    currency: varchar('currency', { length: 10 }).notNull().default('IDR'),
+    updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('chk_settings_singleton', sql`${t.id} = 'default'`),
+    check(
+      'chk_settings_tax_rate',
+      sql`${t.taxRatePercent} >= 0 AND ${t.taxRatePercent} <= 100`,
+    ),
+  ],
+);
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    action: varchar('action', { length: 60 }).notNull(),
+    entityType: varchar('entity_type', { length: 40 }).notNull(),
+    entityId: varchar('entity_id', { length: 64 }).notNull(),
+    metadata: jsonb('metadata').notNull().default(sql`'{}'::jsonb`),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('idx_audit_logs_entity').on(t.entityType, t.entityId, t.createdAt.desc())],
+);
