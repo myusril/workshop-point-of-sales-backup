@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FileText, Plus, Search } from "lucide-react";
-import { useStockIns } from "@/lib/api/queries";
+import { useStockIns, useSuppliers } from "@/lib/api/queries";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { StockInReceipt } from "@/lib/api/types";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 
@@ -28,25 +29,33 @@ export default function StockInPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
+  const [supplierFilter, setSupplierFilter] = useState("all");
   const [detailId, setDetailId] = useState<string | null>(null);
   const debouncedSearch = useDebouncedValue(search, 250);
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, from, to]);
+  }, [debouncedSearch, from, to, supplierFilter]);
 
   const params = useMemo(
     () => ({
       q: debouncedSearch.trim() || undefined,
       from: from || undefined,
       to: to || undefined,
+      supplier_id: supplierFilter === "all" ? undefined : supplierFilter,
       page,
       limit: 10,
     }),
-    [debouncedSearch, from, to, page],
+    [debouncedSearch, from, to, supplierFilter, page],
   );
 
   const { data, isLoading, error, refetch } = useStockIns(params);
+  const { data: suppliersPage } = useSuppliers({ page: 1, limit: 100 });
+  const suppliers = suppliersPage?.data ?? [];
+
+  function supplierLabel(receipt: StockInReceipt): string {
+    return receipt.supplier_name ?? "Tanpa Supplier";
+  }
 
   const columns: DataTableColumn<StockInReceipt>[] = [
     {
@@ -66,7 +75,7 @@ export default function StockInPage() {
       header: "Supplier & No. Referensi",
       cell: (receipt) => (
         <div>
-          <p className="text-[13px]">{receipt.supplier_name ?? "—"}</p>
+          <p className="text-[13px]">{supplierLabel(receipt)}</p>
           {receipt.reference_no ? (
             <p className="font-mono text-[11.5px] text-[var(--text-muted)]">{receipt.reference_no}</p>
           ) : null}
@@ -162,6 +171,25 @@ export default function StockInPage() {
             </Label>
             <DateInput id="stockin-to" value={to} onChange={(event) => setTo(event.target.value)} />
           </div>
+          <div className="w-[196px] space-y-1.5">
+            <Label htmlFor="stockin-supplier" className="block h-[18px] leading-[18px]">
+              Supplier
+            </Label>
+            <Select value={supplierFilter} onValueChange={setSupplierFilter}>
+              <SelectTrigger id="stockin-supplier" aria-label="Filter supplier stok masuk">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua supplier</SelectItem>
+                {suppliers.map((supplier) => (
+                  <SelectItem key={supplier.id} value={supplier.id}>
+                    {supplier.name}
+                    {supplier.is_active ? "" : " (nonaktif)"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <DataTable
@@ -204,7 +232,7 @@ export default function StockInPage() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
                 <span className="text-[var(--text-muted)]">
-                  {receipt.supplier_name ?? "Tanpa supplier"}
+                  {supplierLabel(receipt)}
                   {receipt.reference_no ? ` · ${receipt.reference_no}` : ""}
                 </span>
                 <Button variant="table" size="sm" onClick={() => setDetailId(receipt.id)}>

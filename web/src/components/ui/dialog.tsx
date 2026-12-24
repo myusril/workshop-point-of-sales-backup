@@ -41,19 +41,29 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close
-        className="focus-ring absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-        aria-label="Tutup dialog"
-      >
-        <X className="h-4 w-4" aria-hidden="true" />
-      </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
 ));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
-function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("border-b border-[var(--border)] px-5 py-4 pr-12", className)} {...props} />;
+function DialogHeader({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between gap-4 border-b border-[var(--border)] px-5 py-4",
+        className,
+      )}
+      {...props}
+    >
+      <div className="min-w-0 flex-1">{children}</div>
+      <DialogPrimitive.Close
+        className="focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+        aria-label="Tutup dialog"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </DialogPrimitive.Close>
+    </div>
+  );
 }
 
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

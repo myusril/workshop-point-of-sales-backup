@@ -15,6 +15,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SupplierCombobox } from "@/components/supplier-combobox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import type { CatalogItem } from "@/lib/api/types";
@@ -62,7 +63,7 @@ function StockInForm() {
   });
   const parts = useMemo(() => partsPage?.data ?? [], [partsPage]);
 
-  const [supplier, setSupplier] = useState("");
+  const [supplierId, setSupplierId] = useState<string | null>(null);
   const [referenceNo, setReferenceNo] = useState("");
   const [receivedDate, setReceivedDate] = useState(referenceDate);
   const [notes, setNotes] = useState("");
@@ -136,7 +137,7 @@ function StockInForm() {
         });
       });
       return api.createStockIn({
-        supplier_name: supplier.trim() || null,
+        supplier_id: supplierId,
         reference_no: referenceNo.trim() || null,
         notes: notes.trim() || null,
         received_at: `${receivedDate}T09:00:00+07:00`,
@@ -196,14 +197,12 @@ function StockInForm() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="stock-supplier">
-                    Nama Supplier <span className="font-normal text-[var(--text-muted)]">(opsional)</span>
+                    Supplier <span className="font-normal text-[var(--text-muted)]">(opsional)</span>
                   </Label>
-                  <Input
-                    id="stock-supplier"
-                    value={supplier}
-                    onChange={(event) => setSupplier(event.target.value)}
-                    placeholder="contoh: PT Sumber Sparepart"
-                  />
+                  <SupplierCombobox id="stock-supplier" value={supplierId} onChange={setSupplierId} />
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    Ketik untuk mencari supplier aktif. Default Tanpa Supplier.
+                  </p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="stock-ref">

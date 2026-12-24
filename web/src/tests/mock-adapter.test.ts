@@ -618,4 +618,95 @@ describe("mock adapter — paritas kontrak AutoPOS", () => {
       code: "UNAUTHORIZED",
     });
   });
+
+  it("master supplier: CRUD owner, unik case-insensitive, toggle, hapus eksplisit, dan RBAC kasir", async () => {
+    await loginKasir();
+    await expect(mockAdapter.listSuppliers()).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
+    await expect(
+      mockAdapter.createSupplier({ name: "Supplier Kasir" }),
+    ).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
+
+    await loginOwner();
+    const active = await mockAdapter.listSuppliers({ active: true, limit: 100 });
+    expect(active.data.every((supplier) => supplier.is_active)).toBe(true);
+    expect(active.data.some((supplier) => supplier.name === "PT Sumber Sparepart")).toBe(true);
+    expect(active.data.some((supplier) => supplier.name === "UD Sinar Jaya")).toBe(false);
+
+    await expect(mockAdapter.createSupplier({ name: "  pt sumber sparepart " })).rejects.toMatchObject({
+      status: 409,
+      code: "DUPLICATE_SUPPLIER",
+    });
+    await expect(mockAdapter.createSupplier({ name: "   " })).rejects.toMatchObject({
+      status: 400,
+      code: "VALIDATION_ERROR",
+    });
+
+    const created = await mockAdapter.createSupplier({
+      name: "  PT Mitra Baru  ",
+      phone: "021-1112223",
+      address: "Jl. Baru No. 1",
+    });
+    expect(created).toMatchObject({
+      name: "PT Mitra Baru",
+      phone: "021-1112223",
+      address: "Jl. Baru No. 1",
+      is_active: true,
+      receipts_count: 0,
+    });
+
+    const renamed = await mockAdapter.updateSupplier(created.id, { name: "PT Mitra Baru Jaya", notes: "PIC Budi" });
+    expect(renamed.name).toBe("PT Mitra Baru Jaya");
+    expect(renamed.notes).toBe("PIC Budi");
+
+    const deactivated = await mockAdapter.updateSupplier(created.id, { is_active: false });
+    expect(deactivated.is_active).toBe(false);
+    const activated = await mockAdapter.updateSupplier(created.id, { is_active: true });
+    expect(activated.is_active).toBe(true);
+
+    const hardDeleted = await mockAdapter.deleteSupplier(created.id);
+    expect(hardDeleted).toEqual({ id: created.id, action: "deleted", is_active: false });
+    await expect(mockAdapter.updateSupplier(created.id, { name: "X" })).rejects.toMatchObject({
+      status: 404,
+      code: "NOT_FOUND",
+    });
+
+    const softDeleted = await mockAdapter.deleteSupplier("sup-sumber");
+    expect(softDeleted).toEqual({ id: "sup-sumber", action: "deactivated", is_active: false });
+    expect((await mockAdapter.listSuppliers({ search: "sumber" })).data.find((s) => s.id === "sup-sumber")?.is_active).toBe(false);
+  });
+
+  it("stok masuk supplier_id: validasi aktif, snapshot nama, dan filter supplier", async () => {
+    await loginOwner();
+    await expect(
+      mockAdapter.createStockIn({
+        supplier_id: "sup-sinar",
+        items: [{ catalog_item_id: "part-kampas", quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR", details: [{ field: "supplier_id" }] });
+    await expect(
+      mockAdapter.createStockIn({
+        supplier_id: "sup-tidak-ada",
+        items: [{ catalog_item_id: "part-kampas", quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR", details: [{ field: "supplier_id" }] });
+
+    const withSupplier = await mockAdapter.createStockIn({
+      supplier_id: "sup-karya",
+      items: [{ catalog_item_id: "part-kampas", quantity: 1, unit_cost: 100_000 }],
+    });
+    expect(withSupplier.supplier_id).toBe("sup-karya");
+    expect(withSupplier.supplier_name).toBe("UD Karya Abadi");
+
+    const withoutSupplier = await mockAdapter.createStockIn({
+      supplier_id: null,
+      items: [{ catalog_item_id: "part-oli", quantity: 1 }],
+    });
+    expect(withoutSupplier.supplier_id).toBeNull();
+    expect(withoutSupplier.supplier_name).toBeNull();
+
+    const filtered = await mockAdapter.listStockIns({ supplier_id: "sup-karya" });
+    expect(filtered.data).toHaveLength(1);
+    expect(filtered.data[0].receipt_number).toBe(withSupplier.receipt_number);
+    expect((await mockAdapter.listSuppliers({ search: "karya" })).data[0].receipts_count).toBe(1);
+  });
 });

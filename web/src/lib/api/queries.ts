@@ -6,6 +6,7 @@ import type {
   CatalogListParams,
   CustomerListParams,
   StockInListParams,
+  SupplierListParams,
   TransactionListParams,
   UserListParams,
   VehicleListParams,
@@ -19,6 +20,7 @@ export const queryKeys = {
   vehicleHistory: (id: string, includeVoided: boolean) => ["vehicle-history", id, includeVoided] as const,
   catalog: (params: CatalogListParams) => ["catalog", params] as const,
   categories: () => ["categories"] as const,
+  suppliers: (params: SupplierListParams) => ["suppliers", params] as const,
   stockIns: (params: StockInListParams) => ["stock-ins", params] as const,
   stockIn: (id: string) => ["stock-in", id] as const,
   transactions: (params: TransactionListParams) => ["transactions", params] as const,
@@ -69,6 +71,14 @@ export function useCategories() {
   return useQuery({
     queryKey: queryKeys.categories(),
     queryFn: () => api.listCategories(),
+  });
+}
+
+export function useSuppliers(params: SupplierListParams, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.suppliers(params),
+    queryFn: () => api.listSuppliers(params),
+    enabled,
   });
 }
 

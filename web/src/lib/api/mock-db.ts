@@ -39,9 +39,21 @@ export interface CatalogItemRecord {
   is_active: boolean;
 }
 
+export interface SupplierRecord {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  notes: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface StockInReceiptRecord {
   id: string;
   receipt_number: string;
+  supplier_id: string | null;
   supplier_name: string | null;
   reference_no: string | null;
   notes: string | null;
@@ -126,6 +138,7 @@ export interface TransactionRecord {
 export interface Database {
   users: UserRecord[];
   categories: CategoryRecord[];
+  suppliers: SupplierRecord[];
   catalogItems: CatalogItemRecord[];
   stockInReceipts: StockInReceiptRecord[];
   stockInItems: StockInItemRecord[];
@@ -337,10 +350,54 @@ const catalogItems: CatalogItemRecord[] = [
   },
 ];
 
+const suppliers: SupplierRecord[] = [
+  {
+    id: "sup-sumber",
+    name: "PT Sumber Sparepart",
+    phone: "021-5551234",
+    address: "Jl. Industri Raya No. 8, Jakarta",
+    notes: "Pengiriman rutin setiap Selasa",
+    is_active: true,
+    created_at: "2026-11-02T09:00:00+07:00",
+    updated_at: "2026-11-02T09:00:00+07:00",
+  },
+  {
+    id: "sup-jaya",
+    name: "CV Jaya Motor",
+    phone: "022-7788990",
+    address: "Jl. Otomotif No. 21, Bandung",
+    notes: "Langganan busi & kampas rem",
+    is_active: true,
+    created_at: "2026-11-10T10:30:00+07:00",
+    updated_at: "2026-11-10T10:30:00+07:00",
+  },
+  {
+    id: "sup-sinar",
+    name: "UD Sinar Jaya",
+    phone: "031-4455667",
+    address: "Jl. Pergudangan Blok C-4, Surabaya",
+    notes: "Sudah tidak aktif melayani restok",
+    is_active: false,
+    created_at: "2026-10-15T08:15:00+07:00",
+    updated_at: "2026-12-01T11:00:00+07:00",
+  },
+  {
+    id: "sup-karya",
+    name: "UD Karya Abadi",
+    phone: "0274-556677",
+    address: "Jl. Malioboro No. 45, Yogyakarta",
+    notes: null,
+    is_active: true,
+    created_at: "2026-12-05T13:20:00+07:00",
+    updated_at: "2026-12-05T13:20:00+07:00",
+  },
+];
+
 const stockInReceipts: StockInReceiptRecord[] = [
   {
     id: "sinr-0004",
     receipt_number: "SIN-20261218-0001",
+    supplier_id: "sup-sumber",
     supplier_name: "PT Sumber Sparepart",
     reference_no: "SJ-2026-1101",
     notes: "Restok rutin oli mesin & filter oli.",
@@ -352,6 +409,7 @@ const stockInReceipts: StockInReceiptRecord[] = [
   {
     id: "sinr-0003",
     receipt_number: "SIN-20261215-0001",
+    supplier_id: "sup-sumber",
     supplier_name: "PT Sumber Sparepart",
     reference_no: "SJ-2026-1102",
     notes: "Restok filter oli.",
@@ -363,6 +421,7 @@ const stockInReceipts: StockInReceiptRecord[] = [
   {
     id: "sinr-0002",
     receipt_number: "SIN-20261211-0001",
+    supplier_id: "sup-jaya",
     supplier_name: "CV Jaya Motor",
     reference_no: "SJ-2026-1088",
     notes: "Restok busi iridium.",
@@ -374,6 +433,7 @@ const stockInReceipts: StockInReceiptRecord[] = [
   {
     id: "sinr-0001",
     receipt_number: "SIN-20261206-0001",
+    supplier_id: "sup-jaya",
     supplier_name: "CV Jaya Motor",
     reference_no: "SJ-2026-1075",
     notes: "Restok kampas rem depan.",
@@ -609,6 +669,7 @@ export function createSeedDatabase(): Database {
   return {
     users: users.map((user) => ({ ...user })),
     categories: categories.map((category) => ({ ...category })),
+    suppliers: suppliers.map((supplier) => ({ ...supplier })),
     catalogItems: catalogItems.map((item) => ({ ...item })),
     stockInReceipts: stockInReceipts.map((receipt) => ({ ...receipt })),
     stockInItems: stockInItems.map((item) => ({ ...item })),

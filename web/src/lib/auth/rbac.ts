@@ -1,6 +1,6 @@
 import type { Role } from "@/lib/api/types";
 
-const OWNER_ONLY_PREFIXES = ["/catalog", "/stock-in", "/reports", "/users", "/settings"];
+const OWNER_ONLY_PREFIXES = ["/catalog", "/stock-in", "/suppliers", "/reports", "/users", "/settings"];
 
 export function isOwnerOnlyPath(pathname: string): boolean {
   if (pathname === "/") return true;

@@ -103,9 +103,41 @@ export interface StockInItemDetail extends StockInItem {
   new_cost_price: number | null;
 }
 
+export interface Supplier {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  notes: string | null;
+  is_active: boolean;
+  receipts_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SupplierInput {
+  name: string;
+  phone?: string | null;
+  address?: string | null;
+  notes?: string | null;
+  is_active?: boolean;
+}
+
+export interface SupplierDeleteResult {
+  id: string;
+  action: "deactivated" | "deleted";
+  is_active: boolean;
+}
+
+export interface SupplierListParams extends ListParams {
+  search?: string;
+  active?: boolean;
+}
+
 export interface StockInReceipt {
   id: string;
   receipt_number: string;
+  supplier_id: string | null;
   supplier_name: string | null;
   reference_no: string | null;
   notes: string | null;
@@ -130,6 +162,7 @@ export interface StockInInputItem {
 }
 
 export interface StockInInput {
+  supplier_id?: string | null;
   supplier_name?: string | null;
   reference_no?: string | null;
   notes?: string | null;
@@ -377,6 +410,7 @@ export interface TransactionListParams extends ListParams {
 
 export interface StockInListParams extends ListParams {
   catalog_item_id?: string;
+  supplier_id?: string;
   from?: string;
   to?: string;
   q?: string;

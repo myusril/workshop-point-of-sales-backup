@@ -23,6 +23,10 @@ import type {
   StockInItemDetail,
   StockInListParams,
   StockInReceipt,
+  Supplier,
+  SupplierDeleteResult,
+  SupplierInput,
+  SupplierListParams,
   StockInReceiptDetail,
   TransactionDetail,
   TransactionItem,
@@ -45,6 +49,7 @@ import {
   type Database,
   type StockInItemRecord,
   type StockInReceiptRecord,
+  type SupplierRecord,
   type TransactionItemRecord,
   type TransactionRecord,
   type UserRecord,
@@ -164,6 +169,21 @@ function vehicleById(id: string | null): VehicleRecord | undefined {
 
 function categoryById(id: string | null): Category | undefined {
   return id ? db.categories.find((category) => category.id === id) : undefined;
+}
+
+function supplierById(id: string | null): SupplierRecord | undefined {
+  return id ? db.suppliers.find((supplier) => supplier.id === id) : undefined;
+}
+
+function supplierReceiptsCount(id: string): number {
+  return db.stockInReceipts.filter((receipt) => receipt.supplier_id === id).length;
+}
+
+function toSupplier(supplier: SupplierRecord): Supplier {
+  return {
+    ...supplier,
+    receipts_count: supplierReceiptsCount(supplier.id),
+  };
 }
 
 function toVehicle(vehicle: VehicleRecord): Vehicle {
@@ -315,6 +335,7 @@ function toStockInReceipt(receipt: StockInReceiptRecord): StockInReceipt {
   return {
     id: receipt.id,
     receipt_number: receipt.receipt_number,
+    supplier_id: receipt.supplier_id,
     supplier_name: receipt.supplier_name,
     reference_no: receipt.reference_no,
     notes: receipt.notes,
@@ -335,6 +356,7 @@ function toStockInReceiptDetail(receipt: StockInReceiptRecord): StockInReceiptDe
   return {
     id: receipt.id,
     receipt_number: receipt.receipt_number,
+    supplier_id: receipt.supplier_id,
     supplier_name: receipt.supplier_name,
     reference_no: receipt.reference_no,
     notes: receipt.notes,
@@ -816,6 +838,103 @@ export const mockAdapter = {
     return { id: item.id, is_active: item.is_active };
   },
 
+  async listSuppliers(params: SupplierListParams = {}): Promise<Paginated<Supplier>> {
+    await wait();
+    requireOwner();
+    let rows = [...db.suppliers];
+    if (params.active !== undefined) rows = rows.filter((supplier) => supplier.is_active === params.active);
+    if (params.search) {
+      const q = params.search.trim().toLowerCase();
+      if (q) {
+        rows = rows.filter(
+          (supplier) =>
+            supplier.name.toLowerCase().includes(q) ||
+            (supplier.phone ?? "").toLowerCase().includes(q) ||
+            (supplier.address ?? "").toLowerCase().includes(q),
+        );
+      }
+    }
+    rows.sort((a, b) => a.name.localeCompare(b.name, "id"));
+    return paginate(rows.map(toSupplier), params);
+  },
+
+  async createSupplier(input: SupplierInput): Promise<Supplier> {
+    await wait();
+    requireOwner();
+    const name = input.name.trim();
+    if (!name) throw new ApiError(400, "VALIDATION_ERROR", "Nama supplier wajib diisi.", [{ field: "name" }]);
+    if (name.length > 120) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Nama supplier maksimal 120 karakter.", [{ field: "name" }]);
+    }
+    const phone = input.phone?.trim() || null;
+    if (phone && phone.length > 30) {
+      throw new ApiError(400, "VALIDATION_ERROR", "No. HP maksimal 30 karakter.", [{ field: "phone" }]);
+    }
+    if (db.suppliers.some((supplier) => supplier.name.trim().toLowerCase() === name.toLowerCase())) {
+      throw new ApiError(409, "DUPLICATE_SUPPLIER", "Nama supplier sudah terdaftar.", [{ field: "name" }]);
+    }
+    const now = nowIso();
+    const supplier: SupplierRecord = {
+      id: nextId("sup"),
+      name,
+      phone,
+      address: input.address?.trim() || null,
+      notes: input.notes?.trim() || null,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    };
+    db.suppliers.push(supplier);
+    return toSupplier(supplier);
+  },
+
+  async updateSupplier(
+    id: string,
+    patch: Partial<{ name: string; phone: string | null; address: string | null; notes: string | null; is_active: boolean }>,
+  ): Promise<Supplier> {
+    await wait();
+    requireOwner();
+    const supplier = db.suppliers.find((row) => row.id === id);
+    if (!supplier) throw new ApiError(404, "NOT_FOUND", "Supplier tidak ditemukan.");
+    if (patch.name !== undefined) {
+      const name = patch.name.trim();
+      if (!name) throw new ApiError(400, "VALIDATION_ERROR", "Nama supplier wajib diisi.", [{ field: "name" }]);
+      if (name.length > 120) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Nama supplier maksimal 120 karakter.", [{ field: "name" }]);
+      }
+      if (db.suppliers.some((row) => row.id !== id && row.name.trim().toLowerCase() === name.toLowerCase())) {
+        throw new ApiError(409, "DUPLICATE_SUPPLIER", "Nama supplier sudah terdaftar.", [{ field: "name" }]);
+      }
+      supplier.name = name;
+    }
+    if (patch.phone !== undefined) {
+      const phone = patch.phone?.trim() || null;
+      if (phone && phone.length > 30) {
+        throw new ApiError(400, "VALIDATION_ERROR", "No. HP maksimal 30 karakter.", [{ field: "phone" }]);
+      }
+      supplier.phone = phone;
+    }
+    if (patch.address !== undefined) supplier.address = patch.address?.trim() || null;
+    if (patch.notes !== undefined) supplier.notes = patch.notes?.trim() || null;
+    if (patch.is_active !== undefined) supplier.is_active = patch.is_active;
+    supplier.updated_at = nowIso();
+    return toSupplier(supplier);
+  },
+
+  async deleteSupplier(id: string): Promise<SupplierDeleteResult> {
+    await wait();
+    requireOwner();
+    const supplier = db.suppliers.find((row) => row.id === id);
+    if (!supplier) throw new ApiError(404, "NOT_FOUND", "Supplier tidak ditemukan.");
+    if (supplierReceiptsCount(id) > 0) {
+      supplier.is_active = false;
+      supplier.updated_at = nowIso();
+      return { id, action: "deactivated", is_active: false };
+    }
+    db.suppliers = db.suppliers.filter((row) => row.id !== id);
+    return { id, action: "deleted", is_active: false };
+  },
+
   async listStockIns(params: StockInListParams = {}): Promise<Paginated<StockInReceipt>> {
     await wait();
     requireOwner();
@@ -828,6 +947,9 @@ export const mockAdapter = {
       rows = rows.filter((receipt) =>
         stockInRows(receipt.id).some((item) => item.catalog_item_id === params.catalog_item_id),
       );
+    }
+    if (params.supplier_id) {
+      rows = rows.filter((receipt) => receipt.supplier_id === params.supplier_id);
     }
     if (params.from) rows = rows.filter((receipt) => wibDateKey(receipt.received_at) >= params.from!);
     if (params.to) rows = rows.filter((receipt) => wibDateKey(receipt.received_at) <= params.to!);
@@ -863,6 +985,14 @@ export const mockAdapter = {
   async createStockIn(input: StockInInput): Promise<StockInReceiptDetail> {
     await wait();
     const actor = requireOwner();
+    let selectedSupplier: SupplierRecord | null = null;
+    if (input.supplier_id !== undefined && input.supplier_id !== null) {
+      const supplier = supplierById(input.supplier_id);
+      if (!supplier || !supplier.is_active) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Supplier tidak ditemukan atau nonaktif.", [{ field: "supplier_id" }]);
+      }
+      selectedSupplier = supplier;
+    }
     if (!input.items || input.items.length === 0) {
       throw new ApiError(400, "VALIDATION_ERROR", "Nota stok masuk wajib memiliki minimal 1 baris item.", [{ field: "items" }]);
     }
@@ -927,10 +1057,13 @@ export const mockAdapter = {
       return { item, quantity: line.quantity, unitCost, lineTotal, previousStockQty, newStockQty, previousCostPrice, newCostPrice, index };
     });
     const totalCost = lines.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0);
+    const legacySupplierName =
+      input.supplier_id === undefined ? input.supplier_name?.trim() || null : null;
     const receipt: StockInReceiptRecord = {
       id: nextId("sinr"),
       receipt_number: receiptNumber,
-      supplier_name: input.supplier_name?.trim() || null,
+      supplier_id: selectedSupplier?.id ?? null,
+      supplier_name: selectedSupplier?.name ?? legacySupplierName,
       reference_no: input.reference_no?.trim() || null,
       notes: input.notes?.trim() || null,
       total_cost: totalCost,

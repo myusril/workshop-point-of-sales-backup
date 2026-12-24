@@ -107,7 +107,7 @@ export function StockInDetailDialog({ open, onOpenChange, receiptId }: StockInDe
               <dl className="grid grid-cols-1 gap-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] p-4 text-[13px] sm:grid-cols-3">
                 <div>
                   <dt className="text-[12px] text-[var(--text-muted)]">Supplier</dt>
-                  <dd className="mt-0.5 font-medium">{data.supplier_name ?? "—"}</dd>
+                  <dd className="mt-0.5 font-medium">{data.supplier_name ?? "Tanpa Supplier"}</dd>
                 </div>
                 <div>
                   <dt className="text-[12px] text-[var(--text-muted)]">No. Referensi / Faktur</dt>

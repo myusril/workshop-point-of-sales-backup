@@ -18,6 +18,10 @@ import type {
   Settings,
   StockInListParams,
   StockInReceipt,
+  Supplier,
+  SupplierDeleteResult,
+  SupplierInput,
+  SupplierListParams,
   StockInReceiptDetail,
   TransactionDetail,
   TransactionListParams,
@@ -173,6 +177,27 @@ export const liveAdapter: MockAdapter = {
       method: "PATCH",
       body: { is_active },
     });
+    return result.data;
+  },
+  async listSuppliers(params: SupplierListParams = {}) {
+    const query: Record<string, unknown> = {
+      page: params.page,
+      limit: params.limit,
+      search: params.search,
+      active: params.active,
+    };
+    return request<Paginated<Supplier>>(`/suppliers${buildQuery(query)}`);
+  },
+  async createSupplier(input: SupplierInput) {
+    const result = await request<{ data: Supplier }>("/suppliers", { method: "POST", body: input });
+    return result.data;
+  },
+  async updateSupplier(id, patch) {
+    const result = await request<{ data: Supplier }>(`/suppliers/${id}`, { method: "PATCH", body: patch });
+    return result.data;
+  },
+  async deleteSupplier(id) {
+    const result = await request<{ data: SupplierDeleteResult }>(`/suppliers/${id}`, { method: "DELETE" });
     return result.data;
   },
   async listStockIns(params: StockInListParams = {}) {
