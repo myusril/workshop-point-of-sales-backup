@@ -8,6 +8,7 @@ export type ErrorCode =
   | 'DUPLICATE_USERNAME'
   | 'DUPLICATE_SKU'
   | 'DUPLICATE_CATEGORY'
+  | 'DUPLICATE_SUPPLIER'
   | 'INSUFFICIENT_STOCK'
   | 'ALREADY_VOIDED'
   | 'IDEMPOTENCY_CONFLICT'
@@ -48,6 +49,8 @@ export const appError = {
     new AppError(409, 'DUPLICATE_SKU', message),
   duplicateCategory: (message = 'Nama kategori sudah terdaftar.') =>
     new AppError(409, 'DUPLICATE_CATEGORY', message),
+  duplicateSupplier: (message = 'Nama supplier sudah terdaftar.') =>
+    new AppError(409, 'DUPLICATE_SUPPLIER', message),
   insufficientStock: (message = 'Stok sparepart tidak mencukupi.', details?: ErrorDetail[]) =>
     new AppError(409, 'INSUFFICIENT_STOCK', message, details),
   alreadyVoided: (message = 'Transaksi sudah dibatalkan sebelumnya.') =>

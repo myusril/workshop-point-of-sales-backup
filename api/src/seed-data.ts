@@ -165,6 +165,19 @@ export async function seedDemo(db: Database, services: Services) {
     category_id: catKelistrikan,
   });
 
+  const ensureSupplier = async (name: string) => {
+    const listed = await services.catalog.listSuppliers(
+      { search: name },
+      { limit: 100, offset: 0 },
+    );
+    const existing = listed.rows.find(
+      (row) => row.name.trim().toLowerCase() === name.trim().toLowerCase(),
+    );
+    if (existing) return existing.id;
+    const created = await services.catalog.createSupplier(owner.id, { name });
+    return created.id;
+  };
+
   const ensureStockIn = async (input: {
     reference_no: string;
     catalog_item_id: string;
@@ -178,8 +191,9 @@ export async function seedDemo(db: Database, services: Services) {
       .where(eq(stockInReceipts.referenceNo, input.reference_no))
       .limit(1);
     if (existing[0]) return;
+    const supplierId = await ensureSupplier(input.supplier_name);
     await services.catalog.createStockIn(owner.id, {
-      supplier_name: input.supplier_name,
+      supplier_id: supplierId,
       reference_no: input.reference_no,
       notes: 'Seed demo',
       received_at: new Date().toISOString(),

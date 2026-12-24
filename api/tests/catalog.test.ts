@@ -47,6 +47,15 @@ async function stockIn(body: Record<string, unknown>, token = ownerToken) {
   return env.request('POST', '/api/v1/stock-ins', { token, body });
 }
 
+async function createSupplier(body: Record<string, unknown>) {
+  const response = await env.request('POST', '/api/v1/suppliers', {
+    token: ownerToken,
+    body,
+  });
+  expect(response.status, JSON.stringify(response.json)).toBe(201);
+  return response.json.data as { id: string; name: string; is_active: boolean };
+}
+
 describe('categories', () => {
   it('creates, lists, updates categories and rejects duplicates', async () => {
     const created = await env.request('POST', '/api/v1/categories', {
@@ -296,8 +305,9 @@ describe('stock-in multi-item & moving weighted average', () => {
     const partA = await createPart('SI-MULTI-A', 'Part Multi A');
     const partB = await createPart('SI-MULTI-B', 'Part Multi B');
 
+    const supplier = await createSupplier({ name: 'PT Supplier Multi Item' });
     const created = await stockIn({
-      supplier_name: 'PT Sumber Oli Jaya',
+      supplier_id: supplier.id,
       reference_no: 'SJ-MULTI-001',
       notes: 'Restok rutin Desember',
       received_at: '2026-12-22T09:00:00Z',
@@ -310,7 +320,8 @@ describe('stock-in multi-item & moving weighted average', () => {
     const receipt = created.json.data;
     expect(receipt.receipt_number).toMatch(/^SIN-\d{8}-\d{4}$/);
     expect(receipt).toMatchObject({
-      supplier_name: 'PT Sumber Oli Jaya',
+      supplier_id: supplier.id,
+      supplier_name: 'PT Supplier Multi Item',
       reference_no: 'SJ-MULTI-001',
       notes: 'Restok rutin Desember',
       items_count: 2,
@@ -663,5 +674,200 @@ describe('stock-in multi-item & moving weighted average', () => {
     const oli = await findItemBySku('OLI-10W40-1L');
     expect(oli.stock_qty).toBe(4);
     expect(oli.cost_price).toBe(62000);
+  });
+});
+
+describe('suppliers master data', () => {
+  it('supports owner CRUD, uniqueness, filters, and rejects kasir', async () => {
+    const kasirList = await env.request('GET', '/api/v1/suppliers', { token: kasirToken });
+    expect(kasirList.status).toBe(403);
+    const kasirCreate = await env.request('POST', '/api/v1/suppliers', {
+      token: kasirToken,
+      body: { name: 'Supplier Kasir' },
+    });
+    expect(kasirCreate.status).toBe(403);
+
+    const created = await env.request('POST', '/api/v1/suppliers', {
+      token: ownerToken,
+      body: {
+        name: '  PT Supplier Master  ',
+        phone: ' 021-5550001 ',
+        address: 'Jl. Supplier No. 1',
+        notes: 'Catatan supplier',
+      },
+    });
+    expect(created.status, JSON.stringify(created.json)).toBe(201);
+    const supplier = created.json.data;
+    expect(supplier).toMatchObject({
+      name: 'PT Supplier Master',
+      phone: '021-5550001',
+      address: 'Jl. Supplier No. 1',
+      notes: 'Catatan supplier',
+      is_active: true,
+      receipts_count: 0,
+    });
+
+    const duplicate = await env.request('POST', '/api/v1/suppliers', {
+      token: ownerToken,
+      body: { name: 'pt supplier master' },
+    });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.json.error.code).toBe('DUPLICATE_SUPPLIER');
+
+    const invalid = await env.request('POST', '/api/v1/suppliers', {
+      token: ownerToken,
+      body: { name: '   ' },
+    });
+    expect(invalid.status).toBe(400);
+    expect(invalid.json.error.code).toBe('VALIDATION_ERROR');
+
+    const second = await createSupplier({ name: 'CV Supplier Kedua' });
+    const patched = await env.request('PATCH', `/api/v1/suppliers/${second.id}`, {
+      token: ownerToken,
+      body: { is_active: false, notes: 'Nonaktif sementara' },
+    });
+    expect(patched.status).toBe(200);
+    expect(patched.json.data).toMatchObject({ is_active: false, notes: 'Nonaktif sementara' });
+
+    const activeOnly = await env.request(
+      'GET',
+      '/api/v1/suppliers?active=true&search=supplier&limit=100',
+      { token: ownerToken },
+    );
+    expect(activeOnly.status).toBe(200);
+    expect(activeOnly.json.data.every((row: { is_active: boolean }) => row.is_active)).toBe(true);
+    expect(activeOnly.json.data.some((row: { id: string }) => row.id === second.id)).toBe(false);
+    expect(activeOnly.json.data.some((row: { id: string }) => row.id === supplier.id)).toBe(true);
+
+    const searchPhone = await env.request(
+      'GET',
+      '/api/v1/suppliers?search=5550001&active=true',
+      { token: ownerToken },
+    );
+    expect(searchPhone.status).toBe(200);
+    expect(searchPhone.json.data.map((row: { id: string }) => row.id)).toContain(supplier.id);
+
+    const renameConflict = await env.request('PATCH', `/api/v1/suppliers/${second.id}`, {
+      token: ownerToken,
+      body: { name: 'PT SUPPLIER MASTER' },
+    });
+    expect(renameConflict.status).toBe(409);
+    expect(renameConflict.json.error.code).toBe('DUPLICATE_SUPPLIER');
+
+    const deleteUnused = await env.request('DELETE', `/api/v1/suppliers/${second.id}`, {
+      token: ownerToken,
+    });
+    expect(deleteUnused.status).toBe(200);
+    expect(deleteUnused.json.data).toEqual({ id: second.id, action: 'deleted', is_active: false });
+
+    const deletedLookup = await env.request('GET', '/api/v1/suppliers?search=CV%20Supplier%20Kedua', {
+      token: ownerToken,
+    });
+    expect(deletedLookup.json.meta.total).toBe(0);
+
+    const missingPatch = await env.request(
+      'PATCH',
+      '/api/v1/suppliers/11111111-1111-4111-8111-111111111111',
+      { token: ownerToken, body: { is_active: false } },
+    );
+    expect(missingPatch.status).toBe(404);
+  });
+
+  it('links supplier_id on stock-ins, validates active supplier, keeps snapshot, and soft-deactivates used supplier', async () => {
+    const part = await createPart('SI-SUPPLIER-A', 'Part Supplier A');
+    const supplier = await createSupplier({ name: 'PT Supplier Dipakai' });
+
+    const withoutSupplier = await stockIn({
+      reference_no: 'NO-SUPPLIER-001',
+      items: [{ catalog_item_id: part.id, quantity: 1, unit_cost: 1000 }],
+    });
+    expect(withoutSupplier.status).toBe(201);
+    expect(withoutSupplier.json.data).toMatchObject({
+      supplier_id: null,
+      supplier_name: null,
+    });
+
+    const withSupplier = await stockIn({
+      supplier_id: supplier.id,
+      reference_no: 'WITH-SUPPLIER-001',
+      items: [{ catalog_item_id: part.id, quantity: 2, unit_cost: 2000 }],
+    });
+    expect(withSupplier.status).toBe(201);
+    expect(withSupplier.json.data).toMatchObject({
+      supplier_id: supplier.id,
+      supplier_name: 'PT Supplier Dipakai',
+    });
+
+    const missingSupplier = await stockIn({
+      supplier_id: '11111111-1111-4111-8111-111111111111',
+      items: [{ catalog_item_id: part.id, quantity: 1 }],
+    });
+    expect(missingSupplier.status).toBe(400);
+    expect(missingSupplier.json.error.code).toBe('VALIDATION_ERROR');
+    expect(
+      missingSupplier.json.error.details.some((d: { field: string }) => d.field === 'supplier_id'),
+    ).toBe(true);
+
+    const bySupplier = await env.request('GET', `/api/v1/stock-ins?supplier_id=${supplier.id}`, {
+      token: ownerToken,
+    });
+    expect(bySupplier.status).toBe(200);
+    expect(bySupplier.json.meta.total).toBe(1);
+    expect(bySupplier.json.data[0].reference_no).toBe('WITH-SUPPLIER-001');
+
+    const renamed = await env.request('PATCH', `/api/v1/suppliers/${supplier.id}`, {
+      token: ownerToken,
+      body: { name: 'PT Supplier Dipakai Rename' },
+    });
+    expect(renamed.status).toBe(200);
+    expect(renamed.json.data.receipts_count).toBe(1);
+
+    const receiptAfterRename = await env.request(
+      'GET',
+      `/api/v1/stock-ins/${withSupplier.json.data.id}`,
+      { token: ownerToken },
+    );
+    expect(receiptAfterRename.json.data.supplier_name).toBe('PT Supplier Dipakai');
+
+    const deactivated = await env.request('PATCH', `/api/v1/suppliers/${supplier.id}`, {
+      token: ownerToken,
+      body: { is_active: false },
+    });
+    expect(deactivated.status).toBe(200);
+    expect(deactivated.json.data.is_active).toBe(false);
+
+    const inactiveStockIn = await stockIn({
+      supplier_id: supplier.id,
+      items: [{ catalog_item_id: part.id, quantity: 1 }],
+    });
+    expect(inactiveStockIn.status).toBe(400);
+    expect(inactiveStockIn.json.error.code).toBe('VALIDATION_ERROR');
+    expect(
+      inactiveStockIn.json.error.details.some((d: { field: string }) => d.field === 'supplier_id'),
+    ).toBe(true);
+
+    const deleteUsed = await env.request('DELETE', `/api/v1/suppliers/${supplier.id}`, {
+      token: ownerToken,
+    });
+    expect(deleteUsed.status).toBe(200);
+    expect(deleteUsed.json.data).toEqual({
+      id: supplier.id,
+      action: 'deactivated',
+      is_active: false,
+    });
+    const listed = await env.request(
+      'GET',
+      `/api/v1/suppliers?search=PT%20Supplier%20Dipakai&active=false`,
+      { token: ownerToken },
+    );
+    expect(listed.json.data.some((row: { id: string }) => row.id === supplier.id)).toBe(true);
+
+    const receiptStillThere = await env.request(
+      'GET',
+      `/api/v1/stock-ins/${withSupplier.json.data.id}`,
+      { token: ownerToken },
+    );
+    expect(receiptStillThere.status).toBe(200);
+    expect(receiptStillThere.json.data.supplier_name).toBe('PT Supplier Dipakai');
   });
 });

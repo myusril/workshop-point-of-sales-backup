@@ -82,6 +82,43 @@ export const updateCatalogItemSchema = z
 
 export const updateCatalogStatusSchema = z.object({ is_active: z.boolean() }).strict();
 
+export const supplierSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  phone: z.string().nullable(),
+  address: z.string().nullable(),
+  notes: z.string().nullable(),
+  is_active: z.boolean(),
+  receipts_count: z.number().int(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const createSupplierSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    phone: z.string().trim().max(30).nullable().optional(),
+    address: z.string().trim().max(1000).nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict();
+
+export const updateSupplierSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    phone: z.string().trim().max(30).nullable().optional(),
+    address: z.string().trim().max(1000).nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+    is_active: z.boolean().optional(),
+  })
+  .strict();
+
+export const deleteSupplierResponseSchema = z.object({
+  id: z.string(),
+  action: z.enum(['deactivated', 'deleted']),
+  is_active: z.boolean(),
+});
+
 export const stockInItemSchema = z.object({
   id: z.string(),
   catalog_item_id: z.string(),
@@ -103,6 +140,7 @@ export const stockInDetailItemSchema = stockInItemSchema.extend({
 const stockInHeaderFields = {
   id: z.string(),
   receipt_number: z.string(),
+  supplier_id: z.string().nullable(),
   supplier_name: z.string().nullable(),
   reference_no: z.string().nullable(),
   notes: z.string().nullable(),
@@ -135,7 +173,7 @@ export const createStockInItemSchema = z
 
 export const createStockInSchema = z
   .object({
-    supplier_name: z.string().trim().max(120).nullable().optional(),
+    supplier_id: z.string().uuid().nullable().optional(),
     reference_no: z.string().trim().max(80).nullable().optional(),
     notes: z.string().trim().max(1000).nullable().optional(),
     received_at: z.string().datetime({ offset: true }).optional(),
@@ -143,6 +181,8 @@ export const createStockInSchema = z
   })
   .strict();
 
+export type CreateSupplierInput = z.infer<typeof createSupplierSchema>;
+export type UpdateSupplierInput = z.infer<typeof updateSupplierSchema>;
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
 export type CreateCatalogItemInput = z.infer<typeof createCatalogItemSchema>;

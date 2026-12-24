@@ -1,9 +1,126 @@
 import { and, asc, count, desc, eq, exists, ilike, inArray, isNotNull, like, or, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../../db/client';
-import { catalogItems, serviceCategories, stockInItems, stockInReceipts } from './schema';
+import { catalogItems, serviceCategories, stockInItems, stockInReceipts, suppliers } from './schema';
 
 export type CategoryRow = typeof serviceCategories.$inferSelect;
 export type CatalogItemRow = typeof catalogItems.$inferSelect;
+export type SupplierRow = typeof suppliers.$inferSelect;
+export type SupplierWithReceiptsCount = SupplierRow & { receiptsCount: number };
+
+export type SupplierListFilters = {
+  search?: string;
+  isActive?: boolean;
+};
+
+function supplierListConditions(filters: SupplierListFilters) {
+  const conditions = [];
+  if (filters.search) {
+    const term = `%${filters.search}%`;
+    conditions.push(
+      or(
+        ilike(suppliers.name, term),
+        ilike(suppliers.phone, term),
+        ilike(suppliers.address, term),
+      ),
+    );
+  }
+  if (filters.isActive !== undefined) conditions.push(eq(suppliers.isActive, filters.isActive));
+  return conditions;
+}
+
+export async function listSupplierRows(
+  executor: DbExecutor,
+  filters: SupplierListFilters,
+  pagination: { limit: number; offset: number },
+): Promise<{ rows: SupplierWithReceiptsCount[]; total: number }> {
+  const conditions = supplierListConditions(filters);
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const rows = await executor
+    .select({
+      supplier: suppliers,
+      receiptsCount: count(stockInReceipts.id),
+    })
+    .from(suppliers)
+    .leftJoin(stockInReceipts, eq(stockInReceipts.supplierId, suppliers.id))
+    .where(where)
+    .groupBy(suppliers.id)
+    .orderBy(asc(suppliers.name))
+    .limit(pagination.limit)
+    .offset(pagination.offset);
+  const totalRows = await executor
+    .select({ value: count() })
+    .from(suppliers)
+    .where(where);
+  return {
+    rows: rows.map((row) => ({ ...row.supplier, receiptsCount: Number(row.receiptsCount) })),
+    total: totalRows[0]?.value ?? 0,
+  };
+}
+
+export async function findSupplierById(
+  executor: DbExecutor,
+  id: string,
+): Promise<SupplierWithReceiptsCount | null> {
+  const rows = await executor
+    .select({
+      supplier: suppliers,
+      receiptsCount: count(stockInReceipts.id),
+    })
+    .from(suppliers)
+    .leftJoin(stockInReceipts, eq(stockInReceipts.supplierId, suppliers.id))
+    .where(eq(suppliers.id, id))
+    .groupBy(suppliers.id)
+    .limit(1);
+  const row = rows[0];
+  return row ? { ...row.supplier, receiptsCount: Number(row.receiptsCount) } : null;
+}
+
+export async function findSupplierByIdForUpdate(
+  executor: DbExecutor,
+  id: string,
+): Promise<SupplierRow | null> {
+  const rows = await executor
+    .select()
+    .from(suppliers)
+    .where(eq(suppliers.id, id))
+    .limit(1)
+    .for('update');
+  return rows[0] ?? null;
+}
+
+export async function countReceiptsForSupplier(executor: DbExecutor, supplierId: string) {
+  const rows = await executor
+    .select({ value: count() })
+    .from(stockInReceipts)
+    .where(eq(stockInReceipts.supplierId, supplierId));
+  return Number(rows[0]?.value ?? 0);
+}
+
+export async function insertSupplier(
+  executor: DbExecutor,
+  values: typeof suppliers.$inferInsert,
+) {
+  const rows = await executor.insert(suppliers).values(values).returning();
+  return rows[0] ?? null;
+}
+
+export async function updateSupplierRow(
+  executor: DbExecutor,
+  id: string,
+  values: Partial<typeof suppliers.$inferInsert>,
+) {
+  const rows = await executor
+    .update(suppliers)
+    .set({ ...values, updatedAt: new Date() })
+    .where(eq(suppliers.id, id))
+    .returning();
+  return rows[0] ?? null;
+}
+
+export async function deleteSupplierRow(executor: DbExecutor, id: string) {
+  const rows = await executor.delete(suppliers).where(eq(suppliers.id, id)).returning();
+  return rows[0] ?? null;
+}
 
 export async function listCategoryRows(
   executor: DbExecutor,
@@ -208,6 +325,7 @@ export async function listLowStockRows(executor: DbExecutor, limit?: number) {
 
 export type StockInFilters = {
   catalogItemId?: string;
+  supplierId?: string;
   from?: Date;
   toExclusive?: Date;
   q?: string;
@@ -229,6 +347,9 @@ function stockInConditions(executor: DbExecutor, filters: StockInFilters) {
           ),
       ),
     );
+  }
+  if (filters.supplierId) {
+    conditions.push(eq(stockInReceipts.supplierId, filters.supplierId));
   }
   if (filters.from) {
     conditions.push(sql`${stockInReceipts.receivedAt} >= ${filters.from.toISOString()}`);

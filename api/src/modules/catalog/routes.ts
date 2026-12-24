@@ -17,11 +17,15 @@ import {
   createCatalogItemSchema,
   createCategorySchema,
   createStockInSchema,
+  createSupplierSchema,
+  deleteSupplierResponseSchema,
   stockInReceiptDetailSchema,
   stockInReceiptSchema,
+  supplierSchema,
   updateCatalogItemSchema,
   updateCatalogStatusSchema,
   updateCategorySchema,
+  updateSupplierSchema,
 } from './dto';
 import type { CatalogService } from './service';
 
@@ -274,6 +278,123 @@ export function createCatalogRoutes(deps: Deps) {
     return c.json({ data: result }, 200);
   });
 
+  const listSuppliersRoute = createRoute({
+    method: 'get',
+    path: '/suppliers',
+    tags: ['catalog'],
+    summary: 'Daftar supplier (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: {
+      query: paginationQuery.extend({
+        search: z.string().trim().max(100).optional(),
+        active: z.enum(['true', 'false']).optional(),
+      }),
+    },
+    responses: {
+      200: { description: 'Daftar supplier', ...jsonContent(paginatedResponseSchema(supplierSchema)) },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+    },
+  });
+
+  app.openapi(listSuppliersRoute, async (c) => {
+    const query = c.req.valid('query');
+    const pagination = resolvePagination(query);
+    const result = await deps.catalog.listSuppliers(
+      {
+        search: query.search,
+        isActive: query.active === undefined ? undefined : query.active === 'true',
+      },
+      { limit: pagination.limit, offset: pagination.offset },
+    );
+    return c.json({ data: result.rows, meta: paginationMeta(pagination, result.total) }, 200);
+  });
+
+  const createSupplierRoute = createRoute({
+    method: 'post',
+    path: '/suppliers',
+    tags: ['catalog'],
+    summary: 'Buat supplier (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: { body: { required: true, ...jsonContent(createSupplierSchema) } },
+    responses: {
+      201: { description: 'Supplier baru', ...jsonContent(okResponseSchema(supplierSchema)) },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+      409: errorResponses[409],
+    },
+  });
+
+  app.openapi(createSupplierRoute, async (c) => {
+    const input = c.req.valid('json');
+    const row = await deps.catalog.createSupplier(c.get('auth').id, input, {
+      ipAddress: getClientIp(c, deps.config),
+    });
+    return c.json({ data: row }, 201);
+  });
+
+  const updateSupplierRoute = createRoute({
+    method: 'patch',
+    path: '/suppliers/{id}',
+    tags: ['catalog'],
+    summary: 'Ubah supplier (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: {
+      params: z.object({ id: z.string().uuid() }),
+      body: { required: true, ...jsonContent(updateSupplierSchema) },
+    },
+    responses: {
+      200: { description: 'Supplier terbaru', ...jsonContent(okResponseSchema(supplierSchema)) },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+      404: errorResponses[404],
+      409: errorResponses[409],
+    },
+  });
+
+  app.openapi(updateSupplierRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const input = c.req.valid('json');
+    const row = await deps.catalog.updateSupplier(c.get('auth').id, id, input, {
+      ipAddress: getClientIp(c, deps.config),
+    });
+    return c.json({ data: row }, 200);
+  });
+
+  const deleteSupplierRoute = createRoute({
+    method: 'delete',
+    path: '/suppliers/{id}',
+    tags: ['catalog'],
+    summary: 'Hapus/nonaktifkan supplier (owner)',
+    middleware: [authMiddleware, ownerOnly] as const,
+    security,
+    request: { params: z.object({ id: z.string().uuid() }) },
+    responses: {
+      200: {
+        description: 'Hasil hapus/nonaktifkan supplier',
+        ...jsonContent(okResponseSchema(deleteSupplierResponseSchema)),
+      },
+      400: errorResponses[400],
+      401: errorResponses[401],
+      403: errorResponses[403],
+      404: errorResponses[404],
+    },
+  });
+
+  app.openapi(deleteSupplierRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const result = await deps.catalog.deleteSupplier(c.get('auth').id, id, {
+      ipAddress: getClientIp(c, deps.config),
+    });
+    return c.json({ data: result }, 200);
+  });
+
   const listStockInsRoute = createRoute({
     method: 'get',
     path: '/stock-ins',
@@ -284,6 +405,7 @@ export function createCatalogRoutes(deps: Deps) {
     request: {
       query: paginationQuery.extend({
         catalog_item_id: z.string().uuid().optional(),
+        supplier_id: z.string().uuid().optional(),
         from: dateQuery.optional(),
         to: dateQuery.optional(),
         q: z.string().trim().max(100).optional(),
@@ -303,6 +425,7 @@ export function createCatalogRoutes(deps: Deps) {
     const result = await deps.catalog.listStockIns(
       {
         catalogItemId: query.catalog_item_id,
+        supplierId: query.supplier_id,
         from: query.from ? wibDayStart(query.from) : undefined,
         toExclusive: query.to ? wibNextDayStart(query.to) : undefined,
         q: query.q,

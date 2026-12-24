@@ -65,11 +65,32 @@ export const catalogItems = pgTable(
   ],
 );
 
+export const suppliers = pgTable(
+  'suppliers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: varchar('name', { length: 120 }).notNull(),
+    phone: varchar('phone', { length: 30 }),
+    address: text('address'),
+    notes: text('notes'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('chk_suppliers_name_not_blank', sql`length(trim(${t.name})) > 0`),
+    uniqueIndex('uq_suppliers_name_normalized').on(sql`lower(trim(${t.name}))`),
+    index('idx_suppliers_name_trgm').using('gin', sql`${t.name} gin_trgm_ops`),
+    index('idx_suppliers_is_active').on(t.isActive),
+  ],
+);
+
 export const stockInReceipts = pgTable(
   'stock_in_receipts',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     receiptNumber: varchar('receipt_number', { length: 30 }).notNull().unique(),
+    supplierId: uuid('supplier_id').references(() => suppliers.id, { onDelete: 'restrict' }),
     supplierName: varchar('supplier_name', { length: 120 }),
     referenceNo: varchar('reference_no', { length: 80 }),
     notes: text('notes'),
@@ -83,6 +104,9 @@ export const stockInReceipts = pgTable(
   (t) => [
     check('chk_stock_in_total_cost', sql`${t.totalCost} >= 0`),
     index('idx_stock_in_receipts_received_at').on(t.receivedAt.desc()),
+    index('idx_stock_in_receipts_supplier_id')
+      .on(t.supplierId)
+      .where(sql`${t.supplierId} IS NOT NULL`),
   ],
 );
 

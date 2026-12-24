@@ -4,33 +4,43 @@ import { isPgUniqueViolation } from '../../lib/http';
 import { wibInvoiceDate } from '../../lib/time';
 import type { SystemService } from '../system/service';
 import type { catalogItems as catalogItemsTable, serviceCategories as categoriesTable } from './schema';
+import type { suppliers as suppliersTable } from './schema';
 import type {
   CreateCatalogItemInput,
   CreateCategoryInput,
   CreateStockInInput,
+  CreateSupplierInput,
   UpdateCatalogItemInput,
   UpdateCategoryInput,
+  UpdateSupplierInput,
 } from './dto';
 import {
+  countReceiptsForSupplier,
   decrementStock,
+  deleteSupplierRow,
   findCatalogItemWithCategory,
   findCategoryById,
   findStockInReceiptById,
+  findSupplierById,
+  findSupplierByIdForUpdate,
   getMaxReceiptNumberForPrefix,
   incrementStock,
   insertCatalogItem,
   insertCategory,
   insertStockInItems,
   insertStockInReceipt,
+  insertSupplier,
   listCatalogItemRows,
   listCategoryRows,
   listLowStockRows,
   listStockInItemsByReceiptIds,
   listStockInReceiptRows,
+  listSupplierRows,
   lockCatalogItemsForUpdate,
   setCatalogItemStockAndCost,
   updateCatalogItemRow,
   updateCategoryRow,
+  updateSupplierRow,
   type CatalogItemListFilters,
   type CatalogItemRow,
   type CatalogItemWithCategory,
@@ -38,9 +48,24 @@ import {
   type StockInFilters,
   type StockInItemWithCatalog,
   type StockInReceiptRow,
+  type SupplierWithReceiptsCount,
 } from './repository';
 
 type Meta = { ipAddress?: string | null };
+
+function toSupplierDto(row: SupplierWithReceiptsCount) {
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    address: row.address,
+    notes: row.notes,
+    is_active: row.isActive,
+    receipts_count: row.receiptsCount,
+    created_at: row.createdAt.toISOString(),
+    updated_at: row.updatedAt.toISOString(),
+  };
+}
 
 function toCategoryDto(row: CategoryRow) {
   return {
@@ -118,6 +143,7 @@ function stockInHeaderDto(
   return {
     id: receipt.id,
     receipt_number: receipt.receiptNumber,
+    supplier_id: receipt.supplierId,
     supplier_name: receipt.supplierName,
     reference_no: receipt.referenceNo,
     notes: receipt.notes,
@@ -231,6 +257,109 @@ export class CatalogService {
       if (isPgUniqueViolation(error)) throw appError.duplicateCategory();
       throw error;
     }
+  }
+
+  async listSuppliers(
+    filters: { search?: string; isActive?: boolean },
+    pagination: { limit: number; offset: number },
+  ) {
+    const { rows, total } = await listSupplierRows(this.db, filters, pagination);
+    return { rows: rows.map(toSupplierDto), total };
+  }
+
+  async createSupplier(actorId: string, input: CreateSupplierInput, meta?: Meta) {
+    try {
+      const row = await insertSupplier(this.db, {
+        name: input.name,
+        phone: normalizeNullableText(input.phone) ?? null,
+        address: normalizeNullableText(input.address) ?? null,
+        notes: normalizeNullableText(input.notes) ?? null,
+      });
+      if (!row) throw new Error('Failed to create supplier');
+      await this.systemService.recordAudit(
+        {
+          actorId,
+          action: 'supplier.create',
+          entityType: 'supplier',
+          entityId: row.id,
+          metadata: { name: row.name },
+          ipAddress: meta?.ipAddress ?? null,
+        },
+        this.db,
+      );
+      return toSupplierDto({ ...row, receiptsCount: 0 });
+    } catch (error) {
+      if (isPgUniqueViolation(error)) throw appError.duplicateSupplier();
+      throw error;
+    }
+  }
+
+  async updateSupplier(actorId: string, id: string, input: UpdateSupplierInput, meta?: Meta) {
+    const existing = await findSupplierById(this.db, id);
+    if (!existing) throw appError.notFound('Supplier tidak ditemukan.');
+    const patch: Partial<typeof suppliersTable.$inferInsert> = {};
+    if (input.name !== undefined) patch.name = input.name;
+    if (input.phone !== undefined) patch.phone = normalizeNullableText(input.phone) ?? null;
+    if (input.address !== undefined) patch.address = normalizeNullableText(input.address) ?? null;
+    if (input.notes !== undefined) patch.notes = normalizeNullableText(input.notes) ?? null;
+    if (input.is_active !== undefined) patch.isActive = input.is_active;
+    try {
+      const updated = await updateSupplierRow(this.db, id, patch);
+      if (!updated) throw appError.notFound('Supplier tidak ditemukan.');
+      await this.systemService.recordAudit(
+        {
+          actorId,
+          action: 'supplier.update',
+          entityType: 'supplier',
+          entityId: updated.id,
+          metadata: { changed_fields: Object.keys(input) },
+          ipAddress: meta?.ipAddress ?? null,
+        },
+        this.db,
+      );
+      const withCount = await findSupplierById(this.db, id);
+      return toSupplierDto(withCount ?? { ...updated, receiptsCount: existing.receiptsCount });
+    } catch (error) {
+      if (isPgUniqueViolation(error)) throw appError.duplicateSupplier();
+      throw error;
+    }
+  }
+
+  async deleteSupplier(actorId: string, id: string, meta?: Meta) {
+    return this.db.transaction(async (tx) => {
+      const existing = await findSupplierByIdForUpdate(tx, id);
+      if (!existing) throw appError.notFound('Supplier tidak ditemukan.');
+      const receiptsCount = await countReceiptsForSupplier(tx, id);
+      if (receiptsCount > 0) {
+        const updated = await updateSupplierRow(tx, id, { isActive: false });
+        if (!updated) throw appError.notFound('Supplier tidak ditemukan.');
+        await this.systemService.recordAudit(
+          {
+            actorId,
+            action: 'supplier.deactivate',
+            entityType: 'supplier',
+            entityId: updated.id,
+            metadata: { action: 'deactivated', receipts_count: receiptsCount },
+            ipAddress: meta?.ipAddress ?? null,
+          },
+          tx,
+        );
+        return { id: updated.id, action: 'deactivated' as const, is_active: false };
+      }
+      await deleteSupplierRow(tx, id);
+      await this.systemService.recordAudit(
+        {
+          actorId,
+          action: 'supplier.delete',
+          entityType: 'supplier',
+          entityId: id,
+          metadata: { action: 'deleted', name: existing.name },
+          ipAddress: meta?.ipAddress ?? null,
+        },
+        tx,
+      );
+      return { id, action: 'deleted' as const, is_active: false };
+    });
   }
 
   async listCatalogItems(
@@ -452,6 +581,19 @@ export class CatalogService {
 
     const receivedAt = input.received_at ? new Date(input.received_at) : new Date();
     const receiptId = await this.db.transaction(async (tx) => {
+      let supplierId: string | null = null;
+      let supplierName: string | null = null;
+      if (input.supplier_id !== undefined && input.supplier_id !== null) {
+        const supplier = await findSupplierByIdForUpdate(tx, input.supplier_id);
+        if (!supplier || !supplier.isActive) {
+          throw appError.validation('Supplier yang dipilih tidak ditemukan atau nonaktif.', [
+            { field: 'supplier_id' },
+          ]);
+        }
+        supplierId = supplier.id;
+        supplierName = supplier.name;
+      }
+
       const sortedIds = [...seenIds].sort();
       const locked = await lockCatalogItemsForUpdate(tx, sortedIds);
       const byId = new Map(locked.map((item) => [item.id, item]));
@@ -521,7 +663,8 @@ export class CatalogService {
 
       const receipt = await insertStockInReceipt(tx, {
         receiptNumber,
-        supplierName: normalizeNullableText(input.supplier_name) ?? null,
+        supplierId,
+        supplierName,
         referenceNo: normalizeNullableText(input.reference_no) ?? null,
         notes: normalizeNullableText(input.notes) ?? null,
         totalCost,
