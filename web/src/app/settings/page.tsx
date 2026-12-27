@@ -6,6 +6,7 @@ import { Check, CircleAlert, Info } from "lucide-react";
 import { toast } from "sonner";
 import { useSettings } from "@/lib/api/queries";
 import { api } from "@/lib/api/client";
+import { useAuth } from "@/lib/auth/auth-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,6 +38,8 @@ function toForm(settings: Settings): SettingsForm {
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
+  const { can } = useAuth();
+  const canUpdate = can("settings", "update");
   const { data: settings, isLoading, error, refetch } = useSettings();
   const [form, setForm] = useState<SettingsForm | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -181,21 +184,29 @@ export default function SettingsPage() {
               ) : null}
             </CardContent>
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] px-5 py-4">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={mutation.isPending || !settings}
-                onClick={() => {
-                  if (settings) setForm(toForm(settings));
-                  setFormError(null);
-                }}
-              >
-                Batal
-              </Button>
-              <Button type="submit" variant="primary" loading={mutation.isPending}>
-                {!mutation.isPending ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
-                Simpan Pengaturan
-              </Button>
+              {canUpdate ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={mutation.isPending || !settings}
+                    onClick={() => {
+                      if (settings) setForm(toForm(settings));
+                      setFormError(null);
+                    }}
+                  >
+                    Batal
+                  </Button>
+                  <Button type="submit" variant="primary" loading={mutation.isPending}>
+                    {!mutation.isPending ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
+                    Simpan Pengaturan
+                  </Button>
+                </>
+              ) : (
+                <p className="text-[12.5px] text-[var(--text-muted)]">
+                  Anda hanya dapat melihat pengaturan bengkel.
+                </p>
+              )}
             </div>
           </form>
         </Card>

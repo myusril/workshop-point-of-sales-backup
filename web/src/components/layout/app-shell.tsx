@@ -15,6 +15,7 @@ import {
   PackagePlus,
   ReceiptText,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Sun,
   Truck,
@@ -30,6 +31,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/auth/auth-context";
+import { resolveHomePath } from "@/lib/auth/rbac";
+import type { PermissionAction, PermissionModuleKey } from "@/lib/api/types";
 import { cn, initials } from "@/lib/utils";
 import { Logo } from "./logo";
 
@@ -37,7 +40,8 @@ interface NavItem {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
-  ownerOnly?: boolean;
+  module: PermissionModuleKey;
+  action?: PermissionAction;
 }
 
 interface NavGroup {
@@ -49,26 +53,27 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Utama",
     items: [
-      { href: "/", label: "Dashboard", icon: LayoutDashboard, ownerOnly: true },
-      { href: "/customers", label: "Pelanggan & Kendaraan", icon: Users },
-      { href: "/catalog", label: "Katalog", icon: Package, ownerOnly: true },
-      { href: "/stock-in", label: "Stok Masuk", icon: PackagePlus, ownerOnly: true },
-      { href: "/suppliers", label: "Supplier", icon: Truck, ownerOnly: true },
+      { href: "/", label: "Dashboard", icon: LayoutDashboard, module: "reports" },
+      { href: "/customers", label: "Pelanggan & Kendaraan", icon: Users, module: "customers" },
+      { href: "/catalog", label: "Katalog", icon: Package, module: "catalog" },
+      { href: "/stock-in", label: "Stok Masuk", icon: PackagePlus, module: "stock_in" },
+      { href: "/suppliers", label: "Supplier", icon: Truck, module: "suppliers" },
     ],
   },
   {
     label: "Operasional",
     items: [
-      { href: "/pos", label: "Kasir (POS)", icon: ShoppingCart },
-      { href: "/transactions", label: "Riwayat Transaksi", icon: ReceiptText },
-      { href: "/reports", label: "Laporan", icon: ChartColumn, ownerOnly: true },
+      { href: "/pos", label: "Kasir (POS)", icon: ShoppingCart, module: "transactions", action: "create" },
+      { href: "/transactions", label: "Riwayat Transaksi", icon: ReceiptText, module: "transactions" },
+      { href: "/reports", label: "Laporan", icon: ChartColumn, module: "reports" },
     ],
   },
   {
     label: "Sistem",
     items: [
-      { href: "/users", label: "Akun", icon: UserCog, ownerOnly: true },
-      { href: "/settings", label: "Pengaturan", icon: Settings, ownerOnly: true },
+      { href: "/roles", label: "Role & Hak Akses", icon: ShieldCheck, module: "access" },
+      { href: "/users", label: "Akun Pengguna", icon: UserCog, module: "users" },
+      { href: "/settings", label: "Pengaturan", icon: Settings, module: "settings" },
     ],
   },
 ];
@@ -85,7 +90,8 @@ const BREADCRUMBS: Array<{ pattern: RegExp; section: string; page: string | ((pa
   { pattern: /^\/transactions$/, section: "Web Back-Office", page: "Riwayat Transaksi" },
   { pattern: /^\/transactions\/[^/]+$/, section: "Riwayat Transaksi", page: "Detail Transaksi" },
   { pattern: /^\/reports$/, section: "Web Back-Office", page: "Laporan" },
-  { pattern: /^\/users$/, section: "Web Back-Office", page: "Akun" },
+  { pattern: /^\/roles$/, section: "Web Back-Office", page: "Role & Hak Akses" },
+  { pattern: /^\/users$/, section: "Web Back-Office", page: "Akun Pengguna" },
   { pattern: /^\/settings$/, section: "Web Back-Office", page: "Pengaturan Bengkel" },
 ];
 
@@ -101,14 +107,10 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function roleLabel(role: "owner" | "kasir") {
-  return role === "owner" ? "Owner/Admin" : "Kasir";
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, can, roleName } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -125,8 +127,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const visibleGroups = NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.ownerOnly || user.role === "owner"),
+    items: group.items.filter((item) => can(item.module, item.action ?? "view")),
   })).filter((group) => group.items.length > 0);
+  const displayRole = roleName ?? (user.role === "owner" ? "Owner" : "Kasir");
 
   const breadcrumb = getBreadcrumb(pathname);
 
@@ -138,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sidebar = (
     <div className="flex h-full w-[240px] flex-col border-r border-[var(--border)] bg-[var(--surface)]">
       <div className="flex h-14 items-center justify-between border-b border-[var(--border)] px-4">
-        <Link href={user.role === "owner" ? "/" : "/customers"} className="focus-ring rounded-lg">
+        <Link href={resolveHomePath(user)} className="focus-ring rounded-lg">
           <Logo />
         </Link>
         <button
@@ -191,7 +194,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
           <div className="min-w-0 leading-tight">
             <p className="truncate text-[13px] font-medium">{user.name}</p>
-            <p className="truncate text-[11px] text-[var(--text-muted)]">{roleLabel(user.role)}</p>
+            <p className="truncate text-[11px] text-[var(--text-muted)]">{displayRole}</p>
           </div>
         </div>
       </div>
@@ -259,7 +262,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </span>
                   <span className="hidden text-left leading-tight sm:block">
                     <span className="block text-[12.5px] font-medium">{user.name}</span>
-                    <span className="block text-[11px] text-[var(--text-muted)]">{roleLabel(user.role)}</span>
+                    <span className="block text-[11px] text-[var(--text-muted)]">{displayRole}</span>
                   </span>
                 </button>
               </DropdownMenuTrigger>

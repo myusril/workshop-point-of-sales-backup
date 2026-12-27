@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Eye, Pencil, Search, UserPlus } from "lucide-react";
 import { useCustomers } from "@/lib/api/queries";
+import { useAuth } from "@/lib/auth/auth-context";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
@@ -15,6 +16,9 @@ import type { Customer } from "@/lib/api/types";
 import { formatCurrency, formatDate, initials } from "@/lib/utils";
 
 export default function CustomersPage() {
+  const { can } = useAuth();
+  const canCreate = can("customers", "create");
+  const canUpdate = can("customers", "update");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -110,17 +114,19 @@ export default function CustomersPage() {
               Detail
             </Link>
           </Button>
-          <Button
-            variant="table"
-            size="sm"
-            onClick={() => {
-              setEditing(customer);
-              setDialogOpen(true);
-            }}
-          >
-            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-            Edit
-          </Button>
+          {canUpdate ? (
+            <Button
+              variant="table"
+              size="sm"
+              onClick={() => {
+                setEditing(customer);
+                setDialogOpen(true);
+              }}
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              Edit
+            </Button>
+          ) : null}
         </div>
       ),
     },
@@ -141,10 +147,12 @@ export default function CustomersPage() {
             : "Cari cepat lewat plat nomor, nama pelanggan, atau no. HP."
         }
         actions={
-          <Button variant="primary" onClick={openCreate}>
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            Tambah Pelanggan
-          </Button>
+          canCreate ? (
+            <Button variant="primary" onClick={openCreate}>
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              Tambah Pelanggan
+            </Button>
+          ) : null
         }
       />
 
@@ -180,10 +188,12 @@ export default function CustomersPage() {
               : "Tambahkan pelanggan pertama beserta kendaraannya untuk mulai mencatat riwayat servis."
           }
           emptyAction={
-            <Button variant="primary" onClick={openCreate}>
-              <UserPlus className="h-4 w-4" aria-hidden="true" />
-              Tambah Pelanggan
-            </Button>
+            canCreate ? (
+              <Button variant="primary" onClick={openCreate}>
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                Tambah Pelanggan
+              </Button>
+            ) : undefined
           }
           page={page}
           totalPages={data?.meta.total_pages}

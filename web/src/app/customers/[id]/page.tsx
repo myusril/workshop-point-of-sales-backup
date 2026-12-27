@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CalendarDays, CheckCircle2, Circle, Gauge, Pencil, Plus, ReceiptText, RefreshCw, ShoppingCart, Wrench } from "lucide-react";
 import { useCustomer, useVehicleHistory } from "@/lib/api/queries";
+import { useAuth } from "@/lib/auth/auth-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { CustomerFormDialog } from "@/components/customer-form-dialog";
 import { VehicleFormDialog } from "@/components/vehicle-form-dialog";
@@ -18,6 +19,10 @@ import type { Vehicle } from "@/lib/api/types";
 import { cn, formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/utils";
 
 export default function CustomerDetailPage() {
+  const { can } = useAuth();
+  const canCreate = can("customers", "create");
+  const canUpdate = can("customers", "update");
+  const canTransact = can("transactions", "create");
   const params = useParams<{ id: string }>();
   const customerId = params.id;
   const { data: customer, isLoading, error, refetch } = useCustomer(customerId);
@@ -91,7 +96,7 @@ export default function CustomerDetailPage() {
         }
         actions={
           <>
-            {selectedVehicle ? (
+            {selectedVehicle && canTransact ? (
               <Button asChild variant="primary">
                 <Link href={`/pos?customerId=${customer.id}&vehicleId=${selectedVehicle.id}`}>
                   <ShoppingCart className="h-4 w-4" aria-hidden="true" />
@@ -99,10 +104,12 @@ export default function CustomerDetailPage() {
                 </Link>
               </Button>
             ) : null}
-            <Button variant="secondary" onClick={() => setEditCustomerOpen(true)}>
-              <Pencil className="h-4 w-4" aria-hidden="true" />
-              Edit Pelanggan
-            </Button>
+            {canUpdate ? (
+              <Button variant="secondary" onClick={() => setEditCustomerOpen(true)}>
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+                Edit Pelanggan
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -114,17 +121,19 @@ export default function CustomerDetailPage() {
               <CardTitle>
                 Kendaraan <span className="font-normal text-[var(--text-muted)]">({customer.vehicles.length})</span>
               </CardTitle>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setEditingVehicle(null);
-                  setVehicleDialogOpen(true);
-                }}
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Tambah Kendaraan
-              </Button>
+              {canCreate ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setEditingVehicle(null);
+                    setVehicleDialogOpen(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Tambah Kendaraan
+                </Button>
+              ) : null}
             </CardHeader>
             <CardContent>
               {customer.vehicles.length === 0 ? (
@@ -132,17 +141,19 @@ export default function CustomerDetailPage() {
                   title="Belum ada kendaraan terdaftar"
                   description="Tambahkan kendaraan pelanggan untuk mulai mencatat riwayat belanja & pengerjaan."
                   action={
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => {
-                        setEditingVehicle(null);
-                        setVehicleDialogOpen(true);
-                      }}
-                    >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Tambah Kendaraan
-                    </Button>
+                    canCreate ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          setEditingVehicle(null);
+                          setVehicleDialogOpen(true);
+                        }}
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Tambah Kendaraan
+                      </Button>
+                    ) : undefined
                   }
                 />
               ) : (
@@ -185,20 +196,22 @@ export default function CustomerDetailPage() {
                               : "KM —"}
                           </span>
                         </button>
-                        <div className="mt-2 flex justify-end">
-                          <Button
-                            variant="table"
-                            size="sm"
-                            onClick={() => {
-                              setEditingVehicle(vehicle);
-                              setVehicleDialogOpen(true);
-                            }}
-                            aria-label={`Ubah kendaraan ${vehicle.plate_number}`}
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            Ubah
-                          </Button>
-                        </div>
+                        {canUpdate ? (
+                          <div className="mt-2 flex justify-end">
+                            <Button
+                              variant="table"
+                              size="sm"
+                              onClick={() => {
+                                setEditingVehicle(vehicle);
+                                setVehicleDialogOpen(true);
+                              }}
+                              aria-label={`Ubah kendaraan ${vehicle.plate_number}`}
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              Ubah
+                            </Button>
+                          </div>
+                        ) : null}
                       </div>
                     );
                   })}

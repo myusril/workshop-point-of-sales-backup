@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FileText, Plus, Search } from "lucide-react";
 import { useStockIns, useSuppliers } from "@/lib/api/queries";
+import { useAuth } from "@/lib/auth/auth-context";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
@@ -25,6 +26,8 @@ function itemPreview(receipt: StockInReceipt): string {
 }
 
 export default function StockInPage() {
+  const { can } = useAuth();
+  const canCreate = can("stock_in", "create");
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -131,12 +134,14 @@ export default function StockInPage() {
         title="Stok Masuk"
         description="Riwayat nota penerimaan sparepart dari supplier beserta nilai pembeliannya."
         actions={
-          <Button asChild variant="primary">
-            <Link href="/stock-in/new">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Catat Stok Masuk
-            </Link>
-          </Button>
+          canCreate ? (
+            <Button asChild variant="primary">
+              <Link href="/stock-in/new">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Catat Stok Masuk
+              </Link>
+            </Button>
+          ) : null
         }
       />
 
@@ -202,12 +207,14 @@ export default function StockInPage() {
           emptyTitle="Belum ada catatan stok masuk"
           emptyDescription="Catat penerimaan barang dari supplier agar stok dan harga modal sparepart selalu akurat."
           emptyAction={
-            <Button asChild variant="primary">
-              <Link href="/stock-in/new">
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Catat Stok Masuk
-              </Link>
-            </Button>
+            canCreate ? (
+              <Button asChild variant="primary">
+                <Link href="/stock-in/new">
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Catat Stok Masuk
+                </Link>
+              </Button>
+            ) : undefined
           }
           page={page}
           totalPages={data?.meta.total_pages}

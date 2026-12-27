@@ -11,11 +11,21 @@ import type {
   CustomerInput,
   CustomerListParams,
   DashboardData,
+  DeleteRoleResult,
   ListParams,
   LoginResult,
   Paginated,
   PaymentMethod,
+  PermissionAction,
+  PermissionEntry,
+  PermissionMatrix,
+  PermissionModuleKey,
   Role,
+  RoleDto,
+  RoleInput,
+  RoleModulePermission,
+  RolePermissionsResponse,
+  RoleUpdateInput,
   SalesReport,
   Settings,
   StockInInput,
@@ -34,7 +44,9 @@ import type {
   TransactionStatus,
   TransactionSummary,
   User,
+  UserCreateInput,
   UserListParams,
+  UserUpdateInput,
   Vehicle,
   VehicleHistory,
   VehicleInput,
@@ -47,6 +59,7 @@ import {
   type CatalogItemRecord,
   type CustomerRecord,
   type Database,
+  type RoleRecord,
   type StockInItemRecord,
   type StockInReceiptRecord,
   type SupplierRecord,
@@ -55,6 +68,17 @@ import {
   type UserRecord,
   type VehicleRecord,
 } from "./mock-db";
+import {
+  PERMISSION_ACTIONS,
+  PERMISSION_MODULES,
+  PERMISSION_MODULE_KEYS,
+  emptyPermissionMatrix,
+  fullPermissionMatrix,
+  hasPermission,
+  isPermissionSubset,
+  permissionEntriesFromMatrix,
+  permissionMatrixForRoleCode,
+} from "../auth/permissions";
 import { formatDate, formatPlate, normalizePlate, sleep, todayWib } from "../utils";
 
 export class ApiError extends Error {
@@ -115,20 +139,114 @@ function requireUser(): UserRecord {
   return fresh;
 }
 
-function requireOwner(): UserRecord {
+function findRoleRecordById(id: string | null | undefined): RoleRecord | undefined {
+  return id ? db.roles.find((role) => role.id === id) : undefined;
+}
+
+function findRoleRecordByCode(code: string): RoleRecord | undefined {
+  const normalized = code.trim().toLowerCase();
+  const aliased = normalized === "kasir" ? "cashier" : normalized;
+  return db.roles.find((role) => role.code.toLowerCase() === aliased);
+}
+
+function roleRecordForUser(user: UserRecord): RoleRecord {
+  const role = findRoleRecordById(user.role_id) ?? findRoleRecordByCode(user.role === "owner" ? "owner" : "cashier");
+  if (!role) {
+    throw new ApiError(500, "INTERNAL_ERROR", "Peran bawaan tidak ditemukan.");
+  }
+  return role;
+}
+
+function matrixForRole(role: RoleRecord): PermissionMatrix {
+  if (role.code === "owner") return fullPermissionMatrix();
+  const matrix = emptyPermissionMatrix();
+  for (const row of db.rolePermissions.filter((item) => item.role_id === role.id)) {
+    if (!PERMISSION_MODULE_KEYS.includes(row.module)) continue;
+    matrix[row.module] = {
+      view: row.view,
+      create: row.create,
+      update: row.update,
+      delete: row.delete,
+    };
+  }
+  return permissionMatrixForRoleCode(role.code, matrix);
+}
+
+function effectivePermissionsForUser(user: UserRecord): PermissionMatrix {
+  return matrixForRole(roleRecordForUser(user));
+}
+
+function requirePermission(module: PermissionModuleKey, action: PermissionAction): UserRecord {
   const user = requireUser();
-  if (user.role !== "owner") {
+  if (!hasPermission(effectivePermissionsForUser(user), module, action)) {
     throw new ApiError(403, "FORBIDDEN", "Peran Anda tidak memiliki izin untuk aksi ini.");
   }
   return user;
 }
 
+function isActorOwner(user: UserRecord): boolean {
+  return roleRecordForUser(user).code === "owner";
+}
+
+function toRoleDto(role: RoleRecord): RoleDto {
+  return {
+    id: role.id,
+    code: role.code,
+    name: role.name,
+    description: role.description,
+    is_builtin: role.is_builtin,
+    users_count: db.users.filter((user) => user.role_id === role.id).length,
+    created_at: role.created_at,
+    updated_at: role.updated_at,
+  };
+}
+
+function roleModulePermissions(role: RoleRecord): RoleModulePermission[] {
+  const matrix = matrixForRole(role);
+  return PERMISSION_MODULES.map(({ key, label }) => ({
+    module: key,
+    label,
+    permissions: { ...matrix[key] },
+    locked:
+      role.code === "owner" ||
+      (key === "access" && role.code !== "admin" && role.code !== "owner"),
+  }));
+}
+
+function slugifyRoleName(name: string): string {
+  const base = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48);
+  if (!base) return "role_custom";
+  return /^[a-z]/.test(base) ? base : `role_${base}`;
+}
+
+function generateUniqueRoleCode(name: string): string {
+  const base = slugifyRoleName(name);
+  let candidate = base;
+  let suffix = 2;
+  while (db.roles.some((role) => role.code.toLowerCase() === candidate.toLowerCase())) {
+    const suffixText = `_${suffix}`;
+    candidate = `${base.slice(0, 60 - suffixText.length)}${suffixText}`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
 function publicUser(user: UserRecord): User {
+  const role = roleRecordForUser(user);
   return {
     id: user.id,
     name: user.name,
     username: user.username,
     role: user.role,
+    role_id: role.id,
+    role_code: role.code,
+    role_name: role.name,
     is_active: user.is_active,
     last_login_at: user.last_login_at,
     notes: user.notes,
@@ -136,7 +254,57 @@ function publicUser(user: UserRecord): User {
 }
 
 function authUser(user: UserRecord): AuthUser {
-  return { id: user.id, name: user.name, username: user.username, role: user.role };
+  const role = roleRecordForUser(user);
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.username,
+    role: user.role,
+    role_id: role.id,
+    role_code: role.code,
+    role_name: role.name,
+    permissions: permissionEntriesFromMatrix(matrixForRole(role)),
+  };
+}
+
+function resolveRoleFromInput(
+  input: { role?: string; role_id?: string },
+  required: boolean,
+): RoleRecord | null {
+  let byId: RoleRecord | null = null;
+  let byCode: RoleRecord | null = null;
+  if (input.role_id) {
+    byId = findRoleRecordById(input.role_id) ?? null;
+    if (!byId) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Peran yang dipilih tidak ditemukan.", [{ field: "role_id" }]);
+    }
+  }
+  if (input.role) {
+    byCode = findRoleRecordByCode(input.role) ?? null;
+    if (!byCode) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Peran yang dipilih tidak ditemukan.", [{ field: "role" }]);
+    }
+  }
+  if (byId && byCode && byId.id !== byCode.id) {
+    throw new ApiError(400, "VALIDATION_ERROR", "Peran yang dikirim tidak konsisten.", [{ field: "role_id" }]);
+  }
+  const resolved = byId ?? byCode;
+  if (!resolved && required) {
+    throw new ApiError(400, "VALIDATION_ERROR", "Peran wajib dipilih.", [{ field: "role" }]);
+  }
+  return resolved;
+}
+
+function assertActorCanAssignRole(actor: UserRecord, role: RoleRecord): void {
+  if (isActorOwner(actor)) return;
+  if (role.code === "owner") {
+    throw new ApiError(403, "FORBIDDEN", "Anda tidak dapat memberikan peran Owner.");
+  }
+  const candidate = matrixForRole(role);
+  const actorMatrix = effectivePermissionsForUser(actor);
+  if (!isPermissionSubset(candidate, actorMatrix)) {
+    throw new ApiError(403, "FORBIDDEN", "Anda tidak dapat memberikan peran dengan izin yang melebihi izin Anda.");
+  }
 }
 
 function paginate<T>(rows: T[], params: ListParams = {}): Paginated<T> {
@@ -262,6 +430,7 @@ function toTransactionItem(item: TransactionItem, role: Role): TransactionItem {
 
 function transactionDetail(trx: TransactionRecord): TransactionDetail {
   const actor = requireUser();
+  const actorRole: Role = roleRecordForUser(actor).code === "owner" ? "owner" : "kasir";
   const customer = customerById(trx.customer_id);
   const vehicle = vehicleById(trx.vehicle_id);
   const cashier = userById(trx.cashier_id);
@@ -285,7 +454,7 @@ function transactionDetail(trx: TransactionRecord): TransactionDetail {
     void_reason: trx.void_reason,
     voided_at: trx.voided_at,
     voided_by_name: voidedBy?.name ?? null,
-    items: trx.items.map((item) => toTransactionItem(item, actor.role)),
+    items: trx.items.map((item) => toTransactionItem(item, actorRole)),
     customer: customer ? { id: customer.id, name: customer.name, phone: customer.phone } : null,
     vehicle: vehicle
       ? {
@@ -555,9 +724,13 @@ export const mockAdapter = {
 
   async listUsers(params: UserListParams = {}): Promise<Paginated<User>> {
     await wait();
-    requireOwner();
+    requirePermission("users", "view");
     let rows = [...db.users];
-    if (params.role) rows = rows.filter((user) => user.role === params.role);
+    if (params.role_id) rows = rows.filter((user) => user.role_id === params.role_id);
+    else if (params.role) {
+      const role = findRoleRecordByCode(params.role);
+      rows = role ? rows.filter((user) => user.role_id === role.id) : [];
+    }
     if (params.is_active !== undefined) rows = rows.filter((user) => user.is_active === params.is_active);
     if (params.q) {
       const q = params.q.toLowerCase();
@@ -566,9 +739,12 @@ export const mockAdapter = {
     return paginate(rows.map(publicUser), params);
   },
 
-  async createUser(input: { name: string; username: string; password: string; role: Role; notes?: string | null }): Promise<User> {
+  async createUser(input: UserCreateInput): Promise<User> {
     await wait();
-    requireOwner();
+    const actor = requirePermission("users", "create");
+    const role = resolveRoleFromInput(input, true);
+    if (!role) throw new ApiError(400, "VALIDATION_ERROR", "Peran wajib dipilih.", [{ field: "role" }]);
+    assertActorCanAssignRole(actor, role);
     if (!input.name.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Nama wajib diisi.", [{ field: "name" }]);
     const username = input.username.trim().toLowerCase();
     if (!/^[a-z0-9._-]{3,}$/.test(username)) {
@@ -585,7 +761,8 @@ export const mockAdapter = {
       name: input.name.trim(),
       username,
       password: input.password,
-      role: input.role,
+      role: role.code === "owner" ? "owner" : "kasir",
+      role_id: role.id,
       is_active: true,
       last_login_at: null,
       notes: input.notes ?? null,
@@ -594,27 +771,51 @@ export const mockAdapter = {
     return publicUser(user);
   },
 
-  async updateUser(
-    id: string,
-    patch: { name?: string; role?: Role; is_active?: boolean; password?: string; notes?: string | null },
-  ): Promise<User> {
+  async updateUser(id: string, patch: UserUpdateInput): Promise<User> {
     await wait();
-    const actor = requireOwner();
+    const actor = requirePermission("users", "update");
     const user = db.users.find((row) => row.id === id);
     if (!user) throw new ApiError(404, "NOT_FOUND", "Akun tidak ditemukan.");
+    const targetRole = roleRecordForUser(user);
+    const newRole = resolveRoleFromInput(patch, false);
     if (user.id === actor.id) {
       if (patch.is_active === false) {
         throw new ApiError(400, "VALIDATION_ERROR", "Akun sendiri tidak dapat dinonaktifkan.", [{ field: "is_active" }]);
       }
-      if (patch.role === "kasir") {
+      if (newRole && newRole.id !== targetRole.id) {
         throw new ApiError(400, "VALIDATION_ERROR", "Peran akun sendiri tidak dapat diturunkan.", [{ field: "role" }]);
+      }
+    }
+    if (!isActorOwner(actor)) {
+      if (targetRole.code === "owner") {
+        throw new ApiError(403, "FORBIDDEN", "Anda tidak dapat mengubah akun Owner.");
+      }
+      const targetMatrix = matrixForRole(targetRole);
+      if (!isPermissionSubset(targetMatrix, effectivePermissionsForUser(actor))) {
+        throw new ApiError(403, "FORBIDDEN", "Anda tidak dapat mengubah akun dengan izin yang melebihi izin Anda.");
+      }
+      if (newRole) assertActorCanAssignRole(actor, newRole);
+    }
+    const nextIsActive = patch.is_active !== undefined ? patch.is_active : user.is_active;
+    const roleChangingAway = newRole !== null && newRole.id !== targetRole.id;
+    if (targetRole.code === "owner" && user.is_active && (!nextIsActive || roleChangingAway)) {
+      const otherOwners = db.users.filter(
+        (row) => row.id !== user.id && row.is_active && roleRecordForUser(row).id === targetRole.id,
+      ).length;
+      if (otherOwners === 0) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Owner aktif terakhir tidak dapat dinonaktifkan atau diubah perannya.", [
+          { field: nextIsActive ? "role" : "is_active" },
+        ]);
       }
     }
     if (patch.name !== undefined) {
       if (!patch.name.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Nama wajib diisi.", [{ field: "name" }]);
       user.name = patch.name.trim();
     }
-    if (patch.role !== undefined) user.role = patch.role;
+    if (newRole) {
+      user.role = newRole.code === "owner" ? "owner" : "kasir";
+      user.role_id = newRole.id;
+    }
     if (patch.is_active !== undefined) user.is_active = patch.is_active;
     if (patch.notes !== undefined) user.notes = patch.notes;
     if (patch.password !== undefined) {
@@ -626,9 +827,195 @@ export const mockAdapter = {
     return publicUser(user);
   },
 
+  async listRoles(): Promise<RoleDto[]> {
+    await wait();
+    const actor = requireUser();
+    const allowed =
+      hasPermission(effectivePermissionsForUser(actor), "access", "view") ||
+      hasPermission(effectivePermissionsForUser(actor), "users", "view");
+    if (!allowed) {
+      throw new ApiError(403, "FORBIDDEN", "Peran Anda tidak memiliki izin untuk aksi ini.");
+    }
+    return [...db.roles]
+      .sort((a, b) => {
+        if (a.is_builtin !== b.is_builtin) return a.is_builtin ? -1 : 1;
+        return a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
+      })
+      .map(toRoleDto);
+  },
+
+  async createRole(input: RoleInput): Promise<RoleDto> {
+    await wait();
+    requirePermission("access", "create");
+    const name = input.name.trim();
+    if (!name) throw new ApiError(400, "VALIDATION_ERROR", "Nama peran wajib diisi.", [{ field: "name" }]);
+    if (name.length > 120) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Nama peran maksimal 120 karakter.", [{ field: "name" }]);
+    }
+    const description = input.description?.trim() || null;
+    if (description && description.length > 500) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Deskripsi peran maksimal 500 karakter.", [{ field: "description" }]);
+    }
+    if (db.roles.some((role) => role.name.trim().toLowerCase() === name.toLowerCase())) {
+      throw new ApiError(409, "DUPLICATE_ROLE", "Nama peran sudah terdaftar.", [{ field: "name" }]);
+    }
+    const now = nowIso();
+    const role: RoleRecord = {
+      id: nextId("role"),
+      code: generateUniqueRoleCode(name),
+      name,
+      description,
+      is_builtin: false,
+      created_at: now,
+      updated_at: now,
+    };
+    db.roles.push(role);
+    for (const moduleKey of PERMISSION_MODULE_KEYS) {
+      db.rolePermissions.push({
+        role_id: role.id,
+        module: moduleKey,
+        view: false,
+        create: false,
+        update: false,
+        delete: false,
+      });
+    }
+    return toRoleDto(role);
+  },
+
+  async updateRole(id: string, input: RoleUpdateInput): Promise<RoleDto> {
+    await wait();
+    const actor = requirePermission("access", "update");
+    const role = findRoleRecordById(id);
+    if (!role) throw new ApiError(404, "NOT_FOUND", "Peran tidak ditemukan.");
+    if (role.code === "owner" && !isActorOwner(actor)) {
+      throw new ApiError(403, "FORBIDDEN", "Anda tidak dapat mengubah peran Owner.");
+    }
+    if (input.name !== undefined) {
+      const name = input.name.trim();
+      if (!name) throw new ApiError(400, "VALIDATION_ERROR", "Nama peran wajib diisi.", [{ field: "name" }]);
+      if (name.length > 120) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Nama peran maksimal 120 karakter.", [{ field: "name" }]);
+      }
+      if (db.roles.some((row) => row.id !== id && row.name.trim().toLowerCase() === name.toLowerCase())) {
+        throw new ApiError(409, "DUPLICATE_ROLE", "Nama peran sudah terdaftar.", [{ field: "name" }]);
+      }
+      role.name = name;
+    }
+    if (input.description !== undefined) {
+      const description = input.description?.trim() || null;
+      if (description && description.length > 500) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Deskripsi peran maksimal 500 karakter.", [{ field: "description" }]);
+      }
+      role.description = description;
+    }
+    role.updated_at = nowIso();
+    return toRoleDto(role);
+  },
+
+  async deleteRole(id: string): Promise<DeleteRoleResult> {
+    await wait();
+    const actor = requirePermission("access", "delete");
+    const role = findRoleRecordById(id);
+    if (!role) throw new ApiError(404, "NOT_FOUND", "Peran tidak ditemukan.");
+    if (role.is_builtin) {
+      throw new ApiError(403, "FORBIDDEN", "Peran bawaan tidak dapat dihapus.");
+    }
+    if (role.code === "owner" && !isActorOwner(actor)) {
+      throw new ApiError(403, "FORBIDDEN", "Anda tidak dapat menghapus peran Owner.");
+    }
+    if (db.users.some((user) => user.role_id === role.id)) {
+      throw new ApiError(409, "ROLE_IN_USE", "Peran masih digunakan oleh akun pengguna.");
+    }
+    db.roles = db.roles.filter((row) => row.id !== role.id);
+    db.rolePermissions = db.rolePermissions.filter((row) => row.role_id !== role.id);
+    return { id, action: "deleted" };
+  },
+
+  async getRolePermissions(id: string): Promise<RolePermissionsResponse> {
+    await wait();
+    requirePermission("access", "view");
+    const role = findRoleRecordById(id);
+    if (!role) throw new ApiError(404, "NOT_FOUND", "Peran tidak ditemukan.");
+    return { role: toRoleDto(role), modules: roleModulePermissions(role) };
+  },
+
+  async updateRolePermissions(
+    id: string,
+    input: { permissions: PermissionEntry[] },
+  ): Promise<RolePermissionsResponse> {
+    await wait();
+    const actor = requirePermission("access", "update");
+    const role = findRoleRecordById(id);
+    if (!role) throw new ApiError(404, "NOT_FOUND", "Peran tidak ditemukan.");
+    if (role.code === "owner") {
+      throw new ApiError(403, "FORBIDDEN", "Hak akses peran Owner tidak dapat diubah.");
+    }
+    if (!isActorOwner(actor) && role.id === roleRecordForUser(actor).id) {
+      throw new ApiError(403, "FORBIDDEN", "Anda tidak dapat mengubah hak akses peran Anda sendiri.");
+    }
+    if (!Array.isArray(input.permissions) || input.permissions.length === 0) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Daftar hak akses wajib diisi.", [{ field: "permissions" }]);
+    }
+    const seen = new Set<string>();
+    const entries: PermissionEntry[] = [];
+    for (const [index, item] of input.permissions.entries()) {
+      if (!PERMISSION_MODULE_KEYS.includes(item.module)) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Modul hak akses tidak dikenal.", [
+          { field: `permissions[${index}].module`, message: "Modul hak akses tidak dikenal." },
+        ]);
+      }
+      if (seen.has(item.module)) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Modul hak akses tidak boleh duplikat.", [
+          { field: `permissions[${index}].module`, message: "Modul hak akses duplikat." },
+        ]);
+      }
+      seen.add(item.module);
+      entries.push({
+        module: item.module,
+        view: item.view,
+        create: item.create,
+        update: item.update,
+        delete: item.delete,
+      });
+    }
+    if (role.code !== "admin" && entries.some((entry) => entry.module === "access" && (entry.view || entry.create || entry.update || entry.delete))) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Modul Hak Akses hanya dapat diberikan kepada peran Admin.", [
+        { field: "permissions.access", message: "Modul Hak Akses hanya dapat diberikan kepada peran Admin." },
+      ]);
+    }
+    if (!isActorOwner(actor)) {
+      const actorMatrix = effectivePermissionsForUser(actor);
+      for (const entry of entries) {
+        for (const action of PERMISSION_ACTIONS) {
+          if (entry[action] && !hasPermission(actorMatrix, entry.module, action)) {
+            throw new ApiError(403, "FORBIDDEN", "Anda tidak dapat memberikan izin yang tidak Anda miliki.", [
+              { field: `permissions.${entry.module}.${action}`, message: "Izin melebihi hak akses Anda." },
+            ]);
+          }
+        }
+      }
+    }
+    for (const entry of entries) {
+      const existing = db.rolePermissions.find((row) => row.role_id === role.id && row.module === entry.module);
+      const nextRow = {
+        role_id: role.id,
+        module: entry.module,
+        view: role.code !== "admin" && entry.module === "access" ? false : entry.view,
+        create: role.code !== "admin" && entry.module === "access" ? false : entry.create,
+        update: role.code !== "admin" && entry.module === "access" ? false : entry.update,
+        delete: role.code !== "admin" && entry.module === "access" ? false : entry.delete,
+      };
+      if (existing) Object.assign(existing, nextRow);
+      else db.rolePermissions.push(nextRow);
+    }
+    role.updated_at = nowIso();
+    return { role: toRoleDto(role), modules: roleModulePermissions(role) };
+  },
+
   async listCategories(params: { type?: CategoryType | "all"; is_active?: boolean } = {}): Promise<Category[]> {
     await wait();
-    requireUser();
+    requirePermission("catalog", "view");
     let rows = [...db.categories];
     if (params.type && params.type !== "all") {
       rows = rows.filter((category) => category.type === params.type || category.type === "both");
@@ -639,7 +1026,7 @@ export const mockAdapter = {
 
   async createCategory(input: { name: string; type: CategoryType; sort_order?: number }): Promise<Category> {
     await wait();
-    requireOwner();
+    requirePermission("catalog", "create");
     const name = input.name.trim();
     if (!name) throw new ApiError(400, "VALIDATION_ERROR", "Nama kategori wajib diisi.", [{ field: "name" }]);
     if (db.categories.some((category) => category.name.toLowerCase() === name.toLowerCase())) {
@@ -658,7 +1045,7 @@ export const mockAdapter = {
 
   async updateCategory(id: string, patch: Partial<{ name: string; type: CategoryType; sort_order: number; is_active: boolean }>): Promise<Category> {
     await wait();
-    requireOwner();
+    requirePermission("catalog", "update");
     const category = db.categories.find((row) => row.id === id);
     if (!category) throw new ApiError(404, "NOT_FOUND", "Kategori tidak ditemukan.");
     if (patch.name !== undefined) {
@@ -677,8 +1064,8 @@ export const mockAdapter = {
 
   async listCatalogItems(params: CatalogListParams = {}): Promise<Paginated<CatalogItem>> {
     await wait();
-    const actor = requireUser();
-    const role = actor.role;
+    const actor = requirePermission("catalog", "view");
+    const role = roleRecordForUser(actor).code === "owner" ? "owner" : "kasir";
     let rows = [...db.catalogItems];
     if (role === "kasir") {
       rows = rows.filter((item) => item.is_active);
@@ -700,17 +1087,18 @@ export const mockAdapter = {
 
   async getCatalogItem(id: string): Promise<CatalogItem> {
     await wait();
-    const actor = requireUser();
+    const actor = requirePermission("catalog", "view");
+    const role: Role = roleRecordForUser(actor).code === "owner" ? "owner" : "kasir";
     const item = db.catalogItems.find((row) => row.id === id);
-    if (!item || (actor.role === "kasir" && !item.is_active)) {
+    if (!item || (role === "kasir" && !item.is_active)) {
       throw new ApiError(404, "NOT_FOUND", "Item katalog tidak ditemukan.");
     }
-    return toCatalogItem(item, actor.role);
+    return toCatalogItem(item, role);
   },
 
   async createCatalogItem(input: CatalogItemInput): Promise<CatalogItem> {
     await wait();
-    const actor = requireOwner();
+    const actor = requirePermission("catalog", "create");
     if (!input.name.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Nama item wajib diisi.", [{ field: "name" }]);
     if (input.sell_price < 0 || !Number.isInteger(input.sell_price)) {
       throw new ApiError(400, "VALIDATION_ERROR", "Harga jual harus bilangan bulat ≥ 0.", [{ field: "sell_price" }]);
@@ -772,7 +1160,7 @@ export const mockAdapter = {
     }>,
   ): Promise<CatalogItem> {
     await wait();
-    const actor = requireOwner();
+    const actor = requirePermission("catalog", "update");
     const item = db.catalogItems.find((row) => row.id === id);
     if (!item) throw new ApiError(404, "NOT_FOUND", "Item katalog tidak ditemukan.");
     if (patch.type !== undefined) {
@@ -831,7 +1219,7 @@ export const mockAdapter = {
 
   async updateCatalogItemStatus(id: string, is_active: boolean): Promise<{ id: string; is_active: boolean }> {
     await wait();
-    requireOwner();
+    requirePermission("catalog", "update");
     const item = db.catalogItems.find((row) => row.id === id);
     if (!item) throw new ApiError(404, "NOT_FOUND", "Item katalog tidak ditemukan.");
     item.is_active = is_active;
@@ -840,7 +1228,7 @@ export const mockAdapter = {
 
   async listSuppliers(params: SupplierListParams = {}): Promise<Paginated<Supplier>> {
     await wait();
-    requireOwner();
+    requirePermission("suppliers", "view");
     let rows = [...db.suppliers];
     if (params.active !== undefined) rows = rows.filter((supplier) => supplier.is_active === params.active);
     if (params.search) {
@@ -860,7 +1248,7 @@ export const mockAdapter = {
 
   async createSupplier(input: SupplierInput): Promise<Supplier> {
     await wait();
-    requireOwner();
+    requirePermission("suppliers", "create");
     const name = input.name.trim();
     if (!name) throw new ApiError(400, "VALIDATION_ERROR", "Nama supplier wajib diisi.", [{ field: "name" }]);
     if (name.length > 120) {
@@ -893,7 +1281,7 @@ export const mockAdapter = {
     patch: Partial<{ name: string; phone: string | null; address: string | null; notes: string | null; is_active: boolean }>,
   ): Promise<Supplier> {
     await wait();
-    requireOwner();
+    requirePermission("suppliers", "update");
     const supplier = db.suppliers.find((row) => row.id === id);
     if (!supplier) throw new ApiError(404, "NOT_FOUND", "Supplier tidak ditemukan.");
     if (patch.name !== undefined) {
@@ -923,7 +1311,7 @@ export const mockAdapter = {
 
   async deleteSupplier(id: string): Promise<SupplierDeleteResult> {
     await wait();
-    requireOwner();
+    requirePermission("suppliers", "delete");
     const supplier = db.suppliers.find((row) => row.id === id);
     if (!supplier) throw new ApiError(404, "NOT_FOUND", "Supplier tidak ditemukan.");
     if (supplierReceiptsCount(id) > 0) {
@@ -937,7 +1325,7 @@ export const mockAdapter = {
 
   async listStockIns(params: StockInListParams = {}): Promise<Paginated<StockInReceipt>> {
     await wait();
-    requireOwner();
+    requirePermission("stock_in", "view");
     let rows = [...db.stockInReceipts].sort(
       (a, b) =>
         new Date(b.received_at).getTime() - new Date(a.received_at).getTime() ||
@@ -976,7 +1364,7 @@ export const mockAdapter = {
 
   async getStockIn(id: string): Promise<StockInReceiptDetail> {
     await wait();
-    requireOwner();
+    requirePermission("stock_in", "view");
     const receipt = db.stockInReceipts.find((row) => row.id === id);
     if (!receipt) throw new ApiError(404, "NOT_FOUND", "Nota stok masuk tidak ditemukan.");
     return toStockInReceiptDetail(receipt);
@@ -984,7 +1372,7 @@ export const mockAdapter = {
 
   async createStockIn(input: StockInInput): Promise<StockInReceiptDetail> {
     await wait();
-    const actor = requireOwner();
+    const actor = requirePermission("stock_in", "create");
     let selectedSupplier: SupplierRecord | null = null;
     if (input.supplier_id !== undefined && input.supplier_id !== null) {
       const supplier = supplierById(input.supplier_id);
@@ -1093,7 +1481,7 @@ export const mockAdapter = {
 
   async listCustomers(params: CustomerListParams = {}): Promise<Paginated<Customer>> {
     await wait();
-    requireUser();
+    requirePermission("customers", "view");
     let rows = [...db.customers];
     if (params.is_active !== undefined) rows = rows.filter((customer) => customer.is_active === params.is_active);
     if (params.q) {
@@ -1121,7 +1509,7 @@ export const mockAdapter = {
 
   async getCustomer(id: string): Promise<CustomerDetail> {
     await wait();
-    requireUser();
+    requirePermission("customers", "view");
     const customer = db.customers.find((row) => row.id === id);
     if (!customer) throw new ApiError(404, "NOT_FOUND", "Pelanggan tidak ditemukan.");
     return toCustomerDetail(customer);
@@ -1129,7 +1517,7 @@ export const mockAdapter = {
 
   async createCustomer(input: CustomerInput): Promise<CustomerDetail> {
     await wait();
-    requireUser();
+    requirePermission("customers", "create");
     if (!input.name.trim()) throw new ApiError(400, "VALIDATION_ERROR", "Nama pelanggan wajib diisi.", [{ field: "name" }]);
     let initialVehicle: VehicleRecord | null = null;
     if (input.initial_vehicle) {
@@ -1174,7 +1562,7 @@ export const mockAdapter = {
 
   async updateCustomer(id: string, patch: Partial<{ name: string; phone: string | null; notes: string | null; is_active: boolean }>): Promise<CustomerDetail> {
     await wait();
-    requireUser();
+    requirePermission("customers", "update");
     const customer = db.customers.find((row) => row.id === id);
     if (!customer) throw new ApiError(404, "NOT_FOUND", "Pelanggan tidak ditemukan.");
     if (patch.name !== undefined) {
@@ -1189,7 +1577,7 @@ export const mockAdapter = {
 
   async listVehicles(params: VehicleListParams = {}): Promise<Paginated<Vehicle>> {
     await wait();
-    requireUser();
+    requirePermission("customers", "view");
     let rows = [...db.vehicles];
     if (params.customer_id) rows = rows.filter((vehicle) => vehicle.customer_id === params.customer_id);
     if (params.q) {
@@ -1215,7 +1603,7 @@ export const mockAdapter = {
 
   async getVehicle(id: string): Promise<Vehicle> {
     await wait();
-    requireUser();
+    requirePermission("customers", "view");
     const vehicle = vehicleById(id);
     if (!vehicle) throw new ApiError(404, "NOT_FOUND", "Kendaraan tidak ditemukan.");
     return toVehicle(vehicle);
@@ -1223,7 +1611,7 @@ export const mockAdapter = {
 
   async createVehicle(input: VehicleInput): Promise<Vehicle> {
     await wait();
-    requireUser();
+    requirePermission("customers", "create");
     if (!input.customer_id || !customerById(input.customer_id)) {
       throw new ApiError(400, "VALIDATION_ERROR", "Pelanggan tidak ditemukan.", [{ field: "customer_id" }]);
     }
@@ -1254,7 +1642,7 @@ export const mockAdapter = {
 
   async updateVehicle(id: string, patch: Partial<VehicleInput>): Promise<Vehicle> {
     await wait();
-    requireUser();
+    requirePermission("customers", "update");
     const vehicle = db.vehicles.find((row) => row.id === id);
     if (!vehicle) throw new ApiError(404, "NOT_FOUND", "Kendaraan tidak ditemukan.");
     if (patch.plate_number !== undefined) {
@@ -1292,7 +1680,7 @@ export const mockAdapter = {
     params: { page?: number; limit?: number; include_voided?: boolean } = {},
   ): Promise<Paginated<VehicleHistory["transactions"][number]> & { vehicle: VehicleHistory["vehicle"]; summary: VehicleHistory["summary"] }> {
     await wait();
-    requireUser();
+    requirePermission("customers", "view");
     const vehicle = vehicleById(id);
     if (!vehicle) throw new ApiError(404, "NOT_FOUND", "Kendaraan tidak ditemukan.");
     const customer = customerById(vehicle.customer_id);
@@ -1345,7 +1733,7 @@ export const mockAdapter = {
 
   async listTransactions(params: TransactionListParams = {}): Promise<Paginated<TransactionSummary>> {
     await wait();
-    requireUser();
+    requirePermission("transactions", "view");
     let rows = [...db.transactions].sort(
       (a, b) => new Date(b.transacted_at).getTime() - new Date(a.transacted_at).getTime(),
     );
@@ -1397,7 +1785,7 @@ export const mockAdapter = {
 
   async getTransaction(id: string): Promise<TransactionDetail> {
     await wait();
-    requireUser();
+    requirePermission("transactions", "view");
     const trx = db.transactions.find((row) => row.id === id);
     if (!trx) throw new ApiError(404, "NOT_FOUND", "Transaksi tidak ditemukan.");
     return transactionDetail(trx);
@@ -1415,7 +1803,7 @@ export const mockAdapter = {
     idempotency_key?: string;
   }): Promise<TransactionDetail> {
     await wait();
-    const actor = requireUser();
+    const actor = requirePermission("transactions", "create");
     if (!input.items || input.items.length === 0) {
       throw new ApiError(400, "VALIDATION_ERROR", "Transaksi wajib memiliki minimal 1 item.", [{ field: "items" }]);
     }
@@ -1573,7 +1961,7 @@ export const mockAdapter = {
     restocked_items_count: number;
   }> {
     await wait();
-    const actor = requireUser();
+    const actor = requirePermission("transactions", "delete");
     const trx = db.transactions.find((row) => row.id === id);
     if (!trx) throw new ApiError(404, "NOT_FOUND", "Transaksi tidak ditemukan.");
     if (trx.status === "voided") throw new ApiError(409, "ALREADY_VOIDED", "Transaksi sudah dibatalkan.");
@@ -1601,7 +1989,7 @@ export const mockAdapter = {
 
   async getDashboard(date?: string): Promise<DashboardData> {
     await wait();
-    requireOwner();
+    requirePermission("reports", "view");
     const targetDate = date ?? DEMO_TODAY;
     const todaysCompleted = db.transactions.filter(
       (trx) => trx.status === "completed" && wibDateKey(trx.transacted_at) === targetDate,
@@ -1652,7 +2040,7 @@ export const mockAdapter = {
 
   async getSalesReport(from: string, to: string): Promise<SalesReport> {
     await wait();
-    requireOwner();
+    requirePermission("reports", "view");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
       throw new ApiError(400, "VALIDATION_ERROR", "Format tanggal harus YYYY-MM-DD.", [{ field: "from" }]);
     }
@@ -1664,13 +2052,13 @@ export const mockAdapter = {
 
   async getSettings(): Promise<Settings> {
     await wait();
-    requireUser();
+    requirePermission("settings", "view");
     return { ...db.settings };
   },
 
   async updateSettings(patch: Partial<Settings>): Promise<Settings> {
     await wait();
-    requireOwner();
+    requirePermission("settings", "update");
     if (patch.tax_rate_percent !== undefined) {
       if (patch.tax_rate_percent < 0 || patch.tax_rate_percent > 100) {
         throw new ApiError(400, "VALIDATION_ERROR", "Tarif pajak harus 0–100%.", [{ field: "tax_rate_percent" }]);

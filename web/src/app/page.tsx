@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ReceiptText, TrendingUp, TriangleAlert, Wallet } from "lucide-react";
 import { useCatalog, useDashboard } from "@/lib/api/queries";
 import { getReferenceDate } from "@/lib/api/client";
+import { useAuth } from "@/lib/auth/auth-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/stat-card";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
@@ -67,6 +68,7 @@ const recentColumns: DataTableColumn<RecentTransaction>[] = [
 ];
 
 export default function DashboardPage() {
+  const { can } = useAuth();
   const date = getReferenceDate();
   const { data, isLoading, error, refetch } = useDashboard(date);
   const partsQuery = useCatalog({ type: "part", is_active: true, page: 1, limit: 100 });
@@ -78,12 +80,14 @@ export default function DashboardPage() {
         title="Dashboard"
         description={`Ringkasan operasional bengkel · ${formatDateLong(`${date}T12:00:00+07:00`)}`}
         actions={
-          <Button asChild variant="primary">
-            <Link href="/reports">
-              <TrendingUp className="h-4 w-4" aria-hidden="true" />
-              Lihat Laporan
-            </Link>
-          </Button>
+          can("reports", "view") ? (
+            <Button asChild variant="primary">
+              <Link href="/reports">
+                <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                Lihat Laporan
+              </Link>
+            </Button>
+          ) : null
         }
       />
 

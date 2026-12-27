@@ -51,6 +51,17 @@ export function ItemTypeBadge({ type }: { type: "service" | "part" }) {
   return <Badge variant={variant}>{type === "service" ? "Jasa" : "Sparepart"}</Badge>;
 }
 
-export function RoleBadge({ role }: { role: "owner" | "kasir" }) {
-  return <Badge variant={role === "owner" ? "info" : "muted"}>{role === "owner" ? "Owner/Admin" : "Kasir"}</Badge>;
+export function RoleBadge({
+  role,
+  roleName,
+  roleCode,
+}: {
+  role?: "owner" | "kasir";
+  roleName?: string | null;
+  roleCode?: string | null;
+}) {
+  const code = roleCode ?? (role === "owner" ? "owner" : "cashier");
+  const label = roleName ?? (code === "owner" ? "Owner" : code === "admin" ? "Admin" : "Kasir");
+  const variant = code === "owner" || code === "admin" ? "info" : code === "cashier" ? "muted" : "outline";
+  return <Badge variant={variant}>{label}</Badge>;
 }

@@ -1,4 +1,64 @@
 export type Role = "owner" | "kasir";
+export type PermissionModuleKey =
+  | "dashboard"
+  | "customers"
+  | "catalog"
+  | "suppliers"
+  | "stock_in"
+  | "transactions"
+  | "reports"
+  | "users"
+  | "settings"
+  | "access";
+export type PermissionAction = "view" | "create" | "update" | "delete";
+export type PermissionMatrix = Record<PermissionModuleKey, Record<PermissionAction, boolean>>;
+
+export interface PermissionEntry {
+  module: PermissionModuleKey;
+  view: boolean;
+  create: boolean;
+  update: boolean;
+  delete: boolean;
+}
+
+export interface RoleDto {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  is_builtin: boolean;
+  users_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RoleInput {
+  name: string;
+  description?: string | null;
+}
+
+export interface RoleUpdateInput {
+  name?: string;
+  description?: string | null;
+}
+
+export interface DeleteRoleResult {
+  id: string;
+  action: "deleted";
+}
+
+export interface RoleModulePermission {
+  module: PermissionModuleKey;
+  label: string;
+  permissions: Record<PermissionAction, boolean>;
+  locked: boolean;
+}
+
+export interface RolePermissionsResponse {
+  role: RoleDto;
+  modules: RoleModulePermission[];
+}
+
 export type PaymentMethod = "cash" | "qris" | "transfer" | "card";
 export type TransactionStatus = "completed" | "voided";
 export type CatalogItemType = "service" | "part";
@@ -27,6 +87,9 @@ export interface User {
   name: string;
   username: string;
   role: Role;
+  role_id?: string;
+  role_code?: string;
+  role_name?: string;
   is_active: boolean;
   last_login_at?: string | null;
   notes?: string | null;
@@ -37,6 +100,10 @@ export interface AuthUser {
   name: string;
   username: string;
   role: Role;
+  role_id?: string;
+  role_code?: string;
+  role_name?: string;
+  permissions?: PermissionEntry[];
 }
 
 export interface LoginResult {
@@ -417,7 +484,26 @@ export interface StockInListParams extends ListParams {
 }
 
 export interface UserListParams extends ListParams {
-  role?: Role;
+  role?: string;
+  role_id?: string;
   is_active?: boolean;
   q?: string;
+}
+
+export interface UserCreateInput {
+  name: string;
+  username: string;
+  password: string;
+  role?: Role;
+  role_id?: string;
+  notes?: string | null;
+}
+
+export interface UserUpdateInput {
+  name?: string;
+  role?: Role;
+  role_id?: string;
+  is_active?: boolean;
+  password?: string;
+  notes?: string | null;
 }

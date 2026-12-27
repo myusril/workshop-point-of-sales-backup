@@ -75,3 +75,105 @@ describe("liveAdapter createTransaction", () => {
     expect(body).not.toHaveProperty("idempotency_key");
   });
 });
+
+describe("liveAdapter role & hak akses", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("memanggil endpoint /roles dan /roles/:id/permissions sesuai kontrak PR #14", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: [
+            {
+              id: "role-1",
+              code: "owner",
+              name: "Owner",
+              description: null,
+              is_builtin: true,
+              users_count: 1,
+              created_at: "2026-01-01T00:00:00.000Z",
+              updated_at: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            role: {
+              id: "role-2",
+              code: "admin",
+              name: "Admin",
+              description: null,
+              is_builtin: true,
+              users_count: 0,
+              created_at: "2026-01-01T00:00:00.000Z",
+              updated_at: "2026-01-01T00:00:00.000Z",
+            },
+            modules: [
+              {
+                module: "access",
+                label: "Hak Akses",
+                permissions: { view: true, create: false, update: false, delete: false },
+                locked: false,
+              },
+            ],
+          },
+        }),
+      );
+
+    const roles = await liveAdapter.listRoles();
+    expect(roles).toHaveLength(1);
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/roles$/);
+    expect(fetchMock.mock.calls[0][1]?.method ?? "GET").toBe("GET");
+
+    const permissions = [
+      { module: "access" as const, view: true, create: false, update: false, delete: false },
+    ];
+    const updated = await liveAdapter.updateRolePermissions("role-2", { permissions });
+    expect(String(fetchMock.mock.calls[1][0])).toMatch(/\/roles\/role-2\/permissions$/);
+    expect(fetchMock.mock.calls[1][1]?.method).toBe("PUT");
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ permissions });
+    expect(updated.modules[0]?.module).toBe("access");
+  });
+
+  it("mengirim role_id pada createUser dan tidak menyertakan catatan yang ditolak skema ketat backend", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        jsonResponse(
+          {
+            data: {
+              id: "usr-1",
+              name: "Joko",
+              username: "joko",
+              role: "kasir",
+              role_id: "role-custom",
+              role_code: "kepala_mekanik",
+              role_name: "Kepala Mekanik",
+              is_active: true,
+              last_login_at: null,
+              created_at: "2026-01-01T00:00:00.000Z",
+              updated_at: "2026-01-01T00:00:00.000Z",
+            },
+          },
+          201,
+        ),
+      );
+
+    const created = await liveAdapter.createUser({
+      name: "Joko",
+      username: "joko",
+      password: "password123",
+      role_id: "role-custom",
+      notes: "Catatan lokal",
+    });
+    expect(created.role_code).toBe("kepala_mekanik");
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({ role_id: "role-custom" });
+    expect(body).not.toHaveProperty("notes");
+  });
+});

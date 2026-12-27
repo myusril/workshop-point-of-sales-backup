@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiMode } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/auth-context";
+import { resolveHomePath } from "@/lib/auth/rbac";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -28,7 +29,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (status === "authenticated" && user) {
-      router.replace(user.role === "owner" ? "/" : "/customers");
+      router.replace(resolveHomePath(user));
     }
   }, [status, user, router]);
 
@@ -42,7 +43,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const signedIn = await login(username, password);
-      router.replace(signedIn.role === "owner" ? "/" : "/customers");
+      router.replace(resolveHomePath(signedIn));
     } catch (err) {
       const message = err instanceof Error ? err.message : "Gagal masuk. Coba lagi.";
       setError(message);

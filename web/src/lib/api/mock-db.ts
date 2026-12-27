@@ -3,13 +3,34 @@ import type {
   CategoryType,
   CatalogItemType,
   PaymentMethod,
+  PermissionModuleKey,
   Role,
   Settings,
   TransactionStatus,
 } from "./types";
+import { emptyPermissionMatrix, fullPermissionMatrix } from "../auth/permissions";
 import { formatPlate, normalizePlate, todayWib } from "../utils";
 
 export const DEMO_TODAY = "2026-12-22";
+
+export interface RoleRecord {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  is_builtin: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RolePermissionRecord {
+  role_id: string;
+  module: PermissionModuleKey;
+  view: boolean;
+  create: boolean;
+  update: boolean;
+  delete: boolean;
+}
 
 export interface UserRecord {
   id: string;
@@ -17,6 +38,7 @@ export interface UserRecord {
   username: string;
   password: string;
   role: Role;
+  role_id: string;
   is_active: boolean;
   last_login_at: string | null;
   notes: string | null;
@@ -136,6 +158,8 @@ export interface TransactionRecord {
 }
 
 export interface Database {
+  roles: RoleRecord[];
+  rolePermissions: RolePermissionRecord[];
   users: UserRecord[];
   categories: CategoryRecord[];
   suppliers: SupplierRecord[];
@@ -149,6 +173,84 @@ export interface Database {
   idempotency: Map<string, { hash: string; transactionId: string }>;
 }
 
+const roles: RoleRecord[] = [
+  {
+    id: "role-owner",
+    code: "owner",
+    name: "Owner",
+    description: "Pemilik bengkel dengan akses penuh ke seluruh modul.",
+    is_builtin: true,
+    created_at: "2026-01-01T00:00:00+07:00",
+    updated_at: "2026-01-01T00:00:00+07:00",
+  },
+  {
+    id: "role-admin",
+    code: "admin",
+    name: "Admin",
+    description: "Administrator bengkel dengan akses sesuai delegasi Owner.",
+    is_builtin: true,
+    created_at: "2026-01-01T00:00:01+07:00",
+    updated_at: "2026-01-01T00:00:01+07:00",
+  },
+  {
+    id: "role-cashier",
+    code: "cashier",
+    name: "Kasir",
+    description: "Staf kasir untuk pelayanan pelanggan dan transaksi harian.",
+    is_builtin: true,
+    created_at: "2026-01-01T00:00:02+07:00",
+    updated_at: "2026-01-01T00:00:02+07:00",
+  },
+];
+
+function buildSeedRolePermissions(): RolePermissionRecord[] {
+  const rows: RolePermissionRecord[] = [];
+  const push = (roleId: string, moduleKey: PermissionModuleKey, value: boolean | Partial<Record<"view" | "create" | "update" | "delete", boolean>>) => {
+    const full = typeof value === "boolean" ? { view: value, create: value, update: value, delete: value } : value;
+    rows.push({
+      role_id: roleId,
+      module: moduleKey,
+      view: full.view ?? false,
+      create: full.create ?? false,
+      update: full.update ?? false,
+      delete: full.delete ?? false,
+    });
+  };
+
+  const ownerMatrix = fullPermissionMatrix();
+  const emptyMatrix = emptyPermissionMatrix();
+  for (const moduleKey of Object.keys(ownerMatrix) as PermissionModuleKey[]) {
+    push("role-owner", moduleKey, ownerMatrix[moduleKey]);
+  }
+
+  // Admin: seluruh modul penuh kecuali Hak Akses (hanya dapat didelegasikan Owner).
+  for (const moduleKey of Object.keys(ownerMatrix) as PermissionModuleKey[]) {
+    if (moduleKey === "access") {
+      push("role-admin", moduleKey, { view: false, create: false, update: false, delete: false });
+    } else {
+      push("role-admin", moduleKey, ownerMatrix[moduleKey]);
+    }
+  }
+
+  // Kasir: pelanggan, katalog (lihat), transaksi, dan pengaturan (lihat).
+  for (const moduleKey of Object.keys(emptyMatrix) as PermissionModuleKey[]) {
+    if (moduleKey === "customers") {
+      push("role-cashier", moduleKey, { view: true, create: true, update: true, delete: false });
+    } else if (moduleKey === "catalog") {
+      push("role-cashier", moduleKey, { view: true, create: false, update: false, delete: false });
+    } else if (moduleKey === "transactions") {
+      push("role-cashier", moduleKey, { view: true, create: true, update: true, delete: true });
+    } else if (moduleKey === "settings") {
+      push("role-cashier", moduleKey, { view: true, create: false, update: false, delete: false });
+    } else {
+      push("role-cashier", moduleKey, emptyMatrix[moduleKey]);
+    }
+  }
+  return rows;
+}
+
+const rolePermissions: RolePermissionRecord[] = buildSeedRolePermissions();
+
 const users: UserRecord[] = [
   {
     id: "usr-owner",
@@ -156,6 +258,7 @@ const users: UserRecord[] = [
     username: "andi.owner",
     password: "owner2026",
     role: "owner",
+    role_id: "role-owner",
     is_active: true,
     last_login_at: "2026-12-22T14:10:00+07:00",
     notes: "Pemilik bengkel",
@@ -166,6 +269,7 @@ const users: UserRecord[] = [
     username: "rina.kasir",
     password: "kasir2026",
     role: "kasir",
+    role_id: "role-cashier",
     is_active: true,
     last_login_at: "2026-12-22T14:32:00+07:00",
     notes: "Kasir shift pagi",
@@ -176,6 +280,7 @@ const users: UserRecord[] = [
     username: "dedi.kasir",
     password: "kasir2026",
     role: "kasir",
+    role_id: "role-cashier",
     is_active: false,
     last_login_at: "2026-12-18T09:02:00+07:00",
     notes: "Kasir shift sore",
@@ -667,6 +772,8 @@ function buildTransactions(): TransactionRecord[] {
 
 export function createSeedDatabase(): Database {
   return {
+    roles: roles.map((role) => ({ ...role })),
+    rolePermissions: rolePermissions.map((row) => ({ ...row })),
     users: users.map((user) => ({ ...user })),
     categories: categories.map((category) => ({ ...category })),
     suppliers: suppliers.map((supplier) => ({ ...supplier })),

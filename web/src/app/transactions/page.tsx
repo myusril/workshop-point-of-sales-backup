@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Eye, Printer, Search, XCircle } from "lucide-react";
 import { useTransactions } from "@/lib/api/queries";
 import { getReferenceDate } from "@/lib/api/client";
+import { useAuth } from "@/lib/auth/auth-context";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
@@ -20,6 +21,8 @@ import type { PaymentMethod, TransactionStatus, TransactionSummary } from "@/lib
 import { cn, formatCurrency, formatDate, formatTime } from "@/lib/utils";
 
 function TransactionsContent() {
+  const { can } = useAuth();
+  const canVoid = can("transactions", "delete");
   const searchParams = useSearchParams();
   const referenceDate = getReferenceDate();
 
@@ -128,15 +131,17 @@ function TransactionsContent() {
               Cetak
             </Link>
           </Button>
-          <Button
-            variant="table-danger"
-            size="sm"
-            disabled={trx.status === "voided"}
-            onClick={() => setVoidTarget(trx)}
-          >
-            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            Batalkan
-          </Button>
+          {canVoid ? (
+            <Button
+              variant="table-danger"
+              size="sm"
+              disabled={trx.status === "voided"}
+              onClick={() => setVoidTarget(trx)}
+            >
+              <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              Batalkan
+            </Button>
+          ) : null}
         </div>
       ),
     },
@@ -266,10 +271,12 @@ function TransactionsContent() {
                     Cetak
                   </Link>
                 </Button>
-                <Button variant="table-danger" size="sm" disabled={trx.status === "voided"} onClick={() => setVoidTarget(trx)}>
-                  <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                  Batalkan
-                </Button>
+                {canVoid ? (
+                  <Button variant="table-danger" size="sm" disabled={trx.status === "voided"} onClick={() => setVoidTarget(trx)}>
+                    <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Batalkan
+                  </Button>
+                ) : null}
               </div>
             </div>
           )}

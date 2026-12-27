@@ -7,6 +7,7 @@ import { Eye, EyeOff, FolderCog, Pencil, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useCatalog, useCategories } from "@/lib/api/queries";
 import { api } from "@/lib/api/client";
+import { useAuth } from "@/lib/auth/auth-context";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
@@ -28,6 +29,9 @@ type StatusFilter = "all" | "active" | "inactive";
 function CatalogPageContent() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
+  const { can } = useAuth();
+  const canCreate = can("catalog", "create");
+  const canUpdate = can("catalog", "update");
 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -132,34 +136,37 @@ function CatalogPageContent() {
       header: "Aksi",
       headerClassName: "text-right",
       className: "text-right",
-      cell: (item) => (
-        <div className="flex justify-end gap-1">
-          <Button
-            variant="table"
-            size="sm"
-            onClick={() => {
-              setEditing(item);
-              setDialogOpen(true);
-            }}
-          >
-            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-            Edit
-          </Button>
-          <Button
-            variant="table"
-            size="sm"
-            loading={toggleMutation.isPending && toggleMutation.variables?.id === item.id}
-            onClick={() => toggleMutation.mutate(item)}
-          >
-            {item.is_active ? (
-              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            {item.is_active ? "Nonaktifkan" : "Aktifkan"}
-          </Button>
-        </div>
-      ),
+      cell: (item) => {
+        if (!canUpdate) return <span className="text-[12px] text-[var(--text-muted)]">Hanya lihat</span>;
+        return (
+          <div className="flex justify-end gap-1">
+            <Button
+              variant="table"
+              size="sm"
+              onClick={() => {
+                setEditing(item);
+                setDialogOpen(true);
+              }}
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              Edit
+            </Button>
+            <Button
+              variant="table"
+              size="sm"
+              loading={toggleMutation.isPending && toggleMutation.variables?.id === item.id}
+              onClick={() => toggleMutation.mutate(item)}
+            >
+              {item.is_active ? (
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {item.is_active ? "Nonaktifkan" : "Aktifkan"}
+            </Button>
+          </div>
+        );
+      },
     },
   ];
 
@@ -178,22 +185,24 @@ function CatalogPageContent() {
         title="Katalog Jasa & Sparepart"
         description="Kelola harga jual, harga modal, stok sparepart, dan status aktif item."
         actions={
-          <>
-            <Button variant="secondary" onClick={() => setCategoryDialogOpen(true)}>
-              <FolderCog className="h-4 w-4" aria-hidden="true" />
-              Kelola Kategori
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setEditing(null);
-                setDialogOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Tambah Item
-            </Button>
-          </>
+          canCreate ? (
+            <>
+              <Button variant="secondary" onClick={() => setCategoryDialogOpen(true)}>
+                <FolderCog className="h-4 w-4" aria-hidden="true" />
+                Kelola Kategori
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setEditing(null);
+                  setDialogOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Tambah Item
+              </Button>
+            </>
+          ) : null
         }
       />
 
@@ -310,27 +319,29 @@ function CatalogPageContent() {
                   <StockBadge item={item} />
                 </span>
               </div>
-              <div className="flex gap-1">
-                <Button
-                  variant="table"
-                  size="sm"
-                  onClick={() => {
-                    setEditing(item);
-                    setDialogOpen(true);
-                  }}
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  Edit
-                </Button>
-                <Button variant="table" size="sm" onClick={() => toggleMutation.mutate(item)}>
-                  {item.is_active ? (
-                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  {item.is_active ? "Nonaktifkan" : "Aktifkan"}
-                </Button>
-              </div>
+              {canUpdate ? (
+                <div className="flex gap-1">
+                  <Button
+                    variant="table"
+                    size="sm"
+                    onClick={() => {
+                      setEditing(item);
+                      setDialogOpen(true);
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    Edit
+                  </Button>
+                  <Button variant="table" size="sm" onClick={() => toggleMutation.mutate(item)}>
+                    {item.is_active ? (
+                      <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {item.is_active ? "Nonaktifkan" : "Aktifkan"}
+                  </Button>
+                </div>
+              ) : null}
             </div>
           )}
         />

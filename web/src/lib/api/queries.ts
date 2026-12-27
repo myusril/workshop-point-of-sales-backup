@@ -28,6 +28,8 @@ export const queryKeys = {
   transaction: (id: string) => ["transaction", id] as const,
   report: (from: string, to: string) => ["report", from, to] as const,
   users: (params: UserListParams) => ["users", params] as const,
+  roles: () => ["roles"] as const,
+  rolePermissions: (id: string) => ["role-permissions", id] as const,
   settings: () => ["settings"] as const,
 };
 
@@ -142,6 +144,22 @@ export function useUsers(params: UserListParams) {
   return useQuery({
     queryKey: queryKeys.users(params),
     queryFn: () => api.listUsers(params),
+  });
+}
+
+export function useRoles(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.roles(),
+    queryFn: () => api.listRoles(),
+    enabled,
+  });
+}
+
+export function useRolePermissions(roleId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.rolePermissions(roleId ?? ""),
+    queryFn: () => api.getRolePermissions(roleId as string),
+    enabled: enabled && Boolean(roleId),
   });
 }
 

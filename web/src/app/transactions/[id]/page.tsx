@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { CircleAlert, Gauge, Printer, RefreshCw, User, XCircle } from "lucide-react";
 import { useTransaction } from "@/lib/api/queries";
+import { useAuth } from "@/lib/auth/auth-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { VoidDialog } from "@/components/void-dialog";
@@ -24,6 +25,8 @@ const PAYMENT_LABEL: Record<TransactionDetail["payment_method"], string> = {
 };
 
 function TransactionDetailContent() {
+  const { can } = useAuth();
+  const canVoid = can("transactions", "delete");
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const { data: transaction, isLoading, error, refetch } = useTransaction(params.id);
@@ -109,7 +112,7 @@ function TransactionDetailContent() {
               <Printer className="h-4 w-4" aria-hidden="true" />
               Cetak Nota
             </Button>
-            {transaction.status === "completed" ? (
+            {transaction.status === "completed" && canVoid ? (
               <Button variant="danger" onClick={() => setVoidOpen(true)}>
                 <XCircle className="h-4 w-4" aria-hidden="true" />
                 Batalkan Transaksi

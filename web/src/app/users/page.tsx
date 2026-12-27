@@ -18,7 +18,7 @@ import { formatDateTime, initials } from "@/lib/utils";
 
 export default function UsersPage() {
   const queryClient = useQueryClient();
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, can } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
   const { data, isLoading, error, refetch } = useUsers({ page: 1, limit: 50 });
@@ -53,7 +53,11 @@ export default function UsersPage() {
       header: "Username",
       cell: (user) => <span className="font-mono text-[12.5px] text-[var(--text-muted)]">{user.username}</span>,
     },
-    { key: "role", header: "Peran", cell: (user) => <RoleBadge role={user.role} /> },
+    {
+      key: "role",
+      header: "Peran",
+      cell: (user) => <RoleBadge role={user.role} roleName={user.role_name} roleCode={user.role_code} />,
+    },
     { key: "status", header: "Status", cell: (user) => <ActiveBadge active={user.is_active} /> },
     {
       key: "lastLogin",
@@ -73,21 +77,23 @@ export default function UsersPage() {
         const isSelf = user.id === currentUser?.id;
         return (
           <div className="flex justify-end gap-1">
+            {can("users", "update") ? (
+              <Button
+                variant="table"
+                size="sm"
+                onClick={() => {
+                  setEditing(user);
+                  setDialogOpen(true);
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit
+              </Button>
+            ) : null}
             <Button
               variant="table"
               size="sm"
-              onClick={() => {
-                setEditing(user);
-                setDialogOpen(true);
-              }}
-            >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              Edit
-            </Button>
-            <Button
-              variant="table"
-              size="sm"
-              disabled={isSelf}
+              disabled={isSelf || !can("users", "update")}
               title={isSelf ? "Akun sendiri tidak dapat dinonaktifkan" : undefined}
               loading={toggleMutation.isPending && toggleMutation.variables?.id === user.id}
               onClick={() => toggleMutation.mutate(user)}
@@ -108,19 +114,21 @@ export default function UsersPage() {
   return (
     <div>
       <PageHeader
-        title="Akun"
-        description="Kelola pengguna back-office dan kasir. Dua peran: Owner/Admin dan Kasir."
+        title="Akun Pengguna"
+        description="Kelola pengguna back-office dan kasir sesuai role bawaan maupun role custom."
         actions={
-          <Button
-            variant="primary"
-            onClick={() => {
-              setEditing(null);
-              setDialogOpen(true);
-            }}
-          >
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            Tambah Pengguna
-          </Button>
+          can("users", "create") ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                setEditing(null);
+                setDialogOpen(true);
+              }}
+            >
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              Tambah Pengguna
+            </Button>
+          ) : null
         }
       />
 
@@ -133,8 +141,8 @@ export default function UsersPage() {
           error={error ? (error instanceof Error ? error.message : "Gagal memuat akun.") : null}
           onRetry={() => void refetch()}
           emptyTitle="Belum ada akun pengguna"
-          emptyDescription="Tambahkan akun Owner/Admin atau Kasir untuk mulai menggunakan AutoPOS."
-          footerNote="Akun sendiri tidak dapat dinonaktifkan. Kasir hanya mengakses POS, pelanggan & kendaraan, riwayat, dan nota."
+          emptyDescription="Tambahkan akun pengguna dengan role yang sesuai untuk mulai menggunakan AutoPOS."
+          footerNote="Akun sendiri tidak dapat dinonaktifkan atau diubah perannya. Hak akses mengikuti matriks role masing-masing."
           testId="users-table"
           mobileCard={(user) => (
             <div className="space-y-2.5">
@@ -151,27 +159,29 @@ export default function UsersPage() {
                 <ActiveBadge active={user.is_active} />
               </div>
               <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-muted)]">
-                <RoleBadge role={user.role} />
+                <RoleBadge role={user.role} roleName={user.role_name} roleCode={user.role_code} />
                 <span>
                   Terakhir masuk: {user.last_login_at ? formatDateTime(user.last_login_at) : "Belum pernah"}
                 </span>
               </div>
               <div className="flex gap-1">
+                {can("users", "update") ? (
+                  <Button
+                    variant="table"
+                    size="sm"
+                    onClick={() => {
+                      setEditing(user);
+                      setDialogOpen(true);
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    Edit
+                  </Button>
+                ) : null}
                 <Button
                   variant="table"
                   size="sm"
-                  onClick={() => {
-                    setEditing(user);
-                    setDialogOpen(true);
-                  }}
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  Edit
-                </Button>
-                <Button
-                  variant="table"
-                  size="sm"
-                  disabled={user.id === currentUser?.id}
+                  disabled={user.id === currentUser?.id || !can("users", "update")}
                   onClick={() => toggleMutation.mutate(user)}
                 >
                   {user.is_active ? (

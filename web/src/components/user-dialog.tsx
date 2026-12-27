@@ -16,9 +16,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { api } from "@/lib/api/client";
-import type { Role, User } from "@/lib/api/types";
+import { RoleCombobox } from "@/components/roles/role-combobox";
+import { useRoles } from "@/lib/api/queries";
+import { api, apiMode } from "@/lib/api/client";
+import type { User } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/auth-context";
 
 interface UserDialogProps {
@@ -31,7 +32,7 @@ interface FormState {
   name: string;
   username: string;
   password: string;
-  role: Role;
+  roleId: string;
   notes: string;
   isActive: boolean;
 }
@@ -40,7 +41,7 @@ const EMPTY: FormState = {
   name: "",
   username: "",
   password: "",
-  role: "kasir",
+  roleId: "",
   notes: "",
   isActive: true,
 };
@@ -48,6 +49,7 @@ const EMPTY: FormState = {
 export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
+  const { data: roles = [] } = useRoles(open);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const editing = Boolean(user);
@@ -61,7 +63,7 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
         name: user.name,
         username: user.username,
         password: "",
-        role: user.role,
+        roleId: user.role_id ?? "",
         notes: user.notes ?? "",
         isActive: user.is_active,
       });
@@ -70,6 +72,20 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
     }
   }, [open, user]);
 
+  useEffect(() => {
+    if (!open || roles.length === 0) return;
+    setForm((prev) => {
+      if (roles.some((role) => role.id === prev.roleId)) return prev;
+      if (user) {
+        const code = user.role_code ?? (user.role === "owner" ? "owner" : "cashier");
+        const match = roles.find((role) => role.code === code) ?? roles[0];
+        return { ...prev, roleId: match.id };
+      }
+      const fallback = roles.find((role) => role.code === "cashier") ?? roles[0];
+      return { ...prev, roleId: fallback.id };
+    });
+  }, [open, roles, user]);
+
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
@@ -77,6 +93,7 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
   const mutation = useMutation({
     mutationFn: async () => {
       if (!form.name.trim()) throw new Error("Nama pengguna wajib diisi.");
+      if (!form.roleId) throw new Error("Peran wajib dipilih.");
       if (!editing) {
         if (!form.username.trim()) throw new Error("Username wajib diisi.");
         if (form.password.length < 8) throw new Error("Kata sandi minimal 8 karakter.");
@@ -84,8 +101,8 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
           name: form.name,
           username: form.username,
           password: form.password,
-          role: form.role,
-          notes: form.notes || null,
+          role_id: form.roleId,
+          ...(apiMode === "mock" ? { notes: form.notes || null } : {}),
         });
       }
       if (!user) throw new Error("Akun tidak ditemukan.");
@@ -94,15 +111,16 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
       }
       return api.updateUser(user.id, {
         name: form.name,
-        role: form.role,
+        role_id: form.roleId,
         is_active: form.isActive,
-        notes: form.notes || null,
+        ...(apiMode === "mock" ? { notes: form.notes || null } : {}),
         ...(form.password ? { password: form.password } : {}),
       });
     },
     onSuccess: () => {
       toast.success(editing ? "Data akun diperbarui." : "Akun baru berhasil dibuat.");
       void queryClient.invalidateQueries({ queryKey: ["users"] });
+      void queryClient.invalidateQueries({ queryKey: ["roles"] });
       onOpenChange(false);
     },
     onError: (err) => setError(err instanceof Error ? err.message : "Gagal menyimpan akun."),
@@ -116,7 +134,7 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
           <DialogDescription>
             {editing
               ? "Perbarui data akun. Kosongkan kata sandi bila tidak ingin meresetnya."
-              : "Buat akun Owner/Admin atau Kasir untuk back-office dan mobile POS."}
+              : "Pilih role bawaan atau custom untuk akses back-office dan mobile POS."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -149,19 +167,13 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="user-role">Peran</Label>
-              <Select
-                value={form.role}
-                onValueChange={(value) => update("role", value as Role)}
+              <RoleCombobox
+                id="user-role"
+                value={form.roleId || null}
+                onChange={(roleId) => update("roleId", roleId)}
                 disabled={isSelf}
-              >
-                <SelectTrigger id="user-role">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="owner">Owner/Admin</SelectItem>
-                  <SelectItem value="kasir">Kasir</SelectItem>
-                </SelectContent>
-              </Select>
+                fallbackLabel={user?.role_name}
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="user-password">
@@ -177,17 +189,19 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
                 placeholder={editing ? "Biarkan kosong bila tetap" : "Minimal 8 karakter"}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="user-notes">
-                Catatan <span className="font-normal text-[var(--text-muted)]">(opsional)</span>
-              </Label>
-              <Input
-                id="user-notes"
-                value={form.notes}
-                onChange={(event) => update("notes", event.target.value)}
-                placeholder="contoh: Kasir shift pagi"
-              />
-            </div>
+            {apiMode === "mock" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="user-notes">
+                  Catatan <span className="font-normal text-[var(--text-muted)]">(opsional)</span>
+                </Label>
+                <Input
+                  id="user-notes"
+                  value={form.notes}
+                  onChange={(event) => update("notes", event.target.value)}
+                  placeholder="contoh: Kasir shift pagi"
+                />
+              </div>
+            ) : null}
 
             {editing ? (
               <label className="flex items-center gap-2 text-[13px] font-medium sm:col-span-2">

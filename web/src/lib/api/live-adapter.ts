@@ -11,9 +11,14 @@ import type {
   CustomerListParams,
   DashboardData,
   LoginResult,
+  DeleteRoleResult,
   Paginated,
   PaymentMethod,
   Role,
+  RoleDto,
+  RoleInput,
+  RolePermissionsResponse,
+  RoleUpdateInput,
   SalesReport,
   Settings,
   StockInListParams,
@@ -138,11 +143,52 @@ export const liveAdapter: MockAdapter = {
     return request<Paginated<User>>(`/users${buildQuery({ ...params })}`);
   },
   async createUser(input) {
-    const result = await request<{ data: User }>("/users", { method: "POST", body: input });
+    const body: Record<string, unknown> = {
+      name: input.name,
+      username: input.username,
+      password: input.password,
+      ...(input.role ? { role: input.role } : {}),
+      ...(input.role_id ? { role_id: input.role_id } : {}),
+    };
+    const result = await request<{ data: User }>("/users", { method: "POST", body });
     return result.data;
   },
   async updateUser(id, patch) {
-    const result = await request<{ data: User }>(`/users/${id}`, { method: "PATCH", body: patch });
+    const body: Record<string, unknown> = {
+      ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.role !== undefined ? { role: patch.role } : {}),
+      ...(patch.role_id !== undefined ? { role_id: patch.role_id } : {}),
+      ...(patch.is_active !== undefined ? { is_active: patch.is_active } : {}),
+      ...(patch.password !== undefined ? { password: patch.password } : {}),
+    };
+    const result = await request<{ data: User }>(`/users/${id}`, { method: "PATCH", body });
+    return result.data;
+  },
+  async listRoles() {
+    const result = await request<{ data: RoleDto[] }>("/roles");
+    return result.data;
+  },
+  async createRole(input: RoleInput) {
+    const result = await request<{ data: RoleDto }>("/roles", { method: "POST", body: input });
+    return result.data;
+  },
+  async updateRole(id: string, input: RoleUpdateInput) {
+    const result = await request<{ data: RoleDto }>(`/roles/${id}`, { method: "PATCH", body: input });
+    return result.data;
+  },
+  async deleteRole(id: string) {
+    const result = await request<{ data: DeleteRoleResult }>(`/roles/${id}`, { method: "DELETE" });
+    return result.data;
+  },
+  async getRolePermissions(id: string) {
+    const result = await request<{ data: RolePermissionsResponse }>(`/roles/${id}/permissions`);
+    return result.data;
+  },
+  async updateRolePermissions(id, input) {
+    const result = await request<{ data: RolePermissionsResponse }>(`/roles/${id}/permissions`, {
+      method: "PUT",
+      body: input,
+    });
     return result.data;
   },
   async listCategories(params: { type?: CategoryType | "all"; is_active?: boolean } = {}) {

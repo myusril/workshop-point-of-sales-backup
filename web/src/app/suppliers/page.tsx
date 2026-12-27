@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useSuppliers } from "@/lib/api/queries";
+import { useAuth } from "@/lib/auth/auth-context";
 import { api } from "@/lib/api/client";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeader } from "@/components/layout/page-header";
@@ -30,6 +31,10 @@ type StatusFilter = "all" | "active" | "inactive";
 
 export default function SuppliersPage() {
   const queryClient = useQueryClient();
+  const { can } = useAuth();
+  const canCreate = can("suppliers", "create");
+  const canUpdate = can("suppliers", "update");
+  const canDelete = can("suppliers", "delete");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [page, setPage] = useState(1);
@@ -121,34 +126,40 @@ export default function SuppliersPage() {
       className: "text-right",
       cell: (supplier) => (
         <div className="flex justify-end gap-1">
-          <Button
-            variant="table"
-            size="sm"
-            onClick={() => {
-              setEditing(supplier);
-              setDialogOpen(true);
-            }}
-          >
-            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-            Ubah
-          </Button>
-          <Button
-            variant={supplier.is_active ? "table-danger" : "table"}
-            size="sm"
-            loading={toggleMutation.isPending && toggleMutation.variables?.id === supplier.id}
-            onClick={() => toggleMutation.mutate(supplier)}
-          >
-            {supplier.is_active ? (
-              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            {supplier.is_active ? "Nonaktifkan" : "Aktifkan"}
-          </Button>
-          <Button variant="table-danger" size="sm" onClick={() => setDeleting(supplier)}>
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Hapus
-          </Button>
+          {canUpdate ? (
+            <>
+              <Button
+                variant="table"
+                size="sm"
+                onClick={() => {
+                  setEditing(supplier);
+                  setDialogOpen(true);
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Ubah
+              </Button>
+              <Button
+                variant={supplier.is_active ? "table-danger" : "table"}
+                size="sm"
+                loading={toggleMutation.isPending && toggleMutation.variables?.id === supplier.id}
+                onClick={() => toggleMutation.mutate(supplier)}
+              >
+                {supplier.is_active ? (
+                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {supplier.is_active ? "Nonaktifkan" : "Aktifkan"}
+              </Button>
+            </>
+          ) : null}
+          {canDelete ? (
+            <Button variant="table-danger" size="sm" onClick={() => setDeleting(supplier)}>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Hapus
+            </Button>
+          ) : null}
         </div>
       ),
     },
@@ -167,10 +178,12 @@ export default function SuppliersPage() {
         title="Master Data Supplier"
         description="Kelola daftar supplier sparepart untuk pencatatan Stok Masuk."
         actions={
-          <Button variant="primary" onClick={openCreate}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Tambah Supplier
-          </Button>
+          canCreate ? (
+            <Button variant="primary" onClick={openCreate}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Tambah Supplier
+            </Button>
+          ) : null
         }
       />
 
@@ -237,12 +250,12 @@ export default function SuppliersPage() {
               >
                 Reset Filter
               </Button>
-            ) : (
+            ) : canCreate ? (
               <Button variant="primary" onClick={openCreate}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Tambah Supplier
               </Button>
-            )
+            ) : undefined
           }
           page={page}
           totalPages={data?.meta.total_pages}
@@ -267,33 +280,39 @@ export default function SuppliersPage() {
                 <p className="tabular-nums">{supplier.receipts_count} nota</p>
               </div>
               <div className="flex flex-wrap gap-1">
-                <Button
-                  variant="table"
-                  size="sm"
-                  onClick={() => {
-                    setEditing(supplier);
-                    setDialogOpen(true);
-                  }}
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  Ubah
-                </Button>
-                <Button
-                  variant={supplier.is_active ? "table-danger" : "table"}
-                  size="sm"
-                  onClick={() => toggleMutation.mutate(supplier)}
-                >
-                  {supplier.is_active ? (
-                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  {supplier.is_active ? "Nonaktifkan" : "Aktifkan"}
-                </Button>
-                <Button variant="table-danger" size="sm" onClick={() => setDeleting(supplier)}>
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Hapus
-                </Button>
+                {canUpdate ? (
+                  <>
+                    <Button
+                      variant="table"
+                      size="sm"
+                      onClick={() => {
+                        setEditing(supplier);
+                        setDialogOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Ubah
+                    </Button>
+                    <Button
+                      variant={supplier.is_active ? "table-danger" : "table"}
+                      size="sm"
+                      onClick={() => toggleMutation.mutate(supplier)}
+                    >
+                      {supplier.is_active ? (
+                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      {supplier.is_active ? "Nonaktifkan" : "Aktifkan"}
+                    </Button>
+                  </>
+                ) : null}
+                {canDelete ? (
+                  <Button variant="table-danger" size="sm" onClick={() => setDeleting(supplier)}>
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Hapus
+                  </Button>
+                ) : null}
               </div>
             </div>
           )}
