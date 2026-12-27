@@ -263,10 +263,11 @@ export const liveAdapter: MockAdapter = {
     return result.data;
   },
   async createTransaction(input) {
+    const { idempotency_key, ...body } = input;
     const result = await request<{ data: TransactionDetail }>("/transactions", {
       method: "POST",
-      body: input,
-      headers: input.idempotency_key ? { "Idempotency-Key": input.idempotency_key } : undefined,
+      body,
+      headers: idempotency_key ? { "Idempotency-Key": idempotency_key } : undefined,
     });
     return result.data;
   },

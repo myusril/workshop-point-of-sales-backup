@@ -24,6 +24,7 @@ interface VehicleFormDialogProps {
   onOpenChange: (open: boolean) => void;
   customerId: string;
   vehicle?: Vehicle | null;
+  onSaved?: (vehicle: Vehicle) => void;
 }
 
 interface FormState {
@@ -46,7 +47,7 @@ const EMPTY: FormState = {
   notes: "",
 };
 
-export function VehicleFormDialog({ open, onOpenChange, customerId, vehicle }: VehicleFormDialogProps) {
+export function VehicleFormDialog({ open, onOpenChange, customerId, vehicle, onSaved }: VehicleFormDialogProps) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +97,7 @@ export function VehicleFormDialog({ open, onOpenChange, customerId, vehicle }: V
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
       void queryClient.invalidateQueries({ queryKey: ["vehicles"] });
       void queryClient.invalidateQueries({ queryKey: ["vehicle-history", result.id] });
+      onSaved?.(result);
       onOpenChange(false);
     },
     onError: (err) => {

@@ -1,0 +1,169 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { AnchorHTMLAttributes, ReactNode } from "react";
+
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...props
+  }: { href: string; children: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("@/lib/auth/auth-context", () => ({
+  useAuth: () => ({
+    user: { id: "user-owner", name: "Andi Wijaya", username: "andi.owner", role: "owner" },
+    status: "authenticated",
+    isOwner: true,
+    login: vi.fn(),
+    logout: vi.fn(),
+  }),
+}));
+
+import { PosWorkspace } from "@/components/pos/pos-workspace";
+import { api } from "@/lib/api/client";
+import { mockAdapter, resetMockDb } from "@/lib/api/mock-adapter";
+
+function renderPos(props: { initialCustomerId?: string | null; initialVehicleId?: string | null } = {}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <PosWorkspace {...props} />
+    </QueryClientProvider>,
+  );
+}
+
+function getCart() {
+  return within(screen.getByRole("complementary", { name: "Keranjang transaksi" }));
+}
+
+describe("PosWorkspace (/pos)", () => {
+  beforeEach(async () => {
+    resetMockDb();
+    vi.restoreAllMocks();
+    await mockAdapter.login("andi.owner", "owner2026");
+  });
+
+  it("menampilkan katalog, menambah item ke keranjang, dan tepat 4 metode pembayaran", async () => {
+    renderPos();
+
+    expect(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" })).toBeInTheDocument();
+    expect(screen.queryByText(/Sesi Kasir/i)).toBeNull();
+    expect(screen.queryByText(/Tahan|Hold/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    const cart = getCart();
+    expect(cart.getByText("1 item")).toBeInTheDocument();
+    expect(cart.getByText("Ganti Oli Mesin")).toBeInTheDocument();
+    expect(cart.getByText("Subtotal").parentElement).toHaveTextContent("Rp 75.000");
+    expect(cart.getByText("Total Tagihan").parentElement).toHaveTextContent("Rp 75.000");
+
+    fireEvent.click(screen.getByRole("button", { name: "Tambah Filter Oli ke keranjang" }));
+    expect(cart.getByText("2 item")).toBeInTheDocument();
+    expect(cart.getByText("Total Tagihan").parentElement).toHaveTextContent("Rp 110.000");
+
+    const paymentTabs = cart
+      .getAllByRole("tab")
+      .filter((tab) => ["Tunai", "QRIS", "Transfer", "Kartu"].includes(tab.textContent ?? ""));
+    expect(paymentTabs.map((tab) => tab.textContent)).toEqual(["Tunai", "QRIS", "Transfer", "Kartu"]);
+  });
+
+  it("memvalidasi uang tunai, menghitung kembalian, lalu menyimpan transaksi dan menawarkan Cetak Nota", async () => {
+    const spy = vi.spyOn(api, "createTransaction");
+    renderPos();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    const cart = getCart();
+    const paidInput = cart.getByLabelText("Uang Diterima");
+    const submit = cart.getByRole("button", { name: "Simpan Transaksi" });
+
+    fireEvent.change(paidInput, { target: { value: "50000" } });
+    expect(paidInput).toHaveValue("50.000");
+    expect(cart.getByRole("alert")).toHaveTextContent("Kurang Rp 25.000");
+    expect(submit).toBeDisabled();
+
+    fireEvent.click(cart.getByRole("button", { name: "Uang Pas" }));
+    expect(paidInput).toHaveValue("75.000");
+    expect(submit).toBeEnabled();
+    expect(cart.getByText("Kembalian").parentElement).toHaveTextContent("Rp 0");
+
+    fireEvent.change(paidInput, { target: { value: "100000" } });
+    expect(cart.getByText("Kembalian").parentElement).toHaveTextContent("Rp 25.000");
+
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    const payload = spy.mock.calls[0][0];
+    expect(payload).toMatchObject({
+      customer_id: null,
+      vehicle_id: null,
+      payment_method: "cash",
+      paid_amount: 100000,
+      discount_amount: 0,
+      items: [{ catalog_item_id: "svc-oli", quantity: 1 }],
+    });
+    expect(payload.idempotency_key).toBeTruthy();
+
+    expect(await screen.findByRole("heading", { name: "Transaksi Berhasil" })).toBeInTheDocument();
+    const printLink = screen.getByRole("link", { name: /Cetak Nota/ });
+    expect(printLink.getAttribute("href")).toMatch(/^\/transactions\/[^?]+\?print=1$/);
+    await waitFor(() => expect(cart.getByText("0 item")).toBeInTheDocument());
+    expect(cart.getByText(/Keranjang kosong/)).toBeInTheDocument();
+  });
+
+  it("Kosongkan meminta konfirmasi lalu mengosongkan keranjang", async () => {
+    renderPos();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    const cart = getCart();
+    expect(cart.getByText("1 item")).toBeInTheDocument();
+
+    fireEvent.click(cart.getByRole("button", { name: "Kosongkan keranjang" }));
+    expect(await screen.findByRole("heading", { name: "Kosongkan Keranjang?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ya, Kosongkan" }));
+
+    await waitFor(() => expect(cart.getByText("0 item")).toBeInTheDocument());
+    expect(cart.getByText(/Keranjang kosong/)).toBeInTheDocument();
+  });
+
+  it("memilih pelanggan & kendaraan lewat combobox searchable serta preselect dari tautan detail", async () => {
+    renderPos({ initialCustomerId: "cust-siti" });
+
+    const customerCombobox = await screen.findByRole("combobox", { name: "Pelanggan" });
+    await waitFor(() => expect(customerCombobox).toHaveTextContent("Siti Rahma"));
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Kendaraan (Plat Nomor)" }));
+    const vehicleSearch = await screen.findByLabelText("Cari kendaraan");
+    fireEvent.change(vehicleSearch, { target: { value: "8890" } });
+    const vehicleOption = await screen.findByRole("option", { name: /D 8890 XYZ/ });
+    fireEvent.click(vehicleOption);
+    expect(screen.getByRole("combobox", { name: "Kendaraan (Plat Nomor)" })).toHaveTextContent("D 8890 XYZ");
+
+    fireEvent.click(customerCombobox);
+    const customerSearch = await screen.findByLabelText("Cari pelanggan");
+    fireEvent.change(customerSearch, { target: { value: "Budi" } });
+    await screen.findByRole("option", { name: /Budi Santoso/ });
+    await waitFor(() => expect(screen.queryByRole("option", { name: /Agus Pratama/ })).toBeNull());
+    fireEvent.keyDown(customerSearch, { key: "ArrowDown" });
+    fireEvent.keyDown(customerSearch, { key: "ArrowDown" });
+    fireEvent.keyDown(customerSearch, { key: "Enter" });
+    await waitFor(() => expect(customerCombobox).toHaveTextContent("Budi Santoso"));
+    expect(screen.getByRole("combobox", { name: "Kendaraan (Plat Nomor)" })).toHaveTextContent("Tanpa Kendaraan");
+  });
+
+  it("preselect pelanggan & kendaraan dari query tautan detail pelanggan", async () => {
+    renderPos({ initialCustomerId: "cust-budi", initialVehicleId: "veh-budi-avanza" });
+
+    const customerCombobox = await screen.findByRole("combobox", { name: "Pelanggan" });
+    const vehicleCombobox = screen.getByRole("combobox", { name: "Kendaraan (Plat Nomor)" });
+    await waitFor(() => expect(customerCombobox).toHaveTextContent("Budi Santoso"));
+    await waitFor(() => expect(vehicleCombobox).toHaveTextContent("B 1234 KJT"));
+  });
+});

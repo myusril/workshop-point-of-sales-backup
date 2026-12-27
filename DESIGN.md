@@ -6,7 +6,7 @@
 ## 1. Prinsip Desain
 
 - **Quiet SaaS.** Bersih, tajam, modern, tanpa dekorasi berlebihan. Fokus pada data operasional bengkel: pelanggan, kendaraan, transaksi, stok.
-- **Satu aksen, banyak netral.** Biru aksi `#2563EB` hanya untuk aksi utama, link, dan state aktif. Amber hanya untuk makna peringatan (stok menipis). Merah hanya untuk destruktif (hapus, batalkan, void).
+- **Satu aksen, banyak netral.** Teal aksi `#0F766E` (Industrial-Minimal: Graphite + Electric Teal) hanya untuk aksi utama, link, dan state aktif. Amber hanya untuk makna peringatan (stok menipis). Merah hanya untuk destruktif (hapus, batalkan, void).
 - **Cepat dibaca kasir.** Angka memakai `font-variant-numeric: tabular-nums`, format Rupiah Indonesia (`Rp 285.000`), target sentuh mobile minimal 44 px.
 - **Padat tapi lapang.** Tabel & form rapat secara horizontal, tetapi setiap blok punya jarak napas yang konsisten.
 - **Light & dark parity.** Semua token punya pasangan nilai; tidak ada warna hardcode di komponen.
@@ -24,51 +24,63 @@
 
 | Token | Nilai | Pemakaian |
 |---|---|---|
-| `--bg` | `#F6F7F9` | Latar aplikasi |
+| `--bg` | `#F3F5F4` | Latar aplikasi |
 | `--surface` | `#FFFFFF` | Kartu, panel, tabel |
-| `--surface-2` | `#F1F3F5` | Header tabel, hover baris, input disabled |
-| `--border` | `#E4E7EC` | Border kartu, divider, input |
-| `--border-strong` | `#CBD2DA` | Hover border input, fokus ring netral |
-| `--text` | `#0F172A` | Teks utama, judul, angka |
-| `--text-muted` | `#667085` | Label, caption, placeholder |
-| `--accent` | `#2563EB` | Tombol primer, link, tab aktif, focus ring |
-| `--accent-hover` | `#1D4ED8` | Hover tombol primer |
-| `--accent-soft` | `#EFF6FF` | Latar item aktif navigasi, badge info |
+| `--surface-2` | `#ECF0EE` | Header tabel, hover baris, input disabled |
+| `--surface-3` | `#E2E8E5` | Latar tersier / hover kuat |
+| `--border` | `#DCE3E0` | Border kartu, divider, input |
+| `--border-strong` | `#BCC9C4` | Hover border input, fokus ring netral |
+| `--text` | `#0E1513` | Teks utama, judul, angka |
+| `--text-muted` | `#5B6B65` | Label, caption, placeholder |
+| `--accent` | `#0F766E` | Tombol primer, link, tab aktif, focus ring |
+| `--accent-hover` | `#115E59` | Hover tombol primer |
+| `--accent-soft` | `#E3F3F0` | Latar item aktif navigasi, badge info |
 | `--accent-contrast` | `#FFFFFF` | Teks di atas aksen |
-| `--success` | `#15803D` | Badge lunas/aktif, delta positif |
-| `--success-soft` | `#ECFDF3` | Latar badge sukses |
+| `--accent-ring` | `rgba(15, 118, 110, 0.26)` | Ring fokus halus |
+| `--success` | `#166534` | Badge lunas/aktif, delta positif |
+| `--success-soft` | `#E7F5EB` | Latar badge sukses |
 | `--warn` | `#B45309` | Teks peringatan stok menipis |
-| `--warn-soft` | `#FFFBEB` | Latar badge stok menipis |
-| `--warn-border` | `#FDE68A` | Border badge peringatan |
-| `--danger` | `#DC2626` | Hapus, batalkan, error |
-| `--danger-hover` | `#B91C1C` | Hover aksi destruktif |
-| `--danger-soft` | `#FEF2F2` | Latar badge gagal/void |
-| `--overlay` | `rgba(15, 23, 42, 0.45)` | Backdrop dialog/sheet |
+| `--warn-soft` | `#FDF3E1` | Latar badge stok menipis |
+| `--warn-border` | `#F1D7A4` | Border badge peringatan |
+| `--danger` | `#B91C1C` | Hapus, batalkan, error |
+| `--danger-hover` | `#991B1B` | Hover aksi destruktif |
+| `--danger-soft` | `#FDECEC` | Latar badge gagal/void |
+| `--danger-contrast` | `#FFFFFF` | Teks di atas tombol danger |
+| `--overlay` | `rgba(10, 18, 16, 0.48)` | Backdrop dialog/sheet |
+| `--plate-bg` | `#0F1614` | Latar pill plat nomor |
+| `--plate-text` | `#F2F6F4` | Teks pill plat nomor |
+| `--plate-border` | `#2C3A35` | Border pill plat nomor |
 
 ### Dark
 
 | Token | Nilai | Pemakaian |
 |---|---|---|
-| `--bg` | `#0B0F14` | Latar aplikasi |
-| `--surface` | `#11161D` | Kartu, panel, tabel |
-| `--surface-2` | `#171D26` | Header tabel, hover baris, input disabled |
-| `--border` | `#232B36` | Border kartu, divider, input |
-| `--border-strong` | `#334155` | Hover border input |
-| `--text` | `#E6EAF0` | Teks utama |
-| `--text-muted` | `#8A94A6` | Label, caption, placeholder |
-| `--accent` | `#3B82F6` | Tombol primer, link, tab aktif |
-| `--accent-hover` | `#60A5FA` | Hover tombol primer |
-| `--accent-soft` | `#172554` | Latar item aktif navigasi, badge info |
-| `--accent-contrast` | `#FFFFFF` | Teks di atas aksen |
+| `--bg` | `#0B1110` | Latar aplikasi |
+| `--surface` | `#111A18` | Kartu, panel, tabel |
+| `--surface-2` | `#172320` | Header tabel, hover baris, input disabled |
+| `--surface-3` | `#1D2D29` | Latar tersier / hover kuat |
+| `--border` | `#22312D` | Border kartu, divider, input |
+| `--border-strong` | `#334742` | Hover border input |
+| `--text` | `#E7EEEB` | Teks utama |
+| `--text-muted` | `#8EA39C` | Label, caption, placeholder |
+| `--accent` | `#2DD4BF` | Tombol primer, link, tab aktif |
+| `--accent-hover` | `#5EEAD4` | Hover tombol primer |
+| `--accent-soft` | `#0D2B27` | Latar item aktif navigasi, badge info |
+| `--accent-contrast` | `#04241F` | Teks di atas aksen |
+| `--accent-ring` | `rgba(45, 212, 191, 0.32)` | Ring fokus halus |
 | `--success` | `#4ADE80` | Badge lunas/aktif |
-| `--success-soft` | `#0F2A1D` | Latar badge sukses |
+| `--success-soft` | `#0E2819` | Latar badge sukses |
 | `--warn` | `#FBBF24` | Teks peringatan stok menipis |
 | `--warn-soft` | `#2A2110` | Latar badge stok menipis |
-| `--warn-border` | `#4D3B14` | Border badge peringatan |
+| `--warn-border` | `#4A3A16` | Border badge peringatan |
 | `--danger` | `#F87171` | Hapus, batalkan, error |
 | `--danger-hover` | `#FCA5A5` | Hover aksi destruktif |
-| `--danger-soft` | `#2A1414` | Latar badge gagal/void |
-| `--overlay` | `rgba(0, 0, 0, 0.6)` | Backdrop dialog/sheet |
+| `--danger-soft` | `#2B1515` | Latar badge gagal/void |
+| `--danger-contrast` | `#2A0808` | Teks di atas tombol danger |
+| `--overlay` | `rgba(0, 0, 0, 0.62)` | Backdrop dialog/sheet |
+| `--plate-bg` | `#1B2A26` | Latar pill plat nomor |
+| `--plate-text` | `#F2F6F4` | Teks pill plat nomor |
+| `--plate-border` | `#3B504A` | Border pill plat nomor |
 
 ### Aturan warna
 

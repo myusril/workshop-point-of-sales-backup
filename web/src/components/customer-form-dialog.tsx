@@ -18,12 +18,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api/client";
-import type { Customer } from "@/lib/api/types";
+import type { Customer, CustomerDetail } from "@/lib/api/types";
 
 interface CustomerFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   customer?: Customer | null;
+  onSaved?: (customer: CustomerDetail) => void;
 }
 
 interface FormState {
@@ -52,7 +53,7 @@ const EMPTY: FormState = {
   odometer: "",
 };
 
-export function CustomerFormDialog({ open, onOpenChange, customer }: CustomerFormDialogProps) {
+export function CustomerFormDialog({ open, onOpenChange, customer, onSaved }: CustomerFormDialogProps) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +108,7 @@ export function CustomerFormDialog({ open, onOpenChange, customer }: CustomerFor
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
       void queryClient.invalidateQueries({ queryKey: ["customer", result.id] });
       void queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      onSaved?.(result);
       onOpenChange(false);
     },
     onError: (err) => {

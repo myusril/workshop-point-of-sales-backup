@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CalendarDays, CheckCircle2, Circle, Gauge, Pencil, Plus, ReceiptText, RefreshCw, Wrench } from "lucide-react";
+import { CalendarDays, CheckCircle2, Circle, Gauge, Pencil, Plus, ReceiptText, RefreshCw, ShoppingCart, Wrench } from "lucide-react";
 import { useCustomer, useVehicleHistory } from "@/lib/api/queries";
 import { PageHeader } from "@/components/layout/page-header";
 import { CustomerFormDialog } from "@/components/customer-form-dialog";
@@ -90,10 +90,20 @@ export default function CustomerDetailPage() {
           </span>
         }
         actions={
-          <Button variant="secondary" onClick={() => setEditCustomerOpen(true)}>
-            <Pencil className="h-4 w-4" aria-hidden="true" />
-            Edit Pelanggan
-          </Button>
+          <>
+            {selectedVehicle ? (
+              <Button asChild variant="primary">
+                <Link href={`/pos?customerId=${customer.id}&vehicleId=${selectedVehicle.id}`}>
+                  <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                  Transaksi Baru untuk Kendaraan Ini
+                </Link>
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={() => setEditCustomerOpen(true)}>
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+              Edit Pelanggan
+            </Button>
+          </>
         }
       />
 
@@ -271,7 +281,7 @@ export default function CustomerDetailPage() {
                 {(historyQuery.data?.data.length ?? 0) === 0 ? (
                   <EmptyState
                     title="Kendaraan ini belum memiliki riwayat transaksi."
-                    description="Transaksi yang dilakukan melalui Mobile POS akan tercatat otomatis di sini."
+                    description="Transaksi yang dilakukan melalui Mobile POS atau Kasir (POS) Web akan tercatat otomatis di sini."
                   />
                 ) : (
                   <div className="space-y-3 p-5">

@@ -3,26 +3,32 @@
 @tailwind utilities;
 
 :root {
-  --bg: #f6f7f9;
+  --bg: #f3f5f4;
   --surface: #ffffff;
-  --surface-2: #f1f3f5;
-  --border: #e4e7ec;
-  --border-strong: #cbd2da;
-  --text: #0f172a;
-  --text-muted: #667085;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-soft: #eff6ff;
+  --surface-2: #ecf0ee;
+  --surface-3: #e2e8e5;
+  --border: #dce3e0;
+  --border-strong: #bcc9c4;
+  --text: #0e1513;
+  --text-muted: #5b6b65;
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-soft: #e3f3f0;
   --accent-contrast: #ffffff;
-  --success: #15803d;
-  --success-soft: #ecfdf3;
+  --accent-ring: rgba(15, 118, 110, 0.26);
+  --success: #166534;
+  --success-soft: #e7f5eb;
   --warn: #b45309;
-  --warn-soft: #fffbeb;
-  --warn-border: #fde68a;
-  --danger: #dc2626;
-  --danger-hover: #b91c1c;
-  --danger-soft: #fef2f2;
-  --overlay: rgba(15, 23, 42, 0.45);
+  --warn-soft: #fdf3e1;
+  --warn-border: #f1d7a4;
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+  --danger-soft: #fdecec;
+  --danger-contrast: #ffffff;
+  --overlay: rgba(10, 18, 16, 0.48);
+  --plate-bg: #0f1614;
+  --plate-text: #f2f6f4;
+  --plate-border: #2c3a35;
   --radius-sm: 6px;
   --radius: 10px;
   --radius-lg: 14px;
@@ -30,26 +36,32 @@
 }
 
 .dark {
-  --bg: #0b0f14;
-  --surface: #11161d;
-  --surface-2: #171d26;
-  --border: #232b36;
-  --border-strong: #334155;
-  --text: #e6eaf0;
-  --text-muted: #8a94a6;
-  --accent: #3b82f6;
-  --accent-hover: #60a5fa;
-  --accent-soft: #172554;
-  --accent-contrast: #ffffff;
+  --bg: #0b1110;
+  --surface: #111a18;
+  --surface-2: #172320;
+  --surface-3: #1d2d29;
+  --border: #22312d;
+  --border-strong: #334742;
+  --text: #e7eeeb;
+  --text-muted: #8ea39c;
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-soft: #0d2b27;
+  --accent-contrast: #04241f;
+  --accent-ring: rgba(45, 212, 191, 0.32);
   --success: #4ade80;
-  --success-soft: #0f2a1d;
+  --success-soft: #0e2819;
   --warn: #fbbf24;
   --warn-soft: #2a2110;
-  --warn-border: #4d3b14;
+  --warn-border: #4a3a16;
   --danger: #f87171;
   --danger-hover: #fca5a5;
-  --danger-soft: #2a1414;
-  --overlay: rgba(0, 0, 0, 0.6);
+  --danger-soft: #2b1515;
+  --danger-contrast: #2a0808;
+  --overlay: rgba(0, 0, 0, 0.62);
+  --plate-bg: #1b2a26;
+  --plate-text: #f2f6f4;
+  --plate-border: #3b504a;
   color-scheme: dark;
 }
 

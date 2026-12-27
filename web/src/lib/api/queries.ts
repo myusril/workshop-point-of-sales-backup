@@ -17,6 +17,7 @@ export const queryKeys = {
   customers: (params: CustomerListParams) => ["customers", params] as const,
   customer: (id: string) => ["customer", id] as const,
   vehicles: (params: VehicleListParams) => ["vehicles", params] as const,
+  vehicle: (id: string) => ["vehicle", id] as const,
   vehicleHistory: (id: string, includeVoided: boolean) => ["vehicle-history", id, includeVoided] as const,
   catalog: (params: CatalogListParams) => ["catalog", params] as const,
   categories: () => ["categories"] as const,
@@ -37,10 +38,11 @@ export function useDashboard(date?: string) {
   });
 }
 
-export function useCustomers(params: CustomerListParams) {
+export function useCustomers(params: CustomerListParams, enabled = true) {
   return useQuery({
     queryKey: queryKeys.customers(params),
     queryFn: () => api.listCustomers(params),
+    enabled,
   });
 }
 
@@ -48,6 +50,22 @@ export function useCustomer(id: string) {
   return useQuery({
     queryKey: queryKeys.customer(id),
     queryFn: () => api.getCustomer(id),
+    enabled: Boolean(id),
+  });
+}
+
+export function useVehicles(params: VehicleListParams, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.vehicles(params),
+    queryFn: () => api.listVehicles(params),
+    enabled,
+  });
+}
+
+export function useVehicle(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.vehicle(id ?? ""),
+    queryFn: () => api.getVehicle(id as string),
     enabled: Boolean(id),
   });
 }

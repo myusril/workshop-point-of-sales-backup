@@ -15,6 +15,7 @@ import {
   PackagePlus,
   ReceiptText,
   Settings,
+  ShoppingCart,
   Sun,
   Truck,
   UserCog,
@@ -58,6 +59,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Operasional",
     items: [
+      { href: "/pos", label: "Kasir (POS)", icon: ShoppingCart },
       { href: "/transactions", label: "Riwayat Transaksi", icon: ReceiptText },
       { href: "/reports", label: "Laporan", icon: ChartColumn, ownerOnly: true },
     ],
@@ -79,6 +81,7 @@ const BREADCRUMBS: Array<{ pattern: RegExp; section: string; page: string | ((pa
   { pattern: /^\/stock-in$/, section: "Web Back-Office", page: "Stok Masuk" },
   { pattern: /^\/stock-in\/new$/, section: "Stok Masuk", page: "Catat Stok Masuk" },
   { pattern: /^\/suppliers$/, section: "Web Back-Office", page: "Master Data Supplier" },
+  { pattern: /^\/pos$/, section: "Web Back-Office", page: "Kasir (POS)" },
   { pattern: /^\/transactions$/, section: "Web Back-Office", page: "Riwayat Transaksi" },
   { pattern: /^\/transactions\/[^/]+$/, section: "Riwayat Transaksi", page: "Detail Transaksi" },
   { pattern: /^\/reports$/, section: "Web Back-Office", page: "Laporan" },

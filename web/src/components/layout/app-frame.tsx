@@ -9,6 +9,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   if (pathname === "/login" || pathname.startsWith("/login/")) {
     return <>{children}</>;
   }
+  if (pathname === "/pos" || pathname.startsWith("/pos/")) {
+    return <AuthGuard>{children}</AuthGuard>;
+  }
   return (
     <AuthGuard>
       <AppShell>{children}</AppShell>

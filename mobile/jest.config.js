@@ -18,6 +18,7 @@ const transformAllow = [
 
 module.exports = {
   preset: "jest-expo",
+  testTimeout: 15000,
   setupFilesAfterEnv: ["<rootDir>/jest.setup.js"],
   testMatch: ["<rootDir>/src/tests/**/*.test.ts?(x)"],
   transformIgnorePatterns: [

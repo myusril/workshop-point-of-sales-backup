@@ -15,7 +15,7 @@ const buttonVariants = cva(
         secondary:
           "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-2)]",
         ghost: "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]",
-        danger: "bg-[var(--danger)] text-white hover:bg-[var(--danger-hover)]",
+        danger: "bg-[var(--danger)] text-[var(--danger-contrast)] hover:bg-[var(--danger-hover)]",
         table:
           "h-8 rounded-lg px-2 font-medium text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]",
         "table-danger":
