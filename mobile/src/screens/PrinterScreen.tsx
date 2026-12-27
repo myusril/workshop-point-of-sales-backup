@@ -1,0 +1,225 @@
+import React from "react";
+import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { ArrowLeft, Bluetooth, Check, Printer, ReceiptText, RefreshCw, Unplug } from "lucide-react-native";
+import { useTheme } from "../theme/ThemeProvider";
+import { usePrinter } from "../printer/PrinterProvider";
+import { AppText } from "../components/ui/Text";
+import { Card } from "../components/ui/Card";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { IconButton } from "../components/ui/Input";
+import { Topbar } from "../components/ui/Topbar";
+import { SegmentedControl } from "../components/ui/SegmentedControl";
+import { EmptyState } from "../components/ui/EmptyState";
+import { useToast } from "../components/ui/Toast";
+import type { PaperSize } from "../lib/receipt";
+import type { RootStackParamList } from "../navigation/types";
+
+type Props = NativeStackScreenProps<RootStackParamList, "Printer">;
+
+export function PrinterScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const { showToast } = useToast();
+  const { state, controller } = usePrinter();
+
+  const handleConnect = async (deviceId: string) => {
+    const device = state.devices.find((item) => item.id === deviceId);
+    if (!device) return;
+    await controller.connect(device);
+    showToast(`Printer ${device.name} dipilih.`);
+  };
+
+  const handleScan = async () => {
+    const devices = await controller.refreshDevices();
+    showToast(`Pemindaian selesai · ${devices.length} printer ditemukan.`, "info");
+  };
+
+  const handleTest = async () => {
+    const result = await controller.testPrint();
+    showToast(result.message, result.ok ? "success" : "error");
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Topbar
+        title="Pengaturan Printer"
+        subtitle="Bluetooth thermal ESC/POS 58mm / 80mm"
+        left={<IconButton accessibilityLabel="Kembali" onPress={() => navigation.goBack()} icon={<ArrowLeft size={19} color={colors.text} />} />}
+      />
+      <ScrollView contentContainerStyle={styles.content}>
+        <Card>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
+              <Printer size={20} color={colors.accent} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText variant="h2" weight="700">
+                {state.device?.name ?? "Printer Thermal"}
+              </AppText>
+              <AppText style={{ fontSize: 10.5, color: colors.textMuted }}>
+                {state.transport === "simulated" ? "Bluetooth · ESC/POS · Mode simulasi" : "Bluetooth · ESC/POS native"}
+              </AppText>
+            </View>
+            <Badge tone={state.connected ? "success" : "warn"} dot label={state.connected ? "Terhubung" : "Belum Terhubung"} />
+          </View>
+
+          {state.device ? (
+            <View style={[styles.deviceRow, { backgroundColor: colors.surface2, borderColor: colors.border }]}>
+              <Bluetooth size={16} color={colors.accent} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText variant="bodyMedium" weight="600" numberOfLines={1}>
+                  {state.device.name}
+                </AppText>
+                <AppText mono style={{ fontSize: 10, color: colors.textMuted }}>
+                  {`${state.device.address} · Kertas ${state.paperSize} mm`}
+                </AppText>
+              </View>
+              {state.connected ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Putuskan printer"
+                  onPress={() => {
+                    void controller.disconnect();
+                    showToast("Printer diputuskan.", "info");
+                  }}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 4 }}
+                >
+                  <Unplug size={14} color={colors.danger} />
+                  <AppText variant="caption" weight="600" color={colors.danger}>
+                    Putuskan
+                  </AppText>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {state.transport === "simulated" ? (
+            <View style={[styles.noteBox, { backgroundColor: colors.surface2, borderColor: colors.border }]}>
+              <AppText style={{ fontSize: 11, color: colors.textMuted, lineHeight: 16 }}>
+                Expo Go / Jest tidak memuat modul Bluetooth native, sehingga aplikasi otomatis memakai printer simulasi dan
+                perintah ESC/POS tetap aman dikirim tanpa crash. Pada development build / build native (expo run:android,
+                eas build --profile development), modul react-native-bluetooth-classic aktif dan dapat memindai, memasangkan,
+                serta mencetak ke printer thermal Bluetooth nyata.
+              </AppText>
+            </View>
+          ) : null}
+        </Card>
+
+        <Card>
+          <AppText variant="bodyMedium" weight="700" style={{ marginBottom: 8 }}>
+            Ukuran Kertas Thermal
+          </AppText>
+          <SegmentedControl<PaperSize>
+            value={state.paperSize}
+            onChange={(size) => void controller.setPaperSize(size)}
+            options={[
+              { label: "58 mm", value: 58 },
+              { label: "80 mm", value: 80 },
+            ]}
+          />
+          <AppText variant="caption" color={colors.textMuted} style={{ marginTop: 8 }}>
+            {state.paperSize === 58
+              ? "58 mm — 32 karakter per baris, cocok untuk printer saku."
+              : "80 mm — 46 karakter per baris, cocok untuk printer kasir standar."}
+          </AppText>
+        </Card>
+
+        <Card>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+            <AppText variant="bodyMedium" weight="700">
+              Perangkat Bluetooth
+            </AppText>
+            <Button
+              label="Pindai Ulang"
+              variant="secondary"
+              size="sm"
+              icon={<RefreshCw size={14} color={colors.text} />}
+              onPress={() => void handleScan()}
+              loading={state.connecting}
+            />
+          </View>
+
+          {state.devices.length === 0 ? (
+            <EmptyState
+              icon={<Bluetooth size={26} color={colors.accent} />}
+              title="Belum ada printer"
+              description="Pastikan printer thermal Bluetooth sudah di-pair di pengaturan perangkat, lalu pindai ulang."
+            />
+          ) : (
+            state.devices.map((device) => {
+              const selected = state.device?.id === device.id;
+              return (
+                <Pressable
+                  key={device.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Pilih printer ${device.name}`}
+                  onPress={() => void handleConnect(device.id)}
+                  style={[
+                    styles.listRow,
+                    {
+                      borderColor: selected ? colors.accent : colors.border,
+                      backgroundColor: selected ? colors.accentSoft : colors.surface,
+                    },
+                  ]}
+                >
+                  <View style={[styles.listIcon, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    <Bluetooth size={16} color={colors.accent} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <AppText variant="bodyMedium" weight="600" numberOfLines={1}>
+                      {device.name}
+                    </AppText>
+                    <AppText style={{ fontSize: 10.5, color: colors.textMuted }} numberOfLines={1}>
+                      {`${device.address}${device.simulated ? " · Simulasi" : device.paired === false ? " · Belum dipasangkan (pair otomatis)" : " · Siap dipakai"}`}
+                    </AppText>
+                  </View>
+                  {selected ? <Check size={18} color={colors.accent} /> : null}
+                </Pressable>
+              );
+            })
+          )}
+        </Card>
+
+        <Card>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <AppText variant="bodyMedium" style={{ flex: 1 }}>
+              Cetak Otomatis Setelah Bayar
+            </AppText>
+            <Switch
+              value={state.autoPrint}
+              onValueChange={(value) => void controller.setAutoPrint(value)}
+              trackColor={{ false: colors.borderStrong, true: colors.accent }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="Cetak otomatis setelah bayar"
+            />
+          </View>
+          <Button
+            label="Tes Cetak"
+            variant="secondary"
+            icon={<ReceiptText size={16} color={colors.text} />}
+            onPress={() => void handleTest()}
+            loading={state.printing}
+            fullWidth
+            style={{ marginTop: 12 }}
+            testID="printer-test-print"
+          />
+          {state.lastMessage ? (
+            <AppText variant="caption" color={state.error ? colors.danger : colors.textMuted} style={{ marginTop: 8 }}>
+              {state.lastMessage}
+            </AppText>
+          ) : null}
+        </Card>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 12, paddingBottom: 32 },
+  iconBox: { width: 42, height: 42, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  deviceRow: { flexDirection: "row", alignItems: "center", gap: 9, marginTop: 10, padding: 9, borderWidth: 1, borderRadius: 11 },
+  noteBox: { marginTop: 10, borderWidth: 1, borderRadius: 10, padding: 10 },
+  listRow: { flexDirection: "row", alignItems: "center", gap: 9, padding: 9, borderWidth: 1, borderRadius: 11, marginTop: 7 },
+  listIcon: { width: 32, height: 32, borderRadius: 9, alignItems: "center", justifyContent: "center", borderWidth: 1 },
+});

@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "AutoPOS Mobile",
+    "slug": "autopos-mobile",
+    "scheme": "autopos",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": false,
+    "splash": {
+      "backgroundColor": "#0B1110"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "id.autopos.mobile"
+    },
+    "android": {
+      "package": "id.autopos.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F1614"
+      }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "./plugins/withBluetoothClassic",
+        {
+          "iosProtocols": [
+            "com.epson.escp",
+            "com.epson.escpos",
+            "com.starmicronics.starprnt",
+            "com.zebra.rawport"
+          ]
+        }
+      ]
+    ]
+  }
+}

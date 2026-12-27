@@ -7,11 +7,44 @@ AutoPOS adalah sistem Point of Sale (POS) dan back-office untuk bengkel mobil (s
 | Path | Isi |
 | --- | --- |
 | `api/` | Backend REST API — Hono + TypeScript + Zod + Drizzle ORM + PostgreSQL |
+| `web/` | Web Back-Office — Next.js (App Router) + shadcn/ui + TanStack Query/Table |
+| `mobile/` | Mobile POS — Expo (React Native) + TanStack Query + printer thermal ESC/POS |
 | `docs/` | SSOT produk: `prd.md`, `app-flow.md`, `db-schema.md`, `api-contract.md`, `design-preview/` |
 | `DESIGN.md` | Panduan desain UI untuk Web Back-Office & Mobile POS |
 | `docker-compose.yml` | PostgreSQL 16 + Hono API untuk local dev/demo |
 
-Web Back-Office (`web/`) dan Mobile POS (`mobile/`) dikerjakan pada wave berikutnya.
+## Menjalankan Mobile POS (`mobile/`)
+
+Prasyarat: Node.js 22+ dan pnpm 12+. Mode default memakai data demo lokal (`EXPO_PUBLIC_API_MODE=mock`).
+
+```bash
+cd mobile
+cp .env.example .env   # opsional — ubah ke EXPO_PUBLIC_API_MODE=live untuk backend Hono
+pnpm install
+pnpm start             # Expo Dev Server (bisa dibuka di Expo Go)
+pnpm typecheck
+pnpm lint
+pnpm test
+```
+
+- Akun demo mode mock: `rina.kasir` / `kasir2026` (Kasir) atau `andi.owner` / `owner2026` (Owner).
+- Printer thermal Bluetooth ESC/POS 58mm/80mm memakai `react-native-bluetooth-classic` (ter-autolink) + config plugin `mobile/plugins/withBluetoothClassic.js` (izin Android 12+ `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT`, izin & protokol MFi iOS). Di Expo Go/Jest modul native tidak tersedia sehingga otomatis memakai transport simulasi yang aman.
+- Mode live membaca `EXPO_PUBLIC_API_URL` (default `http://localhost:3001/api/v1`).
+
+### Development Build Native (Bluetooth Thermal Nyata)
+
+Expo Go tidak dapat memuat modul Bluetooth native. Untuk pairing & cetak ke printer thermal nyata, buat development build:
+
+```bash
+cd mobile
+npx expo prebuild --clean
+npx expo run:android          # atau: npx expo run:ios
+# alternatif cloud: npx eas-cli build --profile development --platform android
+```
+
+- `expo-dev-client` dan profil `development` di `mobile/eas.json` sudah disiapkan.
+- `newArchEnabled: false` di `app.json` dipilih agar bridge native `react-native-bluetooth-classic` kompatibel dengan Expo 54 / RN 0.81.
+- iOS Bluetooth Classic membutuhkan protokol MFi sesuai printer (default Epson ESC/P, Star, Zebra dapat disesuaikan di `plugins/withBluetoothClassic.js`).
 
 ## Menjalankan Cepat (Docker Compose)
 
