@@ -9,6 +9,8 @@ export type ErrorCode =
   | 'DUPLICATE_SKU'
   | 'DUPLICATE_CATEGORY'
   | 'DUPLICATE_SUPPLIER'
+  | 'DUPLICATE_ROLE'
+  | 'ROLE_IN_USE'
   | 'INSUFFICIENT_STOCK'
   | 'ALREADY_VOIDED'
   | 'IDEMPOTENCY_CONFLICT'
@@ -38,8 +40,8 @@ export const appError = {
   unauthorized: (message = 'Autentikasi diperlukan atau kredensial tidak valid.') =>
     new AppError(401, 'UNAUTHORIZED', message),
   tokenExpired: () => new AppError(401, 'TOKEN_EXPIRED', 'Access token sudah kadaluwarsa.'),
-  forbidden: (message = 'Anda tidak memiliki izin untuk mengakses fitur ini.') =>
-    new AppError(403, 'FORBIDDEN', message),
+  forbidden: (message = 'Anda tidak memiliki izin untuk mengakses fitur ini.', details?: ErrorDetail[]) =>
+    new AppError(403, 'FORBIDDEN', message, details),
   notFound: (message = 'Data tidak ditemukan.') => new AppError(404, 'NOT_FOUND', message),
   duplicatePlate: (message = 'Plat nomor sudah terdaftar.') =>
     new AppError(409, 'DUPLICATE_PLATE', message),
@@ -51,6 +53,10 @@ export const appError = {
     new AppError(409, 'DUPLICATE_CATEGORY', message),
   duplicateSupplier: (message = 'Nama supplier sudah terdaftar.') =>
     new AppError(409, 'DUPLICATE_SUPPLIER', message),
+  duplicateRole: (message = 'Nama peran sudah digunakan.') =>
+    new AppError(409, 'DUPLICATE_ROLE', message),
+  roleInUse: (message = 'Peran masih dipakai oleh akun pengguna dan tidak dapat dihapus.') =>
+    new AppError(409, 'ROLE_IN_USE', message),
   insufficientStock: (message = 'Stok sparepart tidak mencukupi.', details?: ErrorDetail[]) =>
     new AppError(409, 'INSUFFICIENT_STOCK', message, details),
   alreadyVoided: (message = 'Transaksi sudah dibatalkan sebelumnya.') =>

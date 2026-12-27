@@ -28,7 +28,7 @@ export async function touchLastLogin(executor: DbExecutor, id: string, at: Date)
 }
 
 export type ListUsersFilters = {
-  role?: 'owner' | 'kasir';
+  roleId?: string;
   isActive?: boolean;
   q?: string;
 };
@@ -39,7 +39,7 @@ export async function listUsers(
   pagination: { limit: number; offset: number },
 ) {
   const conditions = [];
-  if (filters.role) conditions.push(eq(users.role, filters.role));
+  if (filters.roleId) conditions.push(eq(users.roleId, filters.roleId));
   if (filters.isActive !== undefined) conditions.push(eq(users.isActive, filters.isActive));
   if (filters.q) {
     const term = `%${filters.q}%`;

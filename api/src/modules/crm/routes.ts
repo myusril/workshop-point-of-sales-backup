@@ -3,7 +3,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { errorResponses, jsonContent, okResponseSchema, paginatedResponseSchema, security } from '../../lib/openapi';
 import { paginationMeta, paginationQuery, resolvePagination } from '../../lib/http';
 import { getClientIp } from '../../lib/request';
-import { createAuthMiddleware } from '../../middleware/auth';
+import { createAuthMiddleware, requirePermission } from '../../middleware/auth';
 import type { AppEnv } from '../../types';
 import type { AuthService } from '../auth/service';
 import type { TokenService } from '../../lib/tokens';
@@ -30,13 +30,16 @@ type Deps = {
 export function createCrmRoutes(deps: Deps) {
   const app = new OpenAPIHono<AppEnv>();
   const authMiddleware = createAuthMiddleware(deps);
+  const customersView = requirePermission('customers', 'view');
+  const customersCreate = requirePermission('customers', 'create');
+  const customersUpdate = requirePermission('customers', 'update');
 
   const listCustomersRoute = createRoute({
     method: 'get',
     path: '/customers',
     tags: ['crm'],
     summary: 'Daftar pelanggan dengan pencarian plat/nama/HP',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, customersView] as const,
     security,
     request: {
       query: paginationQuery.extend({
@@ -68,7 +71,7 @@ export function createCrmRoutes(deps: Deps) {
     path: '/customers/{id}',
     tags: ['crm'],
     summary: 'Detail pelanggan beserta kendaraan',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, customersView] as const,
     security,
     request: { params: z.object({ id: z.string().uuid() }) },
     responses: {
@@ -88,7 +91,7 @@ export function createCrmRoutes(deps: Deps) {
     path: '/customers',
     tags: ['crm'],
     summary: 'Tambah pelanggan (opsional sekaligus kendaraan pertama)',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, customersCreate] as const,
     security,
     request: { body: { required: true, ...jsonContent(createCustomerSchema) } },
     responses: {
@@ -112,7 +115,7 @@ export function createCrmRoutes(deps: Deps) {
     path: '/customers/{id}',
     tags: ['crm'],
     summary: 'Ubah pelanggan',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, customersUpdate] as const,
     security,
     request: {
       params: z.object({ id: z.string().uuid() }),
@@ -140,7 +143,7 @@ export function createCrmRoutes(deps: Deps) {
     path: '/vehicles',
     tags: ['crm'],
     summary: 'Daftar/cari kendaraan',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, customersView] as const,
     security,
     request: {
       query: paginationQuery.extend({
@@ -175,7 +178,7 @@ export function createCrmRoutes(deps: Deps) {
     path: '/vehicles/{id}',
     tags: ['crm'],
     summary: 'Detail kendaraan',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, customersView] as const,
     security,
     request: { params: z.object({ id: z.string().uuid() }) },
     responses: {
@@ -195,7 +198,7 @@ export function createCrmRoutes(deps: Deps) {
     path: '/vehicles',
     tags: ['crm'],
     summary: 'Tambah kendaraan untuk pelanggan',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, customersCreate] as const,
     security,
     request: { body: { required: true, ...jsonContent(createVehicleSchema) } },
     responses: {
@@ -220,7 +223,7 @@ export function createCrmRoutes(deps: Deps) {
     path: '/vehicles/{id}',
     tags: ['crm'],
     summary: 'Ubah kendaraan',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, customersUpdate] as const,
     security,
     request: {
       params: z.object({ id: z.string().uuid() }),
@@ -248,7 +251,7 @@ export function createCrmRoutes(deps: Deps) {
     path: '/vehicles/{id}/history',
     tags: ['crm'],
     summary: 'Riwayat transaksi & pengerjaan per kendaraan',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, customersView] as const,
     security,
     request: {
       params: z.object({ id: z.string().uuid() }),

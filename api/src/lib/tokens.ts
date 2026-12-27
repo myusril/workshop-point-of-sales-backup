@@ -4,7 +4,7 @@ import { appError } from './errors';
 
 export type AccessTokenPayload = {
   sub: string;
-  role: 'owner' | 'kasir';
+  role: string;
   username: string;
 };
 
@@ -38,7 +38,7 @@ export class TokenService {
       if (payload.typ !== 'access' || typeof payload.sub !== 'string') {
         throw appError.unauthorized('Token tidak valid.');
       }
-      if (payload.role !== 'owner' && payload.role !== 'kasir') {
+      if (typeof payload.role !== 'string' || payload.role.length === 0) {
         throw appError.unauthorized('Token tidak valid.');
       }
       return {

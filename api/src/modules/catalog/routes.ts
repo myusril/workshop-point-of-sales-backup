@@ -5,7 +5,7 @@ import { paginationMeta, paginationQuery, resolvePagination } from '../../lib/ht
 import { getClientIp } from '../../lib/request';
 import { wibDayStart, wibNextDayStart } from '../../lib/time';
 import { isDateOnlyValue } from '../../lib/validation';
-import { createAuthMiddleware, requireRole } from '../../middleware/auth';
+import { createAuthMiddleware, requirePermission } from '../../middleware/auth';
 import type { AppEnv } from '../../types';
 import type { AuthService } from '../auth/service';
 import type { TokenService } from '../../lib/tokens';
@@ -43,14 +43,22 @@ const dateQuery = z
 export function createCatalogRoutes(deps: Deps) {
   const app = new OpenAPIHono<AppEnv>();
   const authMiddleware = createAuthMiddleware(deps);
-  const ownerOnly = requireRole('owner');
+  const catalogView = requirePermission('catalog', 'view');
+  const catalogCreate = requirePermission('catalog', 'create');
+  const catalogUpdate = requirePermission('catalog', 'update');
+  const suppliersView = requirePermission('suppliers', 'view');
+  const suppliersCreate = requirePermission('suppliers', 'create');
+  const suppliersUpdate = requirePermission('suppliers', 'update');
+  const suppliersDelete = requirePermission('suppliers', 'delete');
+  const stockInView = requirePermission('stock_in', 'view');
+  const stockInCreate = requirePermission('stock_in', 'create');
 
   const listCategoriesRoute = createRoute({
     method: 'get',
     path: '/categories',
     tags: ['catalog'],
     summary: 'Daftar kategori jasa/sparepart',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, catalogView] as const,
     security,
     request: {
       query: z.object({
@@ -77,8 +85,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'post',
     path: '/categories',
     tags: ['catalog'],
-    summary: 'Buat kategori (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Buat kategori',
+    middleware: [authMiddleware, catalogCreate] as const,
     security,
     request: { body: { required: true, ...jsonContent(createCategorySchema) } },
     responses: {
@@ -102,8 +110,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'patch',
     path: '/categories/{id}',
     tags: ['catalog'],
-    summary: 'Ubah kategori (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Ubah kategori',
+    middleware: [authMiddleware, catalogUpdate] as const,
     security,
     request: {
       params: z.object({ id: z.string().uuid() }),
@@ -133,7 +141,7 @@ export function createCatalogRoutes(deps: Deps) {
     path: '/catalog-items',
     tags: ['catalog'],
     summary: 'Daftar jasa & sparepart',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, catalogView] as const,
     security,
     request: {
       query: paginationQuery.extend({
@@ -162,7 +170,7 @@ export function createCatalogRoutes(deps: Deps) {
         isActive: query.is_active === undefined ? undefined : query.is_active === 'true',
         lowStock: query.low_stock === 'true',
       },
-      c.get('auth').role,
+      c.get('auth').roleCode,
       { limit: pagination.limit, offset: pagination.offset },
     );
     return c.json({ data: result.rows, meta: paginationMeta(pagination, result.total) }, 200);
@@ -173,7 +181,7 @@ export function createCatalogRoutes(deps: Deps) {
     path: '/catalog-items/{id}',
     tags: ['catalog'],
     summary: 'Detail item katalog',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, catalogView] as const,
     security,
     request: { params: z.object({ id: z.string().uuid() }) },
     responses: {
@@ -185,7 +193,7 @@ export function createCatalogRoutes(deps: Deps) {
 
   app.openapi(getItemRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const item = await deps.catalog.getCatalogItem(id, c.get('auth').role);
+    const item = await deps.catalog.getCatalogItem(id, c.get('auth').roleCode);
     return c.json({ data: item }, 200);
   });
 
@@ -193,8 +201,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'post',
     path: '/catalog-items',
     tags: ['catalog'],
-    summary: 'Buat item katalog (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Buat item katalog',
+    middleware: [authMiddleware, catalogCreate] as const,
     security,
     request: { body: { required: true, ...jsonContent(createCatalogItemSchema) } },
     responses: {
@@ -218,8 +226,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'patch',
     path: '/catalog-items/{id}',
     tags: ['catalog'],
-    summary: 'Ubah item katalog (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Ubah item katalog',
+    middleware: [authMiddleware, catalogUpdate] as const,
     security,
     request: {
       params: z.object({ id: z.string().uuid() }),
@@ -248,8 +256,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'patch',
     path: '/catalog-items/{id}/status',
     tags: ['catalog'],
-    summary: 'Aktifkan/nonaktifkan item katalog (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Aktifkan/nonaktifkan item katalog',
+    middleware: [authMiddleware, catalogUpdate] as const,
     security,
     request: {
       params: z.object({ id: z.string().uuid() }),
@@ -282,8 +290,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'get',
     path: '/suppliers',
     tags: ['catalog'],
-    summary: 'Daftar supplier (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Daftar supplier',
+    middleware: [authMiddleware, suppliersView] as const,
     security,
     request: {
       query: paginationQuery.extend({
@@ -316,8 +324,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'post',
     path: '/suppliers',
     tags: ['catalog'],
-    summary: 'Buat supplier (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Buat supplier',
+    middleware: [authMiddleware, suppliersCreate] as const,
     security,
     request: { body: { required: true, ...jsonContent(createSupplierSchema) } },
     responses: {
@@ -341,8 +349,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'patch',
     path: '/suppliers/{id}',
     tags: ['catalog'],
-    summary: 'Ubah supplier (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Ubah supplier',
+    middleware: [authMiddleware, suppliersUpdate] as const,
     security,
     request: {
       params: z.object({ id: z.string().uuid() }),
@@ -371,8 +379,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'delete',
     path: '/suppliers/{id}',
     tags: ['catalog'],
-    summary: 'Hapus/nonaktifkan supplier (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Hapus/nonaktifkan supplier',
+    middleware: [authMiddleware, suppliersDelete] as const,
     security,
     request: { params: z.object({ id: z.string().uuid() }) },
     responses: {
@@ -399,8 +407,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'get',
     path: '/stock-ins',
     tags: ['catalog'],
-    summary: 'Riwayat stok masuk (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Riwayat stok masuk',
+    middleware: [authMiddleware, stockInView] as const,
     security,
     request: {
       query: paginationQuery.extend({
@@ -439,8 +447,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'get',
     path: '/stock-ins/{id}',
     tags: ['catalog'],
-    summary: 'Detail nota stok masuk (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Detail nota stok masuk',
+    middleware: [authMiddleware, stockInView] as const,
     security,
     request: { params: z.object({ id: z.string().uuid() }) },
     responses: {
@@ -465,8 +473,8 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'post',
     path: '/stock-ins',
     tags: ['catalog'],
-    summary: 'Catat stok masuk multi-item (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Catat stok masuk multi-item',
+    middleware: [authMiddleware, stockInCreate] as const,
     security,
     request: { body: { required: true, ...jsonContent(createStockInSchema) } },
     responses: {

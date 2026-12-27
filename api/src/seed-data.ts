@@ -5,9 +5,9 @@ import { hashPassword } from './lib/password';
 import { normalizePlate } from './lib/plate';
 import { normalizePhone } from './lib/phone';
 import { users } from './modules/auth/schema';
+import { findRoleByCode } from './modules/auth/role-repository';
 import { catalogItems, stockInReceipts } from './modules/catalog/schema';
 import { customers, vehicles } from './modules/crm/schema';
-import type { AuthUser } from './types';
 
 const OWNER = { name: 'Pemilik Bengkel', username: 'owner', password: 'owner12345' };
 const KASIR = { name: 'Budi Kasir', username: 'kasir1', password: 'kasir12345' };
@@ -18,6 +18,8 @@ async function ensureUser(
 ) {
   const existing = await db.select().from(users).where(eq(users.username, input.username)).limit(1);
   if (existing[0]) return existing[0];
+  const role = await findRoleByCode(db, input.role === 'owner' ? 'owner' : 'cashier');
+  if (!role) throw new Error('Peran bawaan tidak ditemukan saat seed.');
   const passwordHash = await hashPassword(input.password);
   const inserted = await db
     .insert(users)
@@ -26,6 +28,7 @@ async function ensureUser(
       username: input.username,
       passwordHash,
       role: input.role,
+      roleId: role.id,
       isActive: true,
     })
     .returning();
@@ -36,13 +39,8 @@ async function ensureUser(
 export async function seedDemo(db: Database, services: Services) {
   const owner = await ensureUser(db, { ...OWNER, role: 'owner' });
   await ensureUser(db, { ...KASIR, role: 'kasir' });
-  const ownerActor: AuthUser = {
-    id: owner.id,
-    name: owner.name,
-    username: owner.username,
-    role: 'owner',
-    isActive: true,
-  };
+  const ownerActor = await services.auth.getAuthUser(owner.id);
+  if (!ownerActor) throw new Error('Akun owner seed tidak aktif.');
 
   const desiredSettings = {
     workshop_name: 'AutoPOS Bengkel Mobil',

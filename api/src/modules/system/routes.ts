@@ -2,7 +2,7 @@ import type { AppConfig } from '../../env';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { errorResponses, jsonContent, okResponseSchema, security } from '../../lib/openapi';
 import { getClientIp } from '../../lib/request';
-import { createAuthMiddleware, requireRole } from '../../middleware/auth';
+import { createAuthMiddleware, requirePermission } from '../../middleware/auth';
 import type { AppEnv } from '../../types';
 import type { AuthService } from '../auth/service';
 import type { TokenService } from '../../lib/tokens';
@@ -19,14 +19,15 @@ type Deps = {
 export function createSystemRoutes(deps: Deps) {
   const app = new OpenAPIHono<AppEnv>();
   const authMiddleware = createAuthMiddleware(deps);
-  const ownerOnly = requireRole('owner');
+  const settingsView = requirePermission('settings', 'view');
+  const settingsUpdate = requirePermission('settings', 'update');
 
   const getSettingsRoute = createRoute({
     method: 'get',
     path: '/settings',
     tags: ['system'],
     summary: 'Profil bengkel & konfigurasi nota',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, settingsView] as const,
     security,
     responses: {
       200: { description: 'Pengaturan bengkel', ...jsonContent(okResponseSchema(settingsSchema)) },
@@ -44,7 +45,7 @@ export function createSystemRoutes(deps: Deps) {
     path: '/settings',
     tags: ['system'],
     summary: 'Ubah pengaturan bengkel (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    middleware: [authMiddleware, settingsUpdate] as const,
     security,
     request: { body: { required: true, ...jsonContent(updateSettingsSchema) } },
     responses: {

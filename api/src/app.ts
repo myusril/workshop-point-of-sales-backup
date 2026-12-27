@@ -5,6 +5,7 @@ import { AppError, appError, errorEnvelope } from './lib/errors';
 import { makeDefaultHook } from './lib/validation';
 import { createRequestLogger } from './middleware/request-logger';
 import { createAuthRoutes } from './modules/auth/routes';
+import { createRoleRoutes } from './modules/auth/role-routes';
 import { createCatalogRoutes } from './modules/catalog/routes';
 import { createCrmRoutes } from './modules/crm/routes';
 import { createHealthRoutes } from './modules/health/routes';
@@ -59,6 +60,7 @@ export function createApp(services: Services) {
   const moduleApps = [
     createHealthRoutes(services),
     createAuthRoutes(services),
+    createRoleRoutes(services),
     createSystemRoutes(services),
     createCatalogRoutes(services),
     createCrmRoutes(services),

@@ -364,24 +364,24 @@ export class CatalogService {
 
   async listCatalogItems(
     filters: CatalogItemListFilters,
-    role: 'owner' | 'kasir',
+    roleCode: string,
     pagination: { limit: number; offset: number },
   ) {
     const effectiveFilters: CatalogItemListFilters = { ...filters };
-    if (role === 'kasir') {
+    if (roleCode !== 'owner') {
       effectiveFilters.isActive = true;
     }
     const { rows, total } = await listCatalogItemRows(this.db, effectiveFilters, pagination);
-    return { rows: rows.map((item) => toCatalogItemDto(item, role === 'owner')), total };
+    return { rows: rows.map((item) => toCatalogItemDto(item, roleCode === 'owner')), total };
   }
 
-  async getCatalogItem(id: string, role: 'owner' | 'kasir') {
+  async getCatalogItem(id: string, roleCode: string) {
     const item = await findCatalogItemWithCategory(this.db, id);
     if (!item) throw appError.notFound('Item katalog tidak ditemukan.');
-    if (role === 'kasir' && !item.isActive) {
+    if (roleCode !== 'owner' && !item.isActive) {
       throw appError.notFound('Item katalog tidak ditemukan.');
     }
-    return toCatalogItemDto(item, role === 'owner');
+    return toCatalogItemDto(item, roleCode === 'owner');
   }
 
   private async ensureCategoryExists(executor: DbExecutor, categoryId: string | null | undefined) {

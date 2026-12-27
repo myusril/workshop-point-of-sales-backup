@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { permissionEntrySchema } from './role-dto';
 
 export const roleSchema = z.enum(['owner', 'kasir']);
 
@@ -28,6 +29,10 @@ export const authUserSchema = z.object({
   name: z.string(),
   username: z.string(),
   role: roleSchema,
+  role_id: z.string(),
+  role_code: z.string(),
+  role_name: z.string(),
+  permissions: z.array(permissionEntrySchema),
 });
 
 export const loginResponseSchema = z.object({
@@ -48,6 +53,10 @@ export const meResponseSchema = z.object({
   name: z.string(),
   username: z.string(),
   role: roleSchema,
+  role_id: z.string(),
+  role_code: z.string(),
+  role_name: z.string(),
+  permissions: z.array(permissionEntrySchema),
   is_active: z.boolean(),
 });
 
@@ -56,6 +65,9 @@ export const userSchema = z.object({
   name: z.string(),
   username: z.string(),
   role: roleSchema,
+  role_id: z.string(),
+  role_code: z.string(),
+  role_name: z.string(),
   is_active: z.boolean(),
   last_login_at: z.string().nullable(),
   created_at: z.string(),
@@ -72,14 +84,16 @@ export const createUserSchema = z
       .max(50)
       .regex(/^[a-zA-Z0-9._-]+$/, 'username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung'),
     password: z.string().min(8, 'password minimal 8 karakter').max(200),
-    role: roleSchema,
+    role: z.string().trim().min(1).max(64).optional(),
+    role_id: z.string().uuid().optional(),
   })
   .strict();
 
 export const updateUserSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
-    role: roleSchema.optional(),
+    role: z.string().trim().min(1).max(64).optional(),
+    role_id: z.string().uuid().optional(),
     is_active: z.boolean().optional(),
     password: z.string().min(8, 'password minimal 8 karakter').max(200).optional(),
   })
@@ -89,3 +103,5 @@ export type LoginInput = z.infer<typeof loginRequestSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type UserDto = z.infer<typeof userSchema>;
+export type AuthUserDto = z.infer<typeof authUserSchema>;
+export type MeResponse = z.infer<typeof meResponseSchema>;

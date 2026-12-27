@@ -5,7 +5,7 @@ import { errorResponses, jsonContent, okResponseSchema, paginatedResponseSchema,
 import { paginationMeta, paginationQuery, resolvePagination } from '../../lib/http';
 import { getClientIp } from '../../lib/request';
 import { parseFilterBoundary } from '../../lib/time';
-import { createAuthMiddleware } from '../../middleware/auth';
+import { createAuthMiddleware, requirePermission } from '../../middleware/auth';
 import type { AppEnv } from '../../types';
 import type { AuthService } from '../auth/service';
 import type { TokenService } from '../../lib/tokens';
@@ -39,13 +39,16 @@ function parseBoundary(value: string | undefined, edge: 'from' | 'to') {
 export function createPosRoutes(deps: Deps) {
   const app = new OpenAPIHono<AppEnv>();
   const authMiddleware = createAuthMiddleware(deps);
+  const transactionsView = requirePermission('transactions', 'view');
+  const transactionsCreate = requirePermission('transactions', 'create');
+  const transactionsDelete = requirePermission('transactions', 'delete');
 
   const listRoute = createRoute({
     method: 'get',
     path: '/transactions',
     tags: ['pos'],
     summary: 'Riwayat transaksi',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, transactionsView] as const,
     security,
     request: {
       query: paginationQuery.extend({
@@ -93,7 +96,7 @@ export function createPosRoutes(deps: Deps) {
     path: '/transactions/{id}',
     tags: ['pos'],
     summary: 'Detail transaksi siap cetak nota',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, transactionsView] as const,
     security,
     request: { params: z.object({ id: z.string().uuid() }) },
     responses: {
@@ -105,7 +108,7 @@ export function createPosRoutes(deps: Deps) {
 
   app.openapi(detailRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const detail = await deps.pos.getTransactionDetail(id, c.get('auth').role);
+    const detail = await deps.pos.getTransactionDetail(id, c.get('auth').roleCode);
     return c.json({ data: detail }, 200);
   });
 
@@ -116,7 +119,7 @@ export function createPosRoutes(deps: Deps) {
     summary: 'Buat transaksi POS (mendukung Idempotency-Key)',
     description:
       'Header opsional `Idempotency-Key` (maks. 64 karakter). Replay payload identik mengembalikan 200 dengan transaksi lama; payload berbeda mengembalikan 409 IDEMPOTENCY_CONFLICT.',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, transactionsCreate] as const,
     security,
     request: { body: { required: true, ...jsonContent(createTransactionSchema) } },
     responses: {
@@ -149,7 +152,7 @@ export function createPosRoutes(deps: Deps) {
     path: '/transactions/{id}/void',
     tags: ['pos'],
     summary: 'Void transaksi & kembalikan stok sparepart',
-    middleware: [authMiddleware] as const,
+    middleware: [authMiddleware, transactionsDelete] as const,
     security,
     request: {
       params: z.object({ id: z.string().uuid() }),

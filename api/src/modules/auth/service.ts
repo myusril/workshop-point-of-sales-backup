@@ -7,7 +7,21 @@ import type { TokenService } from '../../lib/tokens';
 import type { AuthUser } from '../../types';
 import type { SystemService } from '../system/service';
 import type { users as usersTable } from './schema';
-import type { CreateUserInput, LoginInput, UpdateUserInput, UserDto } from './dto';
+import type { AuthUserDto, CreateUserInput, LoginInput, MeResponse, UpdateUserInput, UserDto } from './dto';
+import {
+  permissionEntriesFromMatrix,
+  permissionMatrixForRoleCode,
+  isPermissionSubset,
+  type PermissionMatrix,
+} from './permissions';
+import {
+  countOtherActiveUsersByRoleId,
+  findRoleByCode,
+  findRoleById,
+  listRolePermissionsByRoleId,
+  listRolesOrdered,
+  type RoleRow,
+} from './role-repository';
 import {
   findRefreshTokenByHash,
   findRefreshTokenByIdForUpdate,
@@ -33,15 +47,29 @@ export type SessionPayload = {
 };
 
 export type LoginResult = SessionPayload & {
-  user: { id: string; name: string; username: string; role: 'owner' | 'kasir' };
+  user: AuthUserDto;
 };
 
-function toUserDto(row: UserRow): UserDto {
+type LegacyRole = 'owner' | 'kasir';
+
+function normalizeRoleCodeInput(value: string): string {
+  const normalized = value.trim().toLowerCase();
+  return normalized === 'kasir' ? 'cashier' : normalized;
+}
+
+function legacyRoleForCode(code: string): LegacyRole {
+  return code === 'owner' ? 'owner' : 'kasir';
+}
+
+function toUserDto(row: UserRow, role: RoleRow): UserDto {
   return {
     id: row.id,
     name: row.name,
     username: row.username,
-    role: row.role,
+    role: legacyRoleForCode(role.code),
+    role_id: role.id,
+    role_code: role.code,
+    role_name: role.name,
     is_active: row.isActive,
     last_login_at: row.lastLoginAt ? row.lastLoginAt.toISOString() : null,
     created_at: row.createdAt.toISOString(),
@@ -49,13 +77,37 @@ function toUserDto(row: UserRow): UserDto {
   };
 }
 
-function toAuthUser(row: UserRow): AuthUser {
+function toAuthUser(row: UserRow, role: RoleRow, permissions: PermissionMatrix): AuthUser {
   return {
     id: row.id,
     name: row.name,
     username: row.username,
-    role: row.role,
+    role: legacyRoleForCode(role.code),
+    roleId: role.id,
+    roleCode: role.code,
+    roleName: role.name,
+    permissions,
     isActive: row.isActive,
+  };
+}
+
+function toAuthUserDto(user: AuthUser): AuthUserDto {
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.username,
+    role: user.role,
+    role_id: user.roleId,
+    role_code: user.roleCode,
+    role_name: user.roleName,
+    permissions: permissionEntriesFromMatrix(user.permissions),
+  };
+}
+
+function toMeResponse(user: AuthUser): MeResponse {
+  return {
+    ...toAuthUserDto(user),
+    is_active: user.isActive,
   };
 }
 
@@ -67,14 +119,82 @@ export class AuthService {
     private readonly systemService: SystemService,
   ) {}
 
+  private async resolveRoleForUser(executor: DbExecutor, user: UserRow): Promise<RoleRow> {
+    if (user.roleId) {
+      const byId = await findRoleById(executor, user.roleId);
+      if (byId) return byId;
+    }
+    const fallback = await findRoleByCode(executor, user.role === 'owner' ? 'owner' : 'cashier');
+    if (!fallback) {
+      throw new Error('Peran bawaan tidak ditemukan. Jalankan migrasi database terlebih dahulu.');
+    }
+    return fallback;
+  }
+
+  private async permissionsForRole(executor: DbExecutor, role: RoleRow): Promise<PermissionMatrix> {
+    const rows = await listRolePermissionsByRoleId(executor, role.id);
+    return permissionMatrixForRoleCode(role.code, rows);
+  }
+
+  private async buildAuthUser(executor: DbExecutor, user: UserRow): Promise<AuthUser> {
+    const role = await this.resolveRoleForUser(executor, user);
+    const permissions = await this.permissionsForRole(executor, role);
+    return toAuthUser(user, role, permissions);
+  }
+
+  private async resolveRoleFromInput(
+    executor: DbExecutor,
+    input: { role?: string; role_id?: string },
+    required: boolean,
+  ): Promise<RoleRow | null> {
+    let byId: RoleRow | null = null;
+    let byCode: RoleRow | null = null;
+    if (input.role_id) {
+      byId = await findRoleById(executor, input.role_id);
+      if (!byId) {
+        throw appError.validation('Peran yang dipilih tidak ditemukan.', [{ field: 'role_id' }]);
+      }
+    }
+    if (input.role) {
+      byCode = await findRoleByCode(executor, normalizeRoleCodeInput(input.role));
+      if (!byCode) {
+        throw appError.validation('Peran yang dipilih tidak ditemukan.', [{ field: 'role' }]);
+      }
+    }
+    if (byId && byCode && byId.id !== byCode.id) {
+      throw appError.validation('Peran yang dikirim tidak konsisten.', [{ field: 'role_id' }]);
+    }
+    const resolved = byId ?? byCode;
+    if (!resolved && required) {
+      throw appError.validation('Peran wajib dipilih.', [{ field: 'role' }]);
+    }
+    return resolved;
+  }
+
+  private async assertActorCanAssignRole(
+    actor: AuthUser,
+    role: RoleRow,
+    executor: DbExecutor,
+  ): Promise<void> {
+    if (actor.roleCode === 'owner') return;
+    if (role.code === 'owner') {
+      throw appError.forbidden('Anda tidak dapat memberikan peran Owner.');
+    }
+    const rolePermissions = await this.permissionsForRole(executor, role);
+    if (!isPermissionSubset(rolePermissions, actor.permissions)) {
+      throw appError.forbidden('Anda tidak dapat memberikan peran dengan izin yang melebihi izin Anda.');
+    }
+  }
+
   private async issueSession(
     executor: DbExecutor,
     user: UserRow,
+    role: RoleRow,
     deviceInfo: string | null,
   ): Promise<SessionPayload> {
     const accessToken = await this.tokenService.signAccessToken({
       sub: user.id,
-      role: user.role,
+      role: role.code,
       username: user.username,
     });
     const refreshToken = this.tokenService.generateRefreshToken();
@@ -114,10 +234,12 @@ export class AuthService {
     this.rateLimiter.reset(rateKey);
     const now = new Date();
     await touchLastLogin(this.db, user.id, now);
-    const session = await this.issueSession(this.db, user, input.device_info ?? null);
+    const role = await this.resolveRoleForUser(this.db, user);
+    const session = await this.issueSession(this.db, user, role, input.device_info ?? null);
+    const authUser = await this.buildAuthUser(this.db, user);
     return {
       ...session,
-      user: { id: user.id, name: user.name, username: user.username, role: user.role },
+      user: toAuthUserDto(authUser),
     };
   }
 
@@ -138,7 +260,8 @@ export class AuthService {
       if (!rotated) {
         throw appError.unauthorized('Refresh token sudah dicabut.');
       }
-      return this.issueSession(tx, user, locked.deviceInfo ?? null);
+      const role = await this.resolveRoleForUser(tx, user);
+      return this.issueSession(tx, user, role, locked.deviceInfo ?? null);
     });
   }
 
@@ -153,28 +276,53 @@ export class AuthService {
   async getAuthUser(id: string): Promise<AuthUser | null> {
     const user = await findUserById(this.db, id);
     if (!user || !user.isActive) return null;
-    return toAuthUser(user);
+    return this.buildAuthUser(this.db, user);
   }
 
-  async me(userId: string): Promise<UserDto> {
+  async me(userId: string): Promise<MeResponse> {
     const user = await findUserById(this.db, userId);
     if (!user || !user.isActive) throw appError.unauthorized();
-    return toUserDto(user);
+    return toMeResponse(await this.buildAuthUser(this.db, user));
   }
 
   async listUsers(
-    filters: { role?: 'owner' | 'kasir'; isActive?: boolean; q?: string },
+    filters: { role?: string; roleId?: string; isActive?: boolean; q?: string },
     pagination: { limit: number; offset: number },
   ) {
-    const { rows, total } = await listUsers(this.db, filters, pagination);
-    return { rows: rows.map(toUserDto), total };
+    let roleIdFilter = filters.roleId;
+    if (roleIdFilter) {
+      const role = await findRoleById(this.db, roleIdFilter);
+      if (!role) return { rows: [], total: 0 };
+    } else if (filters.role) {
+      const role = await findRoleByCode(this.db, normalizeRoleCodeInput(filters.role));
+      if (!role) return { rows: [], total: 0 };
+      roleIdFilter = role.id;
+    }
+
+    const { rows, total } = await listUsers(
+      this.db,
+      { roleId: roleIdFilter, isActive: filters.isActive, q: filters.q },
+      pagination,
+    );
+    const allRoles = await listRolesOrdered(this.db);
+    const roleMap = new Map(allRoles.map((role) => [role.id, role]));
+    const dtos: UserDto[] = [];
+    for (const row of rows) {
+      const role = roleMap.get(row.roleId) ?? (await this.resolveRoleForUser(this.db, row));
+      dtos.push(toUserDto(row, role));
+    }
+    return { rows: dtos, total };
   }
 
   async createUser(
-    actorId: string,
+    actor: AuthUser,
     input: CreateUserInput,
     meta?: { ipAddress?: string | null },
   ): Promise<UserDto> {
+    const role = await this.resolveRoleFromInput(this.db, input, true);
+    if (!role) throw appError.validation('Peran wajib dipilih.', [{ field: 'role' }]);
+    await this.assertActorCanAssignRole(actor, role, this.db);
+
     const passwordHash = await hashPassword(input.password);
     let created: UserRow;
     try {
@@ -182,7 +330,8 @@ export class AuthService {
         name: input.name,
         username: input.username.trim().toLowerCase(),
         passwordHash,
-        role: input.role,
+        role: legacyRoleForCode(role.code),
+        roleId: role.id,
       });
     } catch (error) {
       if (isPgUniqueViolation(error)) {
@@ -191,24 +340,33 @@ export class AuthService {
       throw error;
     }
     await this.systemService.recordAudit({
-      actorId,
+      actorId: actor.id,
       action: 'user.create',
       entityType: 'user',
       entityId: created.id,
-      metadata: { username: created.username, role: created.role },
+      metadata: {
+        username: created.username,
+        role: created.role,
+        role_id: role.id,
+        role_code: role.code,
+      },
       ipAddress: meta?.ipAddress ?? null,
     });
-    return toUserDto(created);
+    return toUserDto(created, role);
   }
 
   async updateUser(
-    actorId: string,
+    actor: AuthUser,
     userId: string,
     input: UpdateUserInput,
     meta?: { ipAddress?: string | null },
   ): Promise<UserDto> {
+    const actorId = actor.id;
+
     const target = await findUserById(this.db, userId);
     if (!target) throw appError.notFound('Akun pengguna tidak ditemukan.');
+    const targetRole = await this.resolveRoleForUser(this.db, target);
+    const newRole = await this.resolveRoleFromInput(this.db, input, false);
 
     if (target.id === actorId) {
       if (input.is_active === false) {
@@ -216,16 +374,43 @@ export class AuthService {
           { field: 'is_active' },
         ]);
       }
-      if (input.role !== undefined && input.role !== target.role) {
+      if (newRole && newRole.id !== targetRole.id) {
         throw appError.validation('Anda tidak dapat mengubah peran akun Anda sendiri.', [
           { field: 'role' },
         ]);
       }
     }
 
+    if (actor.roleCode !== 'owner') {
+      if (targetRole.code === 'owner') {
+        throw appError.forbidden('Anda tidak dapat mengubah akun Owner.');
+      }
+      const targetMatrix = await this.permissionsForRole(this.db, targetRole);
+      if (!isPermissionSubset(targetMatrix, actor.permissions)) {
+        throw appError.forbidden('Anda tidak dapat mengubah akun dengan izin yang melebihi izin Anda.');
+      }
+      if (newRole) await this.assertActorCanAssignRole(actor, newRole, this.db);
+    }
+
+    const nextIsActive = input.is_active !== undefined ? input.is_active : target.isActive;
+    const roleChangingAway = newRole !== null && newRole.id !== targetRole.id;
+    if (targetRole.code === 'owner' && target.isActive && (!nextIsActive || roleChangingAway)) {
+      const otherOwners = await countOtherActiveUsersByRoleId(this.db, targetRole.id, target.id);
+      if (otherOwners === 0) {
+        throw appError.validation(
+          'Owner aktif terakhir tidak dapat dinonaktifkan atau diubah perannya.',
+          [{ field: nextIsActive ? 'role' : 'is_active' }],
+        );
+      }
+    }
+
+    const resolvedRole = newRole ?? targetRole;
     const patch: Partial<typeof usersTable.$inferInsert> = {};
     if (input.name !== undefined) patch.name = input.name;
-    if (input.role !== undefined) patch.role = input.role;
+    if (newRole) {
+      patch.role = legacyRoleForCode(newRole.code);
+      patch.roleId = newRole.id;
+    }
     if (input.is_active !== undefined) patch.isActive = input.is_active;
     if (input.password !== undefined) patch.passwordHash = await hashPassword(input.password);
 
@@ -236,10 +421,13 @@ export class AuthService {
       action: 'user.update',
       entityType: 'user',
       entityId: updated.id,
-      metadata: { changed_fields: Object.keys(input) },
+      metadata: {
+        changed_fields: Object.keys(input),
+        role_code: resolvedRole.code,
+      },
       ipAddress: meta?.ipAddress ?? null,
     });
-    return toUserDto(updated);
+    return toUserDto(updated, resolvedRole);
   }
 
   async getUsersBriefByIds(ids: string[]) {

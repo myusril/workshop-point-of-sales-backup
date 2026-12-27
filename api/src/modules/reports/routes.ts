@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { errorResponses, jsonContent, okResponseSchema, security } from '../../lib/openapi';
 import { isDateOnlyValue } from '../../lib/validation';
-import { createAuthMiddleware, requireRole } from '../../middleware/auth';
+import { createAuthMiddleware, requirePermission } from '../../middleware/auth';
 import type { AppEnv } from '../../types';
 import type { AuthService } from '../auth/service';
 import type { TokenService } from '../../lib/tokens';
@@ -21,14 +21,14 @@ const dateOnlyQuery = z
 export function createReportsRoutes(deps: Deps) {
   const app = new OpenAPIHono<AppEnv>();
   const authMiddleware = createAuthMiddleware(deps);
-  const ownerOnly = requireRole('owner');
+  const reportsView = requirePermission('reports', 'view');
 
   const dashboardRoute = createRoute({
     method: 'get',
     path: '/reports/dashboard',
     tags: ['reports'],
     summary: 'Dashboard ringkas (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    middleware: [authMiddleware, reportsView] as const,
     security,
     request: {
       query: z.object({
@@ -57,7 +57,7 @@ export function createReportsRoutes(deps: Deps) {
     path: '/reports/sales',
     tags: ['reports'],
     summary: 'Laporan penjualan & estimasi laba kotor (owner)',
-    middleware: [authMiddleware, ownerOnly] as const,
+    middleware: [authMiddleware, reportsView] as const,
     security,
     request: {
       query: z.object({

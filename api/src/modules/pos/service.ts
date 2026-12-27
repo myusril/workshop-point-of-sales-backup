@@ -140,13 +140,13 @@ export class PosService {
     };
   }
 
-  async getTransactionDetail(id: string, role: 'owner' | 'kasir') {
+  async getTransactionDetail(id: string, roleCode: string) {
     const row = await findTransactionById(this.db, id);
     if (!row) throw appError.notFound('Transaksi tidak ditemukan.');
-    return this.buildDetail(row, role);
+    return this.buildDetail(row, roleCode);
   }
 
-  private async buildDetail(row: TransactionRow, role: 'owner' | 'kasir') {
+  private async buildDetail(row: TransactionRow, roleCode: string) {
     const [items, customer, vehicle, usersMap, workshop] = await Promise.all([
       listTransactionItemsByTransactionIds(this.db, [row.id]),
       row.customerId ? this.crm.getCustomerBrief(this.db, row.customerId) : Promise.resolve(null),
@@ -177,7 +177,7 @@ export class PosService {
       transacted_at: row.transactedAt.toISOString(),
       created_at: row.createdAt.toISOString(),
       updated_at: row.updatedAt.toISOString(),
-      items: items.map((item) => toItemDto(item, role === 'owner')),
+      items: items.map((item) => toItemDto(item, roleCode === 'owner')),
       customer,
       vehicle,
       cashier,
@@ -258,12 +258,12 @@ export class PosService {
   private async resolveIdempotentReplay(
     existing: TransactionRow,
     payloadHash: string,
-    role: 'owner' | 'kasir',
+    roleCode: string,
   ) {
     if (existing.idempotencyPayloadHash !== payloadHash) {
       throw appError.idempotencyConflict();
     }
-    return { created: false, transaction: await this.buildDetail(existing, role) };
+    return { created: false, transaction: await this.buildDetail(existing, roleCode) };
   }
 
   async createTransaction(
@@ -285,7 +285,7 @@ export class PosService {
 
     if (idempotencyKey) {
       const existing = await findTransactionByIdempotencyKey(this.db, idempotencyKey);
-      if (existing) return this.resolveIdempotentReplay(existing, payloadHash, actor.role);
+      if (existing) return this.resolveIdempotentReplay(existing, payloadHash, actor.roleCode);
     }
 
     type TransactionOutcome =
@@ -530,11 +530,11 @@ export class PosService {
       });
 
       if (outcome.kind === 'replay') {
-        return this.resolveIdempotentReplay(outcome.transaction, payloadHash, actor.role);
+        return this.resolveIdempotentReplay(outcome.transaction, payloadHash, actor.roleCode);
       }
       return {
         created: true,
-        transaction: await this.buildDetail(outcome.transaction, actor.role),
+        transaction: await this.buildDetail(outcome.transaction, actor.roleCode),
       };
     } catch (error) {
       if (
@@ -542,7 +542,7 @@ export class PosService {
         isPgUniqueViolation(error, ['transactions_idempotency_key_unique'])
       ) {
         const existing = await findTransactionByIdempotencyKey(this.db, idempotencyKey);
-        if (existing) return this.resolveIdempotentReplay(existing, payloadHash, actor.role);
+        if (existing) return this.resolveIdempotentReplay(existing, payloadHash, actor.roleCode);
         throw appError.idempotencyConflict();
       }
       throw error;

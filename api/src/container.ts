@@ -4,6 +4,7 @@ import { createLogger, type Logger } from './lib/logger';
 import { MemoryRateLimiter } from './lib/rate-limit';
 import { TokenService } from './lib/tokens';
 import { AuthService } from './modules/auth/service';
+import { RoleService } from './modules/auth/role-service';
 import { CatalogService } from './modules/catalog/service';
 import { CrmService } from './modules/crm/service';
 import { PosService } from './modules/pos/service';
@@ -23,6 +24,7 @@ export function createServices(db: Database, config: AppConfig, logger?: Logger)
   });
 
   const system = new SystemService(db);
+  const roles = new RoleService(db, system);
   const auth = new AuthService(db, tokenService, rateLimiter, system);
   const posHolder: { current?: PosService } = {};
   const crm = new CrmService(db, system, () => {
@@ -41,6 +43,7 @@ export function createServices(db: Database, config: AppConfig, logger?: Logger)
     tokenService,
     rateLimiter,
     auth,
+    roles,
     system,
     catalog,
     crm,

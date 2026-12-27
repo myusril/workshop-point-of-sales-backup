@@ -5,7 +5,7 @@ import { appError } from '../../lib/errors';
 import { errorResponses, jsonContent, okResponseSchema, paginatedResponseSchema, security } from '../../lib/openapi';
 import { paginationMeta, paginationQuery, resolvePagination } from '../../lib/http';
 import { getClientIp } from '../../lib/request';
-import { createAuthMiddleware, requireRole } from '../../middleware/auth';
+import { createAuthMiddleware, requirePermission } from '../../middleware/auth';
 import type { AppEnv } from '../../types';
 import type { AuthService } from './service';
 import type { TokenService } from '../../lib/tokens';
@@ -19,7 +19,6 @@ import {
   createUserSchema,
   updateUserSchema,
   userSchema,
-  roleSchema,
 } from './dto';
 
 const REFRESH_COOKIE = 'refresh_token';
@@ -34,7 +33,9 @@ type Deps = {
 export function createAuthRoutes(deps: Deps) {
   const app = new OpenAPIHono<AppEnv>();
   const authMiddleware = createAuthMiddleware(deps);
-  const ownerOnly = requireRole('owner');
+  const usersView = requirePermission('users', 'view');
+  const usersCreate = requirePermission('users', 'create');
+  const usersUpdate = requirePermission('users', 'update');
 
   const loginRoute = createRoute({
     method: 'post',
@@ -140,18 +141,7 @@ export function createAuthRoutes(deps: Deps) {
   app.openapi(meRoute, async (c) => {
     const auth = c.get('auth');
     const user = await deps.auth.me(auth.id);
-    return c.json(
-      {
-        data: {
-          id: user.id,
-          name: user.name,
-          username: user.username,
-          role: user.role,
-          is_active: user.is_active,
-        },
-      },
-      200,
-    );
+    return c.json({ data: user }, 200);
   });
 
   const listUsersRoute = createRoute({
@@ -159,11 +149,12 @@ export function createAuthRoutes(deps: Deps) {
     path: '/users',
     tags: ['users'],
     summary: 'Daftar akun pengguna',
-    middleware: [authMiddleware, ownerOnly] as const,
+    middleware: [authMiddleware, usersView] as const,
     security,
     request: {
       query: paginationQuery.extend({
-        role: roleSchema.optional(),
+        role: z.string().trim().min(1).max(64).optional(),
+        role_id: z.string().uuid().optional(),
         is_active: z.enum(['true', 'false']).optional(),
         q: z.string().trim().max(100).optional(),
       }),
@@ -181,6 +172,7 @@ export function createAuthRoutes(deps: Deps) {
     const result = await deps.auth.listUsers(
       {
         role: query.role,
+        roleId: query.role_id,
         isActive: query.is_active === undefined ? undefined : query.is_active === 'true',
         q: query.q,
       },
@@ -196,8 +188,8 @@ export function createAuthRoutes(deps: Deps) {
     method: 'post',
     path: '/users',
     tags: ['users'],
-    summary: 'Buat akun owner/kasir baru',
-    middleware: [authMiddleware, ownerOnly] as const,
+    summary: 'Buat akun pengguna baru dengan peran yang dipilih',
+    middleware: [authMiddleware, usersCreate] as const,
     security,
     request: { body: { required: true, ...jsonContent(createUserSchema) } },
     responses: {
@@ -212,7 +204,7 @@ export function createAuthRoutes(deps: Deps) {
   app.openapi(createUserRoute, async (c) => {
     const input = c.req.valid('json');
     const actor = c.get('auth');
-    const user = await deps.auth.createUser(actor.id, input, { ipAddress: getClientIp(c, deps.config) });
+    const user = await deps.auth.createUser(actor, input, { ipAddress: getClientIp(c, deps.config) });
     return c.json({ data: user }, 201);
   });
 
@@ -221,7 +213,7 @@ export function createAuthRoutes(deps: Deps) {
     path: '/users/{id}',
     tags: ['users'],
     summary: 'Ubah akun pengguna',
-    middleware: [authMiddleware, ownerOnly] as const,
+    middleware: [authMiddleware, usersUpdate] as const,
     security,
     request: {
       params: z.object({ id: z.string().uuid() }),
@@ -240,7 +232,7 @@ export function createAuthRoutes(deps: Deps) {
     const { id } = c.req.valid('param');
     const input = c.req.valid('json');
     const actor = c.get('auth');
-    const user = await deps.auth.updateUser(actor.id, id, input, { ipAddress: getClientIp(c, deps.config) });
+    const user = await deps.auth.updateUser(actor, id, input, { ipAddress: getClientIp(c, deps.config) });
     return c.json({ data: user }, 200);
   });
 
