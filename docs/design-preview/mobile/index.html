@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoPOS — Mobile POS · Industrial-Minimal Preview</title>
+<meta name="description" content="Preview desain AutoPOS Mobile POS (Expo / React Native) — varian Industrial-Minimal untuk bengkel mobil: Light & Dark Mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root, [data-theme="light"] {
+    --bg: #F3F5F4;
+    --surface: #FFFFFF;
+    --surface-2: #ECF0EE;
+    --surface-3: #E2E8E5;
+    --border: #DCE3E0;
+    --border-strong: #BCC9C4;
+    --text: #0E1513;
+    --text-muted: #5B6B65;
+    --accent: #0F766E;
+    --accent-hover: #115E59;
+    --accent-soft: #E3F3F0;
+    --accent-contrast: #FFFFFF;
+    --accent-ring: rgba(15, 118, 110, 0.26);
+    --success: #166534;
+    --success-soft: #E7F5EB;
+    --warn: #B45309;
+    --warn-soft: #FDF3E1;
+    --warn-border: #F1D7A4;
+    --danger: #B91C1C;
+    --danger-hover: #991B1B;
+    --danger-soft: #FDECEC;
+    --danger-contrast: #FFFFFF;
+    --overlay: rgba(10, 18, 16, 0.48);
+    --shadow-card: 0 1px 2px rgba(12, 22, 19, 0.05);
+    --shadow-pop: 0 18px 44px rgba(12, 22, 19, 0.18);
+    --plate-bg: #0F1614;
+    --plate-text: #F2F6F4;
+    --plate-border: #2C3A35;
+    --device-bezel: #141D1A;
+    --login-motif: rgba(15, 118, 110, 0.16);
+  }
+  [data-theme="dark"] {
+    --bg: #0B1110;
+    --surface: #111A18;
+    --surface-2: #172320;
+    --surface-3: #1D2D29;
+    --border: #22312D;
+    --border-strong: #334742;
+    --text: #E7EEEB;
+    --text-muted: #8EA39C;
+    --accent: #2DD4BF;
+    --accent-hover: #5EEAD4;
+    --accent-soft: #0D2B27;
+    --accent-contrast: #04241F;
+    --accent-ring: rgba(45, 212, 191, 0.32);
+    --success: #4ADE80;
+    --success-soft: #0E2819;
+    --warn: #FBBF24;
+    --warn-soft: #2A2110;
+    --warn-border: #4A3A16;
+    --danger: #F87171;
+    --danger-hover: #FCA5A5;
+    --danger-soft: #2B1515;
+    --danger-contrast: #2A0808;
+    --overlay: rgba(0, 0, 0, 0.62);
+    --shadow-card: none;
+    --shadow-pop: 0 20px 50px rgba(0, 0, 0, 0.55);
+    --plate-bg: #1B2A26;
+    --plate-text: #F2F6F4;
+    --plate-border: #3B504A;
+    --device-bezel: #1E2B27;
+    --login-motif: rgba(45, 212, 191, 0.14);
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+    font-size: 14px; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  button, input, textarea { font-family: inherit; }
+  button { cursor: pointer; }
+  .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-muted); }
+  svg.lucide { width: 18px; height: 18px; stroke-width: 1.9; flex: none; }
+  svg.lucide.ic-sm { width: 15px; height: 15px; }
+  svg.lucide.ic-lg { width: 20px; height: 20px; }
+  svg.lucide.ic-xl { width: 24px; height: 24px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ============ Preview chrome ============ */
+  .chrome { position: sticky; top: 0; z-index: 100; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .chrome-inner { max-width: 1460px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .chrome-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .chrome-logo { width: 34px; height: 34px; border-radius: 10px; background: #0F1614; border: 1px solid #2C3A35; color: #2DD4BF; display: grid; place-items: center; flex: none; }
+  .chrome-brand strong { display: block; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+  .chrome-brand span { display: block; font-size: 11.5px; color: var(--text-muted); line-height: 1.3; }
+  .chrome-tabs { display: flex; gap: 3px; padding: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; flex-wrap: wrap; }
+  .chrome-tab { height: 34px; padding: 0 12px; border: 0; background: transparent; border-radius: 8px; color: var(--text-muted); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .chrome-tab:hover { color: var(--text); }
+  .chrome-tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(10, 20, 16, 0.1); }
+  .chrome-tab .tab-no { font-size: 10.5px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .chrome-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .chrome-note { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
+  .theme-switch { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
+  .theme-btn { height: 30px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text-muted); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+  .theme-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(10, 20, 16, 0.1); }
+  .stage { padding: 28px 20px 64px; display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .screen { display: none; width: 100%; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; }
+  .device { width: min(var(--dev-w), 100%); aspect-ratio: var(--dev-ratio); background: var(--bg); border: 10px solid var(--device-bezel); border-radius: var(--dev-radius); overflow: hidden; box-shadow: var(--shadow-pop); position: relative; }
+  .device-login { --dev-w: 430px; --dev-ratio: 430 / 932; --dev-radius: 48px; }
+  .device-kasir { --dev-w: 1366px; --dev-ratio: 1366 / 900; --dev-radius: 28px; }
+  .device-detail { --dev-w: 430px; --dev-ratio: 430 / 1120; --dev-radius: 48px; }
+  .device-nota { --dev-w: 430px; --dev-ratio: 430 / 1150; --dev-radius: 48px; }
+  .stat-note { font-size: 11px; font-weight: 500; }
+  .stage-caption { margin: 14px 0 0; max-width: 720px; text-align: center; font-size: 12.5px; color: var(--text-muted); line-height: 1.55; }
+  .stage-caption strong { color: var(--text); font-weight: 600; }
+
+  body.shot .chrome { display: none; }
+  body.shot .stage { padding: 0; display: block; }
+  body.shot .screen.active { display: block; }
+  body.shot .device { width: 100vw; height: 100vh; max-width: none; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
+  body.shot .stage-caption { display: none; }
+
+  /* ============ App shell ============ */
+  .app { position: relative; width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; display: flex; flex-direction: column; font-size: 14px; line-height: 1.45; }
+  .statusbar { height: 36px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--text); position: relative; z-index: 3; }
+  .statusbar .sb-right { display: inline-flex; align-items: center; gap: 6px; }
+  .statusbar svg.lucide { width: 14px; height: 14px; stroke-width: 2; }
+
+  /* ============ Controls ============ */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 11px; font-size: 14px; font-weight: 600; letter-spacing: -0.005em; border: 1px solid transparent; transition: background .15s ease, border-color .15s ease, color .15s ease, transform .08s ease; white-space: nowrap; }
+  .btn:active { transform: scale(0.99); }
+  .btn-primary { background: var(--accent); color: var(--accent-contrast); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface); border-color: var(--border); color: var(--text); }
+  .btn-secondary:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .btn-ghost { background: transparent; color: var(--text-muted); }
+  .btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+  .btn-danger { background: var(--danger); color: var(--danger-contrast); }
+  .btn-danger:hover { background: var(--danger-hover); }
+  .btn-lg { height: 52px; font-size: 15px; border-radius: 13px; }
+  .btn-sm { height: 36px; padding: 0 11px; font-size: 12.5px; border-radius: 9px; gap: 6px; }
+  .btn-block { width: 100%; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .icon-btn { width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border-radius: 11px; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); flex: none; transition: background .15s, color .15s, border-color .15s; }
+  .icon-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+  .link-btn { border: 0; background: transparent; color: var(--accent); font-size: 12.5px; font-weight: 600; padding: 4px 6px; border-radius: 7px; }
+  .link-btn:hover { background: var(--accent-soft); }
+
+  .input { width: 100%; height: 44px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); color: var(--text); padding: 0 12px; font-size: 14px; transition: border-color .15s, box-shadow .15s; }
+  .input::placeholder { color: var(--text-muted); }
+  .input:hover { border-color: var(--border-strong); }
+  .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+  .input-lg { height: 52px; font-size: 15px; border-radius: 13px; }
+  .input-wrap { position: relative; }
+  .input-wrap .lead-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+  .input-wrap .with-lead { padding-left: 40px; }
+  .input-wrap .with-trail { padding-right: 48px; }
+  .trail-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 10px; color: var(--text-muted); }
+  .trail-btn:hover { background: var(--surface-2); color: var(--text); }
+  .label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 7px; color: var(--text); }
+
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 23px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .badge .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+  .badge-success { background: var(--success-soft); color: var(--success); }
+  .badge-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); }
+  .badge-danger { background: var(--danger-soft); color: var(--danger); }
+  .badge-info { background: var(--accent-soft); color: var(--accent); }
+  .badge-muted { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+
+  .avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; flex: none; letter-spacing: 0.02em; }
+  .avatar-sm { width: 30px; height: 30px; border-radius: 9px; font-size: 11px; }
+  .avatar-lg { width: 44px; height: 44px; border-radius: 13px; font-size: 13px; }
+
+  .plate-inline { display: inline-flex; align-items: center; height: 21px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--plate-border); background: var(--plate-bg); color: var(--plate-text); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }
+
+  /* ============ 01 Login ============ */
+  .login-app { background: var(--bg); }
+  .login-motif { position: absolute; top: -46px; right: -74px; width: 300px; height: 300px; color: var(--login-motif); pointer-events: none; }
+  .login-motif-2 { position: absolute; bottom: -90px; left: -110px; width: 280px; height: 280px; color: var(--login-motif); opacity: .65; pointer-events: none; }
+  .login-wrap { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; padding: 18px 26px 22px; min-height: 0; }
+  .brand-lockup { display: inline-flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 42px; height: 42px; border-radius: 12px; background: #0F1614; border: 1px solid #2C3A35; color: #2DD4BF; display: grid; place-items: center; flex: none; box-shadow: 0 6px 16px rgba(8, 15, 13, 0.18); }
+  .brand-mark svg { width: 24px; height: 24px; }
+  .brand-word { font-size: 20px; font-weight: 700; letter-spacing: -0.03em; }
+  .brand-word span { font-weight: 500; color: var(--text-muted); }
+  .login-hero { margin-top: 58px; }
+  .login-eyebrow { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); font-size: 11.5px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.01em; }
+  .login-eyebrow svg.lucide { width: 13px; height: 13px; color: var(--accent); }
+  .login-hero h1 { margin: 16px 0 0; font-size: 30px; line-height: 1.12; font-weight: 700; letter-spacing: -0.035em; }
+  .login-hero p { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: var(--text-muted); max-width: 330px; }
+  .login-form { margin-top: 32px; }
+  .login-form .field + .field { margin-top: 16px; }
+  .login-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); font-weight: 500; cursor: pointer; }
+  .check input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+  .login-form .btn { margin-top: 20px; }
+  .login-note { margin-top: 18px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-muted); line-height: 1.4; }
+  .login-note svg.lucide { width: 15px; height: 15px; color: var(--accent); }
+  .login-foot { margin-top: auto; padding-top: 26px; text-align: center; }
+  .login-foot p { margin: 0; font-size: 12px; color: var(--text-muted); }
+  .login-foot .micro { margin-top: 6px; font-size: 10.5px; letter-spacing: 0.03em; }
+
+  /* ============ 01b Beranda Tablet ============ */
+  .device-home { --dev-w: 1366px; --dev-ratio: 1366 / 900; --dev-radius: 28px; }
+  .home-shell { flex: 1; min-height: 0; min-width: 0; display: flex; }
+  .home-main { flex: 1; min-width: 0; min-height: 0; padding: 16px 28px 14px; display: flex; flex-direction: column; gap: 13px; }
+  .home-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 15px; box-shadow: var(--shadow-card); }
+  .home-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.01em; }
+  .home-eyebrow svg.lucide { width: 14px; height: 14px; }
+  .home-head h1 { margin: 5px 0 0; font-size: 27px; line-height: 1.12; font-weight: 700; letter-spacing: -0.03em; }
+  .home-sub { margin: 6px 0 0; font-size: 12.5px; color: var(--text-muted); }
+  .home-head-right { display: flex; align-items: center; gap: 10px; flex: none; }
+  .kpi-grid { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 15px; padding: 13px 18px 12px; box-shadow: var(--shadow-card); }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .kpi-label { font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+  .kpi-icon { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--surface-2); color: var(--text-muted); flex: none; }
+  .kpi-icon.accent { background: var(--accent-soft); color: var(--accent); }
+  .kpi-icon.warn { background: var(--warn-soft); color: var(--warn); }
+  .kpi-value { margin: 7px 0 0; font-size: 28px; line-height: 1.12; font-weight: 700; letter-spacing: -0.03em; }
+  .kpi-unit { font-size: 12px; font-weight: 500; color: var(--text-muted); letter-spacing: 0; }
+  .kpi-foot { margin-top: 6px; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi-foot .sep { width: 3px; height: 3px; border-radius: 999px; background: var(--border-strong); flex: none; }
+  .home-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 16px; align-items: start; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 15px; box-shadow: var(--shadow-card); overflow: hidden; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px 11px; border-bottom: 1px solid var(--border); }
+  .panel-head h2 { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -0.015em; }
+  .panel-head .head-meta { font-size: 11.5px; color: var(--text-muted); }
+  .dtable { width: 100%; border-collapse: collapse; }
+  .dtable th { text-align: left; font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .dtable td { padding: 10px 10px; border-bottom: 1px solid var(--border); font-size: 12.5px; vertical-align: middle; }
+  .dtable th:first-child, .dtable td:first-child { padding-left: 16px; }
+  .dtable th:last-child, .dtable td:last-child { padding-right: 16px; }
+  .dtable tbody tr:last-child td { border-bottom: 0; }
+  .dtable tbody tr:hover { background: var(--surface-2); }
+  .dtable .right { text-align: right; }
+  .dt-invoice { display: block; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em; line-height: 1.3; white-space: nowrap; }
+  .dt-time { display: block; font-size: 10.5px; color: var(--text-muted); margin-top: 1px; }
+  .dt-cust { font-weight: 600; white-space: nowrap; }
+  .dt-vehicle { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .dt-model { font-size: 11px; color: var(--text-muted); }
+  .dt-total { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .home-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .home-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .quick-card { padding: 14px 16px 13px; }
+  .quick-card h2 { margin: 0 0 10px; font-size: 14.5px; font-weight: 700; letter-spacing: -0.015em; }
+  .btn-buka-kasir { width: 100%; height: 52px; border-radius: 12px; font-size: 15px; letter-spacing: -0.01em; margin-bottom: 8px; }
+  .quick-btn { width: 100%; display: flex; align-items: center; gap: 9px; height: 42px; padding: 0 11px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 600; text-align: left; transition: background .15s, border-color .15s; }
+  .quick-btn + .quick-btn { margin-top: 7px; }
+  .quick-btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .quick-btn svg.lucide { width: 16px; height: 16px; color: var(--text-muted); }
+  .quick-btn .trail { margin-left: auto; width: 14px; height: 14px; }
+  .restock-list { padding: 3px 12px 6px; }
+  .restock-row { display: flex; align-items: center; gap: 9px; padding: 8px 2px; border-bottom: 1px solid var(--border); }
+  .restock-row:last-child { border-bottom: 0; }
+  .restock-icon { width: 30px; height: 30px; border-radius: 9px; background: var(--surface-2); color: var(--text-muted); display: grid; place-items: center; flex: none; }
+  .restock-icon svg.lucide { width: 15px; height: 15px; }
+  .restock-info { min-width: 0; flex: 1; }
+  .restock-info strong { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .restock-info span { display: block; font-size: 10.5px; color: var(--text-muted); margin-top: 1px; }
+  .restock-row .badge { height: 21px; font-size: 10px; padding: 0 7px; }
+  .pay-breakdown { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 10px 14px 12px; }
+  .pay-tile { border-radius: 11px; background: var(--surface-2); padding: 8px 11px; min-width: 0; }
+  .pay-tile-top { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
+  .pay-tile-top svg.lucide { width: 14px; height: 14px; }
+  .pay-tile-amount { margin: 5px 0 0; font-size: 15px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.25; white-space: nowrap; }
+  .pay-tile-count { margin-top: 1px; font-size: 10.5px; color: var(--text-muted); }
+  .home-foot { flex: none; font-size: 10.5px; color: var(--text-muted); padding: 0 2px; }
+  .pos-head-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+  /* ============ 02 Kasir Tablet ============ */
+  .pos-app { flex-direction: column; }
+  .rail { width: 78px; flex: none; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; padding: 16px 0 14px; gap: 14px; }
+  .rail-brand { width: 40px; height: 40px; border-radius: 12px; background: #0F1614; border: 1px solid #2C3A35; color: #2DD4BF; display: grid; place-items: center; flex: none; }
+  .rail-brand svg { width: 22px; height: 22px; }
+  .rail-nav { display: flex; flex-direction: column; gap: 6px; width: 100%; align-items: center; margin-top: 6px; }
+  .rail-btn { width: 58px; min-height: 54px; border: 0; background: transparent; border-radius: 11px; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.01em; padding: 6px 2px; position: relative; }
+  .rail-btn:hover { background: var(--surface-2); color: var(--text); }
+  .rail-btn.active { background: var(--accent-soft); color: var(--accent); }
+  .rail-btn.active::before { content: ""; position: absolute; left: -10px; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+  .rail-foot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .rail-avatar { width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 11.5px; font-weight: 700; display: grid; place-items: center; }
+
+  .pos-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+  .pos-head { height: 68px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .pos-title h1 { margin: 0; font-size: 20px; line-height: 1.15; font-weight: 700; letter-spacing: -0.025em; }
+  .pos-title p { margin: 3px 0 0; font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+  .live-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .pos-head-right { display: flex; align-items: center; gap: 10px; }
+  .printer-state { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .printer-state svg.lucide { width: 15px; height: 15px; color: var(--accent); }
+  .printer-state .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--success); }
+
+  .pos-content { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 18px; padding: 18px 22px 20px 22px; overflow: hidden; }
+  .pos-catalog { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+  .customer-picker { flex: none; }
+  .customer-trigger { width: 100%; display: flex; align-items: center; gap: 11px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); color: var(--text); text-align: left; box-shadow: var(--shadow-card); transition: border-color .15s; }
+  .customer-trigger:hover { border-color: var(--border-strong); }
+  .customer-picker.open .customer-trigger { border-color: var(--accent); border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: 0 0 0 3px var(--accent-ring); }
+  .ct-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .ct-label { font-size: 10.5px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.01em; }
+  .ct-name { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
+  .ct-meta { display: flex; align-items: center; gap: 9px; font-size: 11.5px; color: var(--text-muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ct-action { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--accent); padding: 6px 8px; border-radius: 8px; flex: none; }
+
+  .customer-panel { border: 1px solid var(--accent); border-top: 0; border-radius: 0 0 13px 13px; background: var(--surface); padding: 12px; box-shadow: 0 14px 30px rgba(8, 16, 13, 0.12); }
+  .customer-picker:not(.open) .customer-panel { display: none; }
+  .customer-picker:not(.open) .customer-trigger { border-radius: 13px; }
+  .cust-hint { display: flex; justify-content: space-between; gap: 10px; margin: 8px 2px 7px; font-size: 11px; color: var(--text-muted); }
+  .cust-results { display: flex; flex-direction: column; gap: 6px; }
+  .cust-result { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 7px 9px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); transition: border-color .15s, background .15s; }
+  .cust-result:hover { border-color: var(--border-strong); background: var(--surface-2); }
+  .cust-result.selected { border-color: var(--accent); background: var(--accent-soft); }
+  .cr-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+  .cr-name { font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .cr-meta { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cust-result .cr-check { display: none; color: var(--accent); }
+  .cust-result.selected .cr-check { display: block; }
+  .cust-panel-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+  .catalog-toolbar { display: flex; align-items: center; gap: 10px; margin-top: 13px; flex: none; }
+  .catalog-search { flex: 1; min-width: 0; }
+  .catalog-search .input { height: 42px; background: var(--surface); }
+  .tabs { display: inline-flex; padding: 3px; gap: 2px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border); flex: none; }
+  .tab { height: 34px; padding: 0 13px; border-radius: 8px; border: 0; background: transparent; color: var(--text-muted); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .tab:hover { color: var(--text); }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(10, 20, 16, 0.1); }
+  .tab .count { font-size: 10.5px; font-weight: 700; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; }
+  .tab.active .count { background: var(--accent-soft); color: var(--accent); }
+
+  .item-grid { flex: 1; min-height: 0; margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: min-content; gap: 11px; overflow: hidden; align-content: start; }
+  .item-card { border: 1px solid var(--border); border-radius: 13px; background: var(--surface); padding: 11px 12px 10px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; min-height: 104px; transition: border-color .15s, box-shadow .15s; }
+  .item-card:hover { border-color: var(--border-strong); }
+  .item-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 22px; }
+  .item-type { font-size: 10.5px; font-weight: 700; letter-spacing: 0.035em; text-transform: uppercase; color: var(--text-muted); }
+  .item-card[data-type="service"] .item-type { color: var(--accent); }
+  .item-stock { font-size: 10.5px; color: var(--text-muted); }
+  .item-name { margin: 6px 0 0; font-size: 13.5px; font-weight: 600; line-height: 1.3; letter-spacing: -0.005em; flex: 1; }
+  .item-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; }
+  .item-price { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+  .add-btn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; flex: none; transition: background .15s, color .15s; }
+  .add-btn:hover { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+  .add-btn svg.lucide { width: 17px; height: 17px; stroke-width: 2.2; }
+  .item-empty { grid-column: 1 / -1; border: 1px dashed var(--border-strong); border-radius: 13px; padding: 26px 16px; text-align: center; font-size: 13px; color: var(--text-muted); background: var(--surface-2); }
+
+  .cart { min-height: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 15px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; overflow: hidden; }
+  .cart-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px 11px; border-bottom: 1px solid var(--border); }
+  .cart-head h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.015em; }
+  .cart-head .count-pill { font-size: 11px; font-weight: 600; color: var(--text-muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; }
+  .clear-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 7px; border: 0; border-radius: 8px; background: transparent; color: var(--danger); font-size: 11.5px; font-weight: 600; }
+  .clear-btn:hover { background: var(--danger-soft); }
+  .clear-btn svg.lucide { width: 14px; height: 14px; }
+  .cart-cols { display: grid; grid-template-columns: minmax(0, 1fr) 88px 86px; gap: 8px; padding: 8px 14px 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); }
+  .cart-cols span:nth-child(2), .cart-cols span:nth-child(3) { text-align: right; }
+  .cart-lines { flex: 1; min-height: 0; overflow: hidden; padding: 0 14px 4px; display: flex; flex-direction: column; }
+  .cart-line { padding: 8px 0 7px; border-top: 1px solid var(--border); }
+  .cart-line:first-child { border-top: 0; }
+  .cl-main { display: grid; grid-template-columns: minmax(0, 1fr) 86px; gap: 8px; align-items: start; }
+  .cl-info { min-width: 0; }
+  .cl-name { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+  .cl-type { display: inline-block; margin-top: 2px; font-size: 10.5px; color: var(--text-muted); }
+  .cl-total { text-align: right; font-size: 12.5px; font-weight: 700; padding-top: 1px; }
+  .cl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; }
+  .stepper { display: inline-flex; align-items: center; height: 30px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); overflow: hidden; }
+  .step-btn { width: 29px; height: 28px; border: 0; background: transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; }
+  .step-btn:hover { background: var(--surface-2); color: var(--text); }
+  .step-btn svg.lucide { width: 13px; height: 13px; stroke-width: 2.2; }
+  .stepper .qty { width: 30px; text-align: center; font-size: 12.5px; font-weight: 700; }
+  .del-btn { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; color: var(--danger); font-size: 11px; font-weight: 600; }
+  .del-btn:hover { background: var(--danger-soft); }
+  .del-btn svg.lucide { width: 13px; height: 13px; }
+  .cart-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 22px 12px; text-align: center; color: var(--text-muted); font-size: 12px; }
+  .cart-empty svg.lucide { width: 26px; height: 26px; color: var(--border-strong); }
+  .cart-note { flex: none; padding: 8px 14px 9px; border-top: 1px solid var(--border); }
+  .cart-note label { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; margin-bottom: 4px; }
+  .cart-note label span { font-weight: 400; color: var(--text-muted); }
+  .cart-note textarea { width: 100%; height: 42px; resize: none; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font-size: 11.5px; line-height: 1.4; padding: 5px 8px; }
+  .cart-note textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+  .cart-summary { flex: none; padding: 8px 14px 9px; border-top: 1px solid var(--border); background: var(--surface); }
+  .sum-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; font-size: 12.5px; color: var(--text-muted); }
+  .sum-row > span:last-child, .sum-row .discount-box { color: var(--text); }
+  .sum-row .sum-val { font-weight: 600; }
+  .discount-box { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 7px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); width: 118px; }
+  .discount-box span { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+  .discount-box input { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--text); font-size: 12px; font-weight: 600; text-align: left; outline: none; font-variant-numeric: tabular-nums; padding: 0; }
+  .discount-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+  .sum-row.total { margin-top: 5px; padding-top: 8px; border-top: 1px dashed var(--border-strong); min-height: 38px; color: var(--text); font-weight: 700; }
+  .sum-row.total .sum-val { font-size: 20px; letter-spacing: -0.025em; font-weight: 700; }
+  .cart-pay { flex: none; padding: 9px 14px 12px; border-top: 1px solid var(--border); background: var(--surface); }
+  .pay-label { font-size: 11.5px; font-weight: 600; margin-bottom: 6px; }
+  .pay-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 9px; }
+  .pay-opt { height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--text-muted); font-size: 11.5px; font-weight: 600; }
+  .pay-opt.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(10, 20, 16, 0.1); }
+  .cart-pay .btn { height: 46px; border-radius: 12px; font-size: 14px; }
+
+  /* ============ 03 Pelanggan & Kendaraan ============ */
+  .detail-app { padding-bottom: 0; }
+  .topnav { height: 58px; flex: none; display: flex; align-items: center; gap: 11px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); position: relative; z-index: 3; }
+  .home-topnav { padding: 0 28px 0 106px; }
+  .topnav-title { min-width: 0; flex: 1; }
+  .topnav-title h1 { margin: 0; font-size: 16.5px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+  .topnav-title p { margin: 1px 0 0; font-size: 11px; color: var(--text-muted); }
+  .detail-body { flex: 1; min-height: 0; overflow: hidden; padding: 6px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .vehicle-hero { flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; box-shadow: var(--shadow-card); position: relative; overflow: hidden; }
+  .vehicle-hero::after { content: ""; position: absolute; right: -36px; top: -36px; width: 130px; height: 130px; border-radius: 999px; border: 1px solid var(--border); opacity: .7; pointer-events: none; }
+  .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; position: relative; z-index: 1; }
+  .plate-hero { display: inline-flex; align-items: center; justify-content: center; min-width: 208px; padding: 9px 16px 8px; border-radius: 9px; background: var(--plate-bg); border: 1px solid var(--plate-border); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.07), 0 8px 18px rgba(5, 10, 8, 0.22); position: relative; }
+  .plate-hero::before, .plate-hero::after { content: ""; position: absolute; left: 8px; right: 8px; height: 1px; background: rgba(255, 255, 255, 0.14); }
+  .plate-hero::before { top: 4px; }
+  .plate-hero::after { bottom: 4px; }
+  .plate-hero span { font-family: "JetBrains Mono", monospace; font-size: 23px; font-weight: 700; letter-spacing: 0.07em; color: var(--plate-text); line-height: 1.2; white-space: nowrap; }
+  .vehicle-name { margin: 11px 0 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+  .vehicle-meta { margin-top: 5px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; font-size: 11.5px; color: var(--text-muted); }
+  .vm-item { display: inline-flex; align-items: center; gap: 5px; }
+  .vm-item svg.lucide { width: 13px; height: 13px; }
+  .color-dot { width: 9px; height: 9px; border-radius: 999px; background: #A7B0B4; border: 1px solid var(--border-strong); }
+  .owner-row { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 9px; }
+  .owner-info { min-width: 0; flex: 1; }
+  .owner-info p { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+  .owner-info span { font-size: 11px; color: var(--text-muted); }
+  .stat-grid { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 9px 11px; box-shadow: var(--shadow-card); }
+  .stat-label { display: block; font-size: 11px; font-weight: 500; color: var(--text-muted); }
+  .stat-val { display: block; margin-top: 2px; font-size: 15px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.25; }
+  .cta-vehicle { flex: none; height: 48px; border-radius: 12px; font-size: 13.5px; }
+  .section-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; padding: 2px 1px 0; }
+  .section-head h2 { margin: 0; font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .section-head span { font-size: 11px; color: var(--text-muted); }
+  .history-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+  .hist-card { flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 9px 11px; box-shadow: var(--shadow-card); }
+  .hist-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .hist-date { min-width: 0; }
+  .hist-date strong { display: block; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+  .hist-date span { display: block; font-size: 10px; color: var(--text-muted); letter-spacing: 0.02em; margin-top: 1px; }
+  .hist-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+  .hist-right .badge { height: 20px; font-size: 10px; padding: 0 7px; }
+  .hist-total { font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .hist-meta { margin: 5px 0 0; font-size: 10.5px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 2px 8px; }
+  .hist-items { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 3px; }
+  .hist-items p { margin: 0; font-size: 11px; line-height: 1.35; color: var(--text); display: flex; gap: 6px; align-items: baseline; }
+  .type-tag { flex: none; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; line-height: 14px; }
+  .type-tag.service { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+  .hist-card.voided { background: var(--surface-2); border-style: dashed; }
+  .hist-card.voided .hist-total { text-decoration: line-through; color: var(--text-muted); }
+  .hist-card.voided .hist-items p { color: var(--text-muted); }
+  .void-reason { margin: 6px 0 0; display: flex; align-items: flex-start; gap: 5px; font-size: 10.5px; line-height: 1.35; color: var(--danger); background: var(--danger-soft); border-radius: 7px; padding: 4px 7px; }
+  .void-reason svg.lucide { width: 12px; height: 12px; margin-top: 1px; }
+  .bottomnav { flex: none; height: 64px; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); padding: 5px 8px 7px; }
+  .bnav-item { border: 0; background: transparent; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10px; font-weight: 600; border-radius: 10px; }
+  .bnav-item svg.lucide { width: 19px; height: 19px; }
+  .bnav-item.active { color: var(--accent); background: var(--accent-soft); }
+
+  /* ============ 04 Nota & Printer ============ */
+  .nota-app { background: var(--bg); }
+  .nota-body { flex: 1; min-height: 0; overflow: hidden; padding: 2px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .paid-banner { flex: none; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 13px; background: var(--success-soft); border: 1px solid transparent; }
+  [data-theme="dark"] .paid-banner { border-color: #1D4B31; }
+  .paid-icon { width: 34px; height: 34px; border-radius: 10px; background: var(--surface); color: var(--success); display: grid; place-items: center; flex: none; }
+  .paid-text { min-width: 0; flex: 1; }
+  .paid-text strong { display: block; font-size: 12.5px; font-weight: 700; color: var(--text); line-height: 1.3; }
+  .paid-text span { display: block; font-size: 10.5px; color: var(--text-muted); }
+  .paid-amount { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: var(--success); flex: none; }
+  .paper-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 1px; }
+  .paper-head h2 { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: -0.005em; }
+  .size-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); }
+  .size-opt { height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 600; }
+  .size-opt.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(10, 20, 16, 0.1); }
+  .paper-stage { flex: none; border: 1px solid var(--border); border-radius: 15px; padding: 16px 12px 22px; display: flex; justify-content: center; overflow: hidden; background-color: var(--surface-2); background-image: repeating-linear-gradient(90deg, transparent 0 22px, rgba(14, 21, 19, 0.035) 22px 23px); }
+  [data-theme="dark"] .paper-stage { background-image: repeating-linear-gradient(90deg, transparent 0 22px, rgba(255, 255, 255, 0.025) 22px 23px); }
+  .receipt-paper { width: 302px; max-width: 100%; background: #FFFFFF; color: #131917; padding: 14px 14px 18px; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10.5px; line-height: 1.5; box-shadow: 0 10px 26px rgba(5, 10, 8, 0.22); position: relative; border-radius: 2px 2px 0 0; transition: width .2s ease, font-size .2s ease; }
+  .receipt-paper::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 7px; background: linear-gradient(-45deg, #FFFFFF 5px, transparent 0), linear-gradient(45deg, #FFFFFF 5px, transparent 0); background-size: 10px 10px; background-repeat: repeat-x; background-position: left bottom; }
+  .receipt-paper.size-58 { width: 222px; font-size: 9px; padding: 11px 10px 15px; }
+  .rcpt-head { text-align: center; }
+  .rcpt-head .rcpt-shop { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: 0.05em; }
+  .size-58 .rcpt-head .rcpt-shop { font-size: 10.5px; }
+  .rcpt-head p { margin: 0; }
+  .rcpt-rule { border-top: 1px dashed #9AA39E; margin: 7px 0; }
+  .rcpt-row { display: flex; justify-content: space-between; gap: 8px; }
+  .rcpt-row > span:first-child { flex: none; }
+  .rcpt-row > span:last-child { text-align: right; }
+  .rcpt-cols { display: flex; justify-content: space-between; font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #5A655F; margin-bottom: 2px; }
+  .rcpt-item { margin-top: 3px; }
+  .rcpt-item-name { font-weight: 600; }
+  .rcpt-item-calc { display: flex; justify-content: space-between; gap: 8px; padding-left: 8px; color: #3A443F; }
+  .rcpt-total { font-weight: 700; font-size: 12.5px; margin-top: 1px; }
+  .size-58 .rcpt-total { font-size: 10.5px; }
+  .rcpt-note span { display: block; font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5A655F; }
+  .rcpt-note p { margin: 1px 0 0; }
+  .rcpt-foot { text-align: center; }
+  .rcpt-foot p { margin: 0; }
+  .rcpt-foot .rcpt-ts { margin-top: 5px; font-size: 8.5px; color: #5A655F; }
+  .printer-card { flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: 15px; padding: 11px 12px 12px; box-shadow: var(--shadow-card); }
+  .pc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pc-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .pc-icon { width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
+  .pc-title h2 { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+  .pc-title p { margin: 1px 0 0; font-size: 10.5px; color: var(--text-muted); }
+  .device-row { display: flex; align-items: center; gap: 9px; margin-top: 9px; padding: 8px 9px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-2); }
+  .device-icon { width: 32px; height: 32px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border); color: var(--accent); display: grid; place-items: center; flex: none; }
+  .device-info { min-width: 0; flex: 1; }
+  .device-info p { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.3; }
+  .device-info span { display: block; font-size: 10px; color: var(--text-muted); margin-top: 1px; }
+  .switch-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; font-size: 12px; font-weight: 500; }
+  .switch { width: 38px; height: 22px; border-radius: 999px; background: var(--border-strong); position: relative; flex: none; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform .15s; }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { transform: translateX(16px); }
+  .pc-actions { display: grid; grid-template-columns: 1.15fr 1fr; gap: 8px; margin-top: 10px; }
+  .pc-actions .btn { height: 44px; border-radius: 11px; font-size: 13px; }
+  .nota-foot-note { flex: none; text-align: center; font-size: 10.5px; color: var(--text-muted); padding-top: 1px; }
+
+  /* ============ Toast ============ */
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 16px); z-index: 300; display: inline-flex; align-items: center; gap: 8px; padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-pop); font-size: 12.5px; font-weight: 500; color: var(--text); opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; max-width: calc(100vw - 32px); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast svg.lucide { width: 15px; height: 15px; color: var(--accent); }
+  body.shot .toast { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= PREVIEW CHROME ================= -->
+<div class="chrome">
+  <div class="chrome-inner">
+    <div class="chrome-brand">
+      <span class="chrome-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" width="20" height="20">
+          <path d="M12 2.4 20.8 7.4v9.2L12 21.6 3.2 16.6V7.4L12 2.4Z"/>
+          <circle cx="12" cy="12" r="3.7"/>
+          <circle cx="12" cy="12" r="1.05" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <div>
+        <strong>AutoPOS Mobile POS</strong>
+        <span>Varian Industrial-Minimal · Checkpoint 1 · Revisi 1</span>
+      </div>
+    </div>
+    <div class="chrome-tabs" role="tablist" aria-label="Pilih layar preview">
+      <button type="button" class="chrome-tab" role="tab" aria-selected="false" data-preview="login"><i data-lucide="log-in" class="ic-sm"></i>Login</button>
+      <button type="button" class="chrome-tab active" role="tab" aria-selected="true" data-preview="beranda"><i data-lucide="house" class="ic-sm"></i>Beranda</button>
+      <button type="button" class="chrome-tab" role="tab" aria-selected="false" data-preview="kasir"><i data-lucide="scan-line" class="ic-sm"></i>Kasir</button>
+      <button type="button" class="chrome-tab" role="tab" aria-selected="false" data-preview="kendaraan"><i data-lucide="users" class="ic-sm"></i>Pelanggan &amp; Kendaraan</button>
+      <button type="button" class="chrome-tab" role="tab" aria-selected="false" data-preview="nota"><i data-lucide="printer" class="ic-sm"></i>Nota &amp; Printer</button>
+    </div>
+    <div class="chrome-right">
+      <span class="chrome-note">Aksen Teal · Grafit · Amber</span>
+      <div class="theme-switch" role="group" aria-label="Mode tema">
+        <button type="button" class="theme-btn active" data-theme-btn="light" aria-pressed="true"><i data-lucide="sun" class="ic-sm"></i>Light</button>
+        <button type="button" class="theme-btn" data-theme-btn="dark" aria-pressed="false"><i data-lucide="moon" class="ic-sm"></i>Dark</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main class="stage" id="stage">
+
+  <!-- ================= 01b BERANDA TABLET ================= -->
+  <section class="screen active" data-screen="beranda" aria-label="Beranda Tablet">
+    <div class="device device-home">
+      <div class="app home-app">
+        <div class="statusbar">
+          <span class="num mono">14:32</span>
+          <span class="sb-right" aria-hidden="true"><i data-lucide="signal" class="ic-sm"></i><i data-lucide="wifi" class="ic-sm"></i><i data-lucide="battery-full" class="ic-sm"></i></span>
+        </div>
+        <header class="topnav home-topnav">
+          <div class="topnav-title">
+            <h1>Beranda</h1>
+            <p>Ringkasan operasional Bengkel Maju Jaya</p>
+          </div>
+          <button type="button" class="icon-btn" aria-label="Muat ulang ringkasan" data-toast="Ringkasan berhasil dimuat ulang."><i data-lucide="refresh-cw"></i></button>
+        </header>
+        <div class="home-shell">
+          <aside class="rail" aria-label="Navigasi utama">
+            <span class="rail-brand" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+                <path d="M12 2.4 20.8 7.4v9.2L12 21.6 3.2 16.6V7.4L12 2.4Z"/>
+                <circle cx="12" cy="12" r="3.7"/>
+                <circle cx="12" cy="12" r="1.05" fill="currentColor" stroke="none"/>
+              </svg>
+            </span>
+            <nav class="rail-nav" aria-label="Menu utama">
+              <button type="button" class="rail-btn active" aria-current="page"><i data-lucide="house"></i>Beranda</button>
+              <button type="button" class="rail-btn" data-jump="kendaraan"><i data-lucide="users"></i>Pelanggan</button>
+              <button type="button" class="rail-btn" data-toast="Riwayat transaksi lengkap tersedia di layar Riwayat."><i data-lucide="history"></i>Riwayat</button>
+              <button type="button" class="rail-btn" data-toast="Layar Akun &amp; pengaturan bengkel."><i data-lucide="user-round"></i>Akun</button>
+            </nav>
+            <div class="rail-foot">
+              <button type="button" class="rail-avatar" aria-label="Profil Rina Marlina">RM</button>
+            </div>
+          </aside>
+
+          <div class="home-main">
+            <section class="home-head" aria-label="Sapaan dan status printer">
+              <div>
+                <span class="home-eyebrow"><i data-lucide="calendar-days"></i>Minggu, 27 Des 2026 · 14:32 WIB</span>
+                <h1>Selamat Siang, Rina</h1>
+                <p class="home-sub">Ringkasan operasional Bengkel Maju Jaya hari ini.</p>
+              </div>
+              <div class="home-head-right">
+                <span class="printer-state" title="Printer thermal Bluetooth terhubung"><span class="dot" aria-hidden="true"></span><i data-lucide="printer"></i>Printer Terhubung</span>
+              </div>
+            </section>
+
+            <section class="kpi-grid" aria-label="Ringkasan Hari Ini">
+              <article class="kpi-card">
+                <div class="kpi-top"><span class="kpi-label">Omzet Hari Ini</span><span class="kpi-icon accent" aria-hidden="true"><i data-lucide="wallet"></i></span></div>
+                <p class="kpi-value num">Rp 1.505.000</p>
+                <div class="kpi-foot"><span>4 transaksi selesai</span><span class="sep" aria-hidden="true"></span><span>sejak 00:00</span></div>
+              </article>
+              <article class="kpi-card">
+                <div class="kpi-top"><span class="kpi-label">Transaksi Hari Ini</span><span class="kpi-icon" aria-hidden="true"><i data-lucide="receipt-text"></i></span></div>
+                <p class="kpi-value num">4</p>
+                <div class="kpi-foot"><span>Semua lunas</span><span class="sep" aria-hidden="true"></span><span>0 dibatalkan</span></div>
+              </article>
+              <article class="kpi-card">
+                <div class="kpi-top"><span class="kpi-label">Stok Sparepart Menipis</span><span class="kpi-icon warn" aria-hidden="true"><i data-lucide="triangle-alert"></i></span></div>
+                <p class="kpi-value num">2 <span class="kpi-unit">item</span></p>
+                <div class="kpi-foot"><span>Kampas Rem Depan</span><span class="sep" aria-hidden="true"></span><span>Busi Iridium</span></div>
+              </article>
+            </section>
+
+            <div class="home-grid">
+              <div class="home-col">
+              <section class="panel" aria-label="Transaksi terbaru">
+                <div class="panel-head">
+                  <h2>Transaksi Terbaru</h2>
+                  <button type="button" class="link-btn" data-toast="Membuka seluruh riwayat transaksi.">Lihat Semua</button>
+                </div>
+                <table class="dtable">
+                  <thead>
+                    <tr>
+                      <th scope="col">No. Nota</th>
+                      <th scope="col">Pelanggan</th>
+                      <th scope="col">Kendaraan</th>
+                      <th scope="col">Metode</th>
+                      <th scope="col" class="right">Total</th>
+                      <th scope="col" class="right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><span class="dt-invoice">INV-20261227-018</span><span class="dt-time">14:32 WIB</span></td>
+                      <td><span class="dt-cust">Budi Santoso</span></td>
+                      <td><div class="dt-vehicle"><span class="plate-inline mono">B 1234 KJT</span><span class="dt-model">Toyota Avanza 2019</span></div></td>
+                      <td>Tunai</td>
+                      <td class="dt-total">Rp 280.000</td>
+                      <td class="right"><span class="badge badge-success">Lunas</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="dt-invoice">INV-20261227-017</span><span class="dt-time">13:05 WIB</span></td>
+                      <td><span class="dt-cust">Siti Rahma</span></td>
+                      <td><div class="dt-vehicle"><span class="plate-inline mono">D 8890 XYZ</span><span class="dt-model">Honda Brio 2020</span></div></td>
+                      <td>QRIS</td>
+                      <td class="dt-total">Rp 420.000</td>
+                      <td class="right"><span class="badge badge-success">Lunas</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="dt-invoice">INV-20261227-016</span><span class="dt-time">11:20 WIB</span></td>
+                      <td><span class="dt-cust">Rudi Hartono</span></td>
+                      <td><div class="dt-vehicle"><span class="plate-inline mono">F 2109 KL</span><span class="dt-model">Toyota Fortuner 2018</span></div></td>
+                      <td>Transfer</td>
+                      <td class="dt-total">Rp 620.000</td>
+                      <td class="right"><span class="badge badge-success">Lunas</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="dt-invoice">INV-20261227-015</span><span class="dt-time">10:02 WIB</span></td>
+                      <td><span class="dt-cust">Agus Pratama</span></td>
+                      <td><div class="dt-vehicle"><span class="plate-inline mono">B 4521 FGH</span><span class="dt-model">Mitsubishi Xpander 2022</span></div></td>
+                      <td>Tunai</td>
+                      <td class="dt-total">Rp 185.000</td>
+                      <td class="right"><span class="badge badge-success">Lunas</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+
+              <section class="panel pay-card" aria-label="Metode pembayaran hari ini">
+                <div class="panel-head">
+                  <h2>Metode Pembayaran Hari Ini</h2>
+                  <span class="head-meta">Total Rp 1.505.000</span>
+                </div>
+                <div class="pay-breakdown">
+                  <div class="pay-tile">
+                    <div class="pay-tile-top"><i data-lucide="banknote"></i>Tunai</div>
+                    <p class="pay-tile-amount num">Rp 465.000</p>
+                    <div class="pay-tile-count">2 transaksi</div>
+                  </div>
+                  <div class="pay-tile">
+                    <div class="pay-tile-top"><i data-lucide="qr-code"></i>QRIS</div>
+                    <p class="pay-tile-amount num">Rp 420.000</p>
+                    <div class="pay-tile-count">1 transaksi</div>
+                  </div>
+                  <div class="pay-tile">
+                    <div class="pay-tile-top"><i data-lucide="landmark"></i>Transfer</div>
+                    <p class="pay-tile-amount num">Rp 620.000</p>
+                    <div class="pay-tile-count">1 transaksi</div>
+                  </div>
+                  <div class="pay-tile">
+                    <div class="pay-tile-top"><i data-lucide="credit-card"></i>Kartu</div>
+                    <p class="pay-tile-amount num">Rp 0</p>
+                    <div class="pay-tile-count">0 transaksi</div>
+                  </div>
+                </div>
+              </section>
+              </div>
+
+              <div class="home-side">
+                <section class="panel quick-card" aria-label="Aksi cepat">
+                  <h2>Aksi Cepat</h2>
+                  <button type="button" class="btn btn-primary btn-buka-kasir" data-jump="kasir"><i data-lucide="shopping-cart"></i>Buka Kasir<i data-lucide="arrow-right"></i></button>
+                  <button type="button" class="quick-btn" data-toast="Form Tambah Pelanggan Baru."><i data-lucide="user-plus"></i>Tambah Pelanggan Baru<i data-lucide="chevron-right" class="trail"></i></button>
+                  <button type="button" class="quick-btn" data-jump="kendaraan"><i data-lucide="car"></i>Cari Kendaraan / Plat Nomor<i data-lucide="chevron-right" class="trail"></i></button>
+                </section>
+
+                <section class="panel restock-card" aria-label="Stok perlu restock">
+                  <div class="panel-head">
+                    <h2>Stok Perlu Restock</h2>
+                    <span class="head-meta">2 item</span>
+                  </div>
+                  <div class="restock-list">
+                    <div class="restock-row">
+                      <span class="restock-icon" aria-hidden="true"><i data-lucide="package"></i></span>
+                      <div class="restock-info"><strong>Kampas Rem Depan</strong><span>Sparepart · Stok tersisa 6</span></div>
+                      <span class="badge badge-warn">Sisa 6</span>
+                    </div>
+                    <div class="restock-row">
+                      <span class="restock-icon" aria-hidden="true"><i data-lucide="package"></i></span>
+                      <div class="restock-info"><strong>Busi Iridium</strong><span>Sparepart · Stok tersisa 4</span></div>
+                      <span class="badge badge-warn">Sisa 4</span>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+            <p class="home-foot">Data per 14:32 WIB · Zona waktu Asia/Jakarta</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="stage-caption"><strong>Beranda (Tablet).</strong> Topbar seragam (judul <em>Beranda</em> + subjudul bengkel), card sapaan berisi tanggal, <em>Selamat Siang, Rina</em>, dan badge <em>Printer Terhubung</em> yang rata tengah, tiga KPI ringkas, daftar transaksi terbaru dengan header <em>UPPERCASE</em>, aksi cepat <strong>Buka Kasir</strong>, serta rail navigasi <em>Beranda | Pelanggan | Riwayat | Akun</em>.</p>
+  </section>
+
+  <!-- ================= 01 LOGIN MOBILE ================= -->
+  <section class="screen" data-screen="login" aria-label="Login Mobile">
+    <div class="device device-login">
+      <div class="app login-app">
+        <svg class="login-motif" viewBox="0 0 300 300" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+          <circle cx="150" cy="150" r="118"/>
+          <circle cx="150" cy="150" r="92" stroke-dasharray="2 8"/>
+          <circle cx="150" cy="150" r="66"/>
+          <path d="M150 32v22M150 246v22M32 150h22M246 150h22"/>
+          <path d="M150 84 207.2 117v66L150 216 92.8 183v-66L150 84Z"/>
+          <path d="M150 126a24 24 0 1 0 24 24"/>
+          <path d="M150 126v24h24"/>
+        </svg>
+        <svg class="login-motif-2" viewBox="0 0 280 280" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+          <circle cx="140" cy="140" r="110"/>
+          <circle cx="140" cy="140" r="80" stroke-dasharray="4 10"/>
+          <path d="M140 30v20M140 230v20M30 140h20M230 140h20"/>
+        </svg>
+        <div class="statusbar">
+          <span class="num mono">14:32</span>
+          <span class="sb-right" aria-hidden="true"><i data-lucide="signal" class="ic-sm"></i><i data-lucide="wifi" class="ic-sm"></i><i data-lucide="battery-full" class="ic-sm"></i></span>
+        </div>
+        <div class="login-wrap">
+          <div class="brand-lockup">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+                <path d="M12 2.4 20.8 7.4v9.2L12 21.6 3.2 16.6V7.4L12 2.4Z"/>
+                <circle cx="12" cy="12" r="3.7"/>
+                <circle cx="12" cy="12" r="1.05" fill="currentColor" stroke="none"/>
+              </svg>
+            </span>
+            <span class="brand-word">Auto<span>POS</span></span>
+          </div>
+
+          <div class="login-hero">
+            <span class="login-eyebrow"><i data-lucide="wrench" class="ic-sm"></i>Mobile POS Bengkel</span>
+            <h1>Masuk ke Kasir</h1>
+            <p>Proses servis, sparepart, dan nota thermal lebih cepat langsung dari meja kasir.</p>
+          </div>
+
+          <form class="login-form" id="login-form" action="#" method="post">
+            <div class="field">
+              <label class="label" for="login-user">Username</label>
+              <div class="input-wrap">
+                <i data-lucide="user-round" class="lead-icon"></i>
+                <input class="input input-lg with-lead" id="login-user" name="username" type="text" value="rina.kasir" autocomplete="username" spellcheck="false">
+              </div>
+            </div>
+            <div class="field">
+              <label class="label" for="login-pass">Kata Sandi</label>
+              <div class="input-wrap">
+                <i data-lucide="lock-keyhole" class="lead-icon"></i>
+                <input class="input input-lg with-lead with-trail" id="login-pass" name="password" type="password" value="kasir2026" autocomplete="current-password">
+                <button type="button" class="trail-btn" id="toggle-pass" aria-label="Tampilkan kata sandi" aria-pressed="false"><i data-lucide="eye"></i></button>
+              </div>
+            </div>
+            <div class="login-row">
+              <label class="check"><input type="checkbox" checked> Ingat Perangkat Ini</label>
+              <button type="button" class="link-btn" data-toast="Hubungi Owner/Admin bengkel untuk mengatur ulang kata sandi.">Lupa Kata Sandi?</button>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg btn-block"><i data-lucide="log-in"></i>Masuk</button>
+          </form>
+
+          <div class="login-note">
+            <i data-lucide="shield-check"></i>
+            <span>Akses terenkripsi · Sesi tersimpan aman di perangkat ini</span>
+          </div>
+
+          <div class="login-foot">
+            <p>Butuh akses? Hubungi Owner/Admin bengkel Anda.</p>
+            <p class="micro">AutoPOS · Mobile POS v1.0</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="stage-caption"><strong>01 Login Mobile.</strong> Brand otomotif white-label dengan satu logo lockup, field 52 px, dan aksen <em>Electric Teal</em>. Coba tombol mata untuk menampilkan kata sandi lalu tekan <em>Masuk</em> → Beranda.</p>
+  </section>
+
+  <!-- ================= 02 KASIR TABLET ================= -->
+  <section class="screen" data-screen="kasir" aria-label="Kasir Tablet">
+    <div class="device device-kasir">
+      <div class="app pos-app">
+        <div class="pos-main">
+          <header class="pos-head">
+            <div class="pos-head-left">
+              <button type="button" class="icon-btn" aria-label="Kembali ke Beranda" data-jump="beranda"><i data-lucide="arrow-left"></i></button>
+              <div class="pos-title">
+                <h1>Kasir</h1>
+                <p><span class="live-dot" aria-hidden="true"></span>Rina Marlina · 27 Des 2026</p>
+              </div>
+            </div>
+            <div class="pos-head-right">
+              <span class="printer-state" title="Printer thermal Bluetooth terhubung"><span class="dot" aria-hidden="true"></span><i data-lucide="printer"></i>Printer Terhubung</span>
+              <button type="button" class="icon-btn" aria-label="Lihat riwayat transaksi" data-toast="Riwayat transaksi terbaru."><i data-lucide="history"></i></button>
+            </div>
+          </header>
+
+          <div class="pos-content">
+            <section class="pos-catalog" aria-label="Katalog jasa dan sparepart">
+              <!-- Searchable customer / plate picker -->
+              <div class="customer-picker open" id="customer-picker">
+                <button type="button" class="customer-trigger" id="customer-trigger" aria-expanded="true" aria-controls="customer-panel">
+                  <span class="avatar avatar-lg" id="ct-avatar">BS</span>
+                  <span class="ct-body">
+                    <span class="ct-label">Pelanggan &amp; Kendaraan</span>
+                    <span class="ct-name" id="ct-name">Budi Santoso</span>
+                    <span class="ct-meta"><span class="plate-inline mono" id="ct-plate">B 1234 KJT</span><span id="ct-vehicle">Toyota Avanza 2019 · 68.400 km</span></span>
+                  </span>
+                  <span class="ct-action"><i data-lucide="chevrons-up-down" class="ic-sm"></i>Ganti</span>
+                </button>
+                <div class="customer-panel" id="customer-panel">
+                  <div class="input-wrap">
+                    <i data-lucide="search" class="lead-icon ic-sm"></i>
+                    <input class="input with-lead" id="pos-customer-search" type="search" value="B" placeholder="Cari plat nomor, nama, atau no. HP…" aria-label="Cari pelanggan atau plat nomor" autocomplete="off">
+                  </div>
+                  <div class="cust-hint">
+                    <span id="cust-hint">2 dari 3 kendaraan cocok</span>
+                    <span>Pilih untuk dikaitkan ke transaksi</span>
+                  </div>
+                  <div class="cust-results" id="pos-customer-results">
+                    <button type="button" class="cust-result selected" data-name="Budi Santoso" data-plate="B 1234 KJT" data-vehicle="Toyota Avanza 2019 · 68.400 km" data-initials="BS" data-phone="0812-3456-7890" data-search="budi santoso b 1234 kjt toyota avanza 2019 0812-3456-7890">
+                      <span class="avatar avatar-sm">BS</span>
+                      <span class="cr-body">
+                        <span class="cr-name">Budi Santoso</span>
+                        <span class="cr-meta"><span class="plate-inline mono">B 1234 KJT</span>Toyota Avanza 2019 · 0812-3456-7890</span>
+                      </span>
+                      <i data-lucide="check" class="ic cr-check"></i>
+                    </button>
+                    <button type="button" class="cust-result" data-name="Siti Rahma" data-plate="D 8890 XYZ" data-vehicle="Honda Brio 2020 · 42.300 km" data-initials="SR" data-phone="0857-1122-3344" data-search="siti rahma d 8890 xyz honda brio 2020 0857-1122-3344">
+                      <span class="avatar avatar-sm">SR</span>
+                      <span class="cr-body">
+                        <span class="cr-name">Siti Rahma</span>
+                        <span class="cr-meta"><span class="plate-inline mono">D 8890 XYZ</span>Honda Brio 2020 · 0857-1122-3344</span>
+                      </span>
+                      <i data-lucide="check" class="ic cr-check"></i>
+                    </button>
+                    <button type="button" class="cust-result" data-name="Rudi Hartono" data-plate="F 2109 KL" data-vehicle="Toyota Fortuner 2018 · 96.500 km" data-initials="RH" data-phone="0813-2233-4455" data-search="rudi hartono f 2109 kl toyota fortuner 2018 0813-2233-4455" hidden>
+                      <span class="avatar avatar-sm">RH</span>
+                      <span class="cr-body">
+                        <span class="cr-name">Rudi Hartono</span>
+                        <span class="cr-meta"><span class="plate-inline mono">F 2109 KL</span>Toyota Fortuner 2018 · 0813-2233-4455</span>
+                      </span>
+                      <i data-lucide="check" class="ic cr-check"></i>
+                    </button>
+                  </div>
+                  <div class="cust-panel-foot">
+                    <button type="button" class="btn btn-secondary btn-sm" data-toast="Form Tambah Pelanggan Baru."><i data-lucide="user-plus" class="ic-sm"></i>Tambah Pelanggan Baru</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-toast="Form Tambah Kendaraan Baru."><i data-lucide="car" class="ic-sm"></i>Tambah Kendaraan Baru</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="catalog-toolbar">
+                <div class="catalog-search input-wrap">
+                  <i data-lucide="search" class="lead-icon ic-sm"></i>
+                  <input class="input with-lead" id="catalog-search" type="search" placeholder="Cari jasa atau sparepart…" aria-label="Cari item katalog" autocomplete="off">
+                </div>
+                <div class="tabs" role="tablist" aria-label="Filter kategori item">
+                  <button type="button" class="tab active" role="tab" aria-selected="true" data-cat="all">Semua<span class="count">9</span></button>
+                  <button type="button" class="tab" role="tab" aria-selected="false" data-cat="service">Jasa<span class="count">4</span></button>
+                  <button type="button" class="tab" role="tab" aria-selected="false" data-cat="part">Sparepart<span class="count">5</span></button>
+                </div>
+              </div>
+
+              <div class="item-grid" id="item-grid">
+                <article class="item-card" data-type="service" data-name="Ganti Oli Mesin" data-price="75000">
+                  <div class="item-top"><span class="item-type">Jasa</span><span class="item-stock">≈ 20 menit</span></div>
+                  <p class="item-name">Ganti Oli Mesin</p>
+                  <div class="item-bottom"><span class="item-price num">Rp 75.000</span><button type="button" class="add-btn" data-add aria-label="Tambah Ganti Oli Mesin ke keranjang"><i data-lucide="plus"></i></button></div>
+                </article>
+                <article class="item-card" data-type="part" data-name="Filter Oli" data-price="35000">
+                  <div class="item-top"><span class="item-type">Sparepart</span><span class="item-stock">Stok 24</span></div>
+                  <p class="item-name">Filter Oli</p>
+                  <div class="item-bottom"><span class="item-price num">Rp 35.000</span><button type="button" class="add-btn" data-add aria-label="Tambah Filter Oli ke keranjang"><i data-lucide="plus"></i></button></div>
+                </article>
+                <article class="item-card" data-type="part" data-name="Oli Mesin 10W-40 1L" data-price="65000">
+                  <div class="item-top"><span class="item-type">Sparepart</span><span class="item-stock">Stok 18</span></div>
+                  <p class="item-name">Oli Mesin 10W-40 1L</p>
+                  <div class="item-bottom"><span class="item-price num">Rp 65.000</span><button type="button" class="add-btn" data-add aria-label="Tambah Oli Mesin 10W-40 1L ke keranjang"><i data-lucide="plus"></i></button></div>
+                </article>
+                <article class="item-card" data-type="service" data-name="Servis Rem Depan" data-price="120000">
+                  <div class="item-top"><span class="item-type">Jasa</span><span class="item-stock">≈ 45 menit</span></div>
+                  <p class="item-name">Servis Rem Depan</p>
+                  <div class="item-bottom"><span class="item-price num">Rp 120.000</span><button type="button" class="add-btn" data-add aria-label="Tambah Servis Rem Depan ke keranjang"><i data-lucide="plus"></i></button></div>
+                </article>
+                <article class="item-card" data-type="part" data-name="Kampas Rem Depan" data-price="145000">
+                  <div class="item-top"><span class="item-type">Sparepart</span><span class="badge badge-warn">Stok Menipis · 6</span></div>
+                  <p class="item-name">Kampas Rem Depan</p>
+                  <div class="item-bottom"><span class="item-price num">Rp 145.000</span><button type="button" class="add-btn" data-add aria-label="Tambah Kampas Rem Depan ke keranjang"><i data-lucide="plus"></i></button></div>
+                </article>
+                <article class="item-card" data-type="part" data-name="Busi Iridium" data-price="85000">
+                  <div class="item-top"><span class="item-type">Sparepart</span><span class="badge badge-warn">Stok Menipis · 4</span></div>
+                  <p class="item-name">Busi Iridium</p>
+                  <div class="item-bottom"><span class="item-price num">Rp 85.000</span><button type="button" class="add-btn" data-add aria-label="Tambah Busi Iridium ke keranjang"><i data-lucide="plus"></i></button></div>
+                </article>
+                <article class="item-card" data-type="service" data-name="Tune Up Mesin" data-price="150000">
+                  <div class="item-top"><span class="item-type">Jasa</span><span class="item-stock">≈ 60 menit</span></div>
+                  <p class="item-name">Tune Up Mesin</p>
+                  <div class="item-bottom"><span class="item-price num">Rp 150.000</span><button type="button" class="add-btn" data-add aria-label="Tambah Tune Up Mesin ke keranjang"><i data-lucide="plus"></i></button></div>
+                </article>
+                <article class="item-card" data-type="part" data-name="Filter Udara" data-price="55000">
+                  <div class="item-top"><span class="item-type">Sparepart</span><span class="item-stock">Stok 12</span></div>
+                  <p class="item-name">Filter Udara</p>
+                  <div class="item-bottom"><span class="item-price num">Rp 55.000</span><button type="button" class="add-btn" data-add aria-label="Tambah Filter Udara ke keranjang"><i data-lucide="plus"></i></button></div>
+                </article>
+                <article class="item-card" data-type="service" data-name="Servis Kelistrikan" data-price="90000">
+                  <div class="item-top"><span class="item-type">Jasa</span><span class="item-stock">≈ 30 menit</span></div>
+                  <p class="item-name">Servis Kelistrikan</p>
+                  <div class="item-bottom"><span class="item-price num">Rp 90.000</span><button type="button" class="add-btn" data-add aria-label="Tambah Servis Kelistrikan ke keranjang"><i data-lucide="plus"></i></button></div>
+                </article>
+                <div class="item-empty" id="item-empty" hidden>Tidak ada item yang cocok dengan pencarian.</div>
+              </div>
+            </section>
+
+            <aside class="cart" aria-label="Keranjang transaksi">
+              <header class="cart-head">
+                <h2>Keranjang</h2>
+                <span class="count-pill" id="cart-count">4 item</span>
+                <button type="button" class="clear-btn" id="cart-clear"><i data-lucide="trash-2"></i>Kosongkan</button>
+              </header>
+              <div class="cart-cols" aria-hidden="true"><span>Item</span><span>Qty</span><span>Subtotal</span></div>
+              <div class="cart-lines" id="cart-lines"></div>
+              <div class="cart-note">
+                <label for="cart-note">Catatan Pengerjaan <span>Opsional</span></label>
+                <textarea id="cart-note" placeholder="Mis. servis rutin 10.000 km…">Servis rutin 10.000 km, ganti oli mesin &amp; filter.</textarea>
+              </div>
+              <div class="cart-summary">
+                <div class="sum-row"><span>Subtotal</span><span class="sum-val num" id="cart-subtotal">Rp 295.000</span></div>
+                <div class="sum-row">
+                  <label for="cart-discount">Diskon</label>
+                  <span class="discount-box"><span>Rp</span><input id="cart-discount" type="text" inputmode="numeric" value="15.000" aria-label="Diskon nominal rupiah" autocomplete="off"></span>
+                </div>
+                <div class="sum-row total"><span>Total Tagihan</span><span class="sum-val num" id="cart-total">Rp 280.000</span></div>
+              </div>
+              <div class="cart-pay">
+                <div class="pay-label">Metode Pembayaran</div>
+                <div class="pay-seg" role="tablist" aria-label="Metode pembayaran">
+                  <button type="button" class="pay-opt active" role="tab" aria-selected="true" data-pay="Tunai">Tunai</button>
+                  <button type="button" class="pay-opt" role="tab" aria-selected="false" data-pay="QRIS">QRIS</button>
+                  <button type="button" class="pay-opt" role="tab" aria-selected="false" data-pay="Transfer">Transfer</button>
+                  <button type="button" class="pay-opt" role="tab" aria-selected="false" data-pay="Kartu">Kartu</button>
+                </div>
+                <button type="button" class="btn btn-primary btn-block" id="cart-continue"><i data-lucide="arrow-right"></i>Lanjut ke Pembayaran</button>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="stage-caption"><strong>Kasir Tablet (Landscape, fullscreen).</strong> Tanpa rail nav — tombol <em>kembali</em> ber-border di kiri judul <strong>Kasir</strong> menuju Beranda. Pemilih Pelanggan/Plat Nomor <em>searchable</em> (coba ketik plat/nama), tab Jasa &amp; Sparepart, harga rata kanan, diskon terformat otomatis, metode pembayaran sesuai API, dan stepper qty aktif di keranjang.</p>
+  </section>
+
+  <!-- ================= 03 PELANGGAN & KENDARAAN ================= -->
+  <section class="screen" data-screen="kendaraan" aria-label="Pelanggan dan Kendaraan">
+    <div class="device device-detail">
+      <div class="app detail-app">
+        <div class="statusbar">
+          <span class="num mono">14:32</span>
+          <span class="sb-right" aria-hidden="true"><i data-lucide="signal" class="ic-sm"></i><i data-lucide="wifi" class="ic-sm"></i><i data-lucide="battery-full" class="ic-sm"></i></span>
+        </div>
+        <header class="topnav">
+          <button type="button" class="icon-btn" aria-label="Kembali ke Beranda" data-jump="beranda"><i data-lucide="arrow-left"></i></button>
+          <div class="topnav-title">
+            <h1>Pelanggan &amp; Kendaraan</h1>
+            <p>Detail kendaraan &amp; riwayat pengerjaan</p>
+          </div>
+          <button type="button" class="icon-btn" aria-label="Ubah data kendaraan" data-toast="Form Ubah Kendaraan."><i data-lucide="pencil"></i></button>
+        </header>
+
+        <div class="detail-body">
+          <section class="vehicle-hero" aria-label="Identitas kendaraan">
+            <div class="hero-top">
+              <div class="plate-hero" role="img" aria-label="Plat nomor B 1234 KJT"><span aria-hidden="true">B 1234 KJT</span></div>
+              <span class="badge badge-info"><span class="dot" aria-hidden="true"></span>3 Kunjungan</span>
+            </div>
+            <h2 class="vehicle-name">Toyota Avanza 2019</h2>
+            <div class="vehicle-meta">
+              <span class="vm-item"><span class="color-dot" aria-hidden="true"></span>Silver</span>
+              <span class="vm-item"><i data-lucide="gauge"></i>68.400 km terakhir</span>
+              <span class="vm-item"><i data-lucide="clock"></i>Terakhir 27 Des 2026</span>
+            </div>
+            <div class="owner-row">
+              <span class="avatar">BS</span>
+              <div class="owner-info">
+                <p>Budi Santoso</p>
+                <span>0812-3456-7890</span>
+              </div>
+              <button type="button" class="link-btn" data-toast="Form Ubah Pelanggan.">Ubah</button>
+            </div>
+          </section>
+
+          <div class="stat-grid">
+            <div class="stat-card">
+              <span class="stat-label">Kunjungan Selesai</span>
+              <span class="stat-val num">3 <span class="muted stat-note">dari 4 catatan</span></span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Total Belanja</span>
+              <span class="stat-val num">Rp 995.000</span>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-block cta-vehicle" id="vehicle-cta"><i data-lucide="plus"></i>Transaksi Baru untuk Kendaraan Ini</button>
+
+          <div class="section-head">
+            <h2>Riwayat Pengerjaan</h2>
+            <span>Terbaru di atas</span>
+          </div>
+
+          <div class="history-list">
+            <article class="hist-card">
+              <div class="hist-top">
+                <div class="hist-date"><strong>27 Des 2026 · 14:32</strong><span class="mono">INV-20261227-018</span></div>
+                <div class="hist-right"><span class="badge badge-success">Lunas</span><strong class="hist-total num">Rp 280.000</strong></div>
+              </div>
+              <p class="hist-meta"><span>68.400 km</span><span>Rina Marlina</span><span>Tunai</span></p>
+              <div class="hist-items">
+                <p><span class="type-tag service">Jasa</span><span>Ganti Oli Mesin · Servis Rem Depan</span></p>
+                <p><span class="type-tag">Sparepart</span><span>Filter Oli ×1 · Oli Mesin 10W-40 1L ×1</span></p>
+              </div>
+            </article>
+
+            <article class="hist-card">
+              <div class="hist-top">
+                <div class="hist-date"><strong>12 Des 2026 · 10:15</strong><span class="mono">INV-20261212-011</span></div>
+                <div class="hist-right"><span class="badge badge-success">Lunas</span><strong class="hist-total num">Rp 295.000</strong></div>
+              </div>
+              <p class="hist-meta"><span>67.100 km</span><span>Rina Marlina</span><span>Tunai</span></p>
+              <div class="hist-items">
+                <p><span class="type-tag service">Jasa</span><span>Ganti Oli Mesin · Servis Rem Depan</span></p>
+                <p><span class="type-tag">Sparepart</span><span>Filter Oli ×1 · Oli Mesin 10W-40 1L ×1</span></p>
+              </div>
+            </article>
+
+            <article class="hist-card">
+              <div class="hist-top">
+                <div class="hist-date"><strong>3 Nov 2026 · 09:40</strong><span class="mono">INV-20261103-007</span></div>
+                <div class="hist-right"><span class="badge badge-success">Lunas</span><strong class="hist-total num">Rp 420.000</strong></div>
+              </div>
+              <p class="hist-meta"><span>61.200 km</span><span>Rina Marlina</span><span>QRIS</span></p>
+              <div class="hist-items">
+                <p><span class="type-tag service">Jasa</span><span>Servis Rem Depan · Tune Up Mesin</span></p>
+                <p><span class="type-tag">Sparepart</span><span>Kampas Rem Depan ×1 · Busi Iridium ×1</span></p>
+              </div>
+            </article>
+
+            <article class="hist-card voided">
+              <div class="hist-top">
+                <div class="hist-date"><strong>12 Okt 2026 · 16:05</strong><span class="mono">INV-20261012-003</span></div>
+                <div class="hist-right"><span class="badge badge-danger">Dibatalkan</span><strong class="hist-total num">Rp 675.000</strong></div>
+              </div>
+              <p class="hist-meta"><span>58.900 km</span><span>Dedi Kurniawan</span><span>Transfer</span></p>
+              <div class="hist-items">
+                <p><span class="type-tag service">Jasa</span><span>Tune Up Mesin</span></p>
+                <p><span class="type-tag">Sparepart</span><span>Oli Mesin 10W-40 1L ×4 · Busi Iridium ×1</span></p>
+              </div>
+              <p class="void-reason"><i data-lucide="circle-alert"></i><span>Alasan void: salah pilih kendaraan pelanggan.</span></p>
+            </article>
+          </div>
+        </div>
+
+        <nav class="bottomnav" aria-label="Navigasi bawah">
+          <button type="button" class="bnav-item" data-jump="beranda"><i data-lucide="house"></i>Beranda</button>
+          <button type="button" class="bnav-item active" aria-current="page"><i data-lucide="users"></i>Pelanggan</button>
+          <button type="button" class="bnav-item" data-toast="Layar Riwayat Transaksi."><i data-lucide="history"></i>Riwayat</button>
+          <button type="button" class="bnav-item" data-toast="Layar Akun &amp; Pengaturan."><i data-lucide="user-round"></i>Akun</button>
+        </nav>
+      </div>
+    </div>
+    <p class="stage-caption"><strong>03 Pelanggan &amp; Kendaraan.</strong> Plat nomor tampil sebagai <em>plate</em> grafit, ringkasan kunjungan, riwayat servis per kendaraan (termasuk catatan void), dan CTA primer <em>Transaksi Baru untuk Kendaraan Ini</em>. Klik CTA untuk kembali ke Kasir.</p>
+  </section>
+
+  <!-- ================= 04 NOTA & PRINTER ================= -->
+  <section class="screen" data-screen="nota" aria-label="Nota Thermal dan Printer">
+    <div class="device device-nota">
+      <div class="app nota-app">
+        <div class="statusbar">
+          <span class="num mono">14:32</span>
+          <span class="sb-right" aria-hidden="true"><i data-lucide="signal" class="ic-sm"></i><i data-lucide="wifi" class="ic-sm"></i><i data-lucide="battery-full" class="ic-sm"></i></span>
+        </div>
+        <header class="topnav">
+          <button type="button" class="icon-btn" aria-label="Kembali" data-jump="kasir"><i data-lucide="arrow-left"></i></button>
+          <div class="topnav-title">
+            <h1>Nota &amp; Printer</h1>
+            <p>Pratinjau nota thermal &amp; pengaturan Bluetooth</p>
+          </div>
+          <button type="button" class="icon-btn" aria-label="Bagikan nota" data-toast="Nota siap dibagikan (PDF / teks)."><i data-lucide="share-2"></i></button>
+        </header>
+
+        <div class="nota-body">
+          <div class="paid-banner">
+            <span class="paid-icon" aria-hidden="true"><i data-lucide="check-circle-2"></i></span>
+            <div class="paid-text">
+              <strong>Pembayaran Berhasil</strong>
+              <span>INV-20261227-018 · Tunai · 27 Des 2026 14:32</span>
+            </div>
+            <span class="paid-amount num">Rp 280.000</span>
+          </div>
+
+          <div class="paper-head">
+            <h2>Pratinjau Nota Thermal</h2>
+            <div class="size-seg" role="group" aria-label="Ukuran kertas thermal">
+              <button type="button" class="size-opt" data-size="58" aria-pressed="false">58 mm</button>
+              <button type="button" class="size-opt active" data-size="80" aria-pressed="true">80 mm</button>
+            </div>
+          </div>
+
+          <div class="paper-stage">
+            <div class="receipt-paper" id="receipt-paper">
+              <div class="rcpt-head">
+                <p class="rcpt-shop">BENGKEL MAJU JAYA</p>
+                <p>Jl. Raya Bogor No. 128, Jakarta Timur</p>
+                <p>Telp. 021-8090-1122</p>
+              </div>
+              <div class="rcpt-rule"></div>
+              <div class="rcpt-row"><span>No. Nota</span><span>INV-20261227-018</span></div>
+              <div class="rcpt-row"><span>Tanggal</span><span>27 Des 2026 14:32</span></div>
+              <div class="rcpt-row"><span>Kasir</span><span>Rina Marlina</span></div>
+              <div class="rcpt-row"><span>Pelanggan</span><span>Budi Santoso</span></div>
+              <div class="rcpt-row"><span>Kendaraan</span><span>B 1234 KJT</span></div>
+              <div class="rcpt-row"><span></span><span>Toyota Avanza 2019</span></div>
+              <div class="rcpt-row"><span>KM Servis</span><span>68.400 km</span></div>
+              <div class="rcpt-rule"></div>
+              <div class="rcpt-cols"><span>Item</span><span>Subtotal</span></div>
+              <div class="rcpt-item">
+                <div class="rcpt-item-name">Ganti Oli Mesin</div>
+                <div class="rcpt-item-calc"><span>1 × 75.000</span><span>75.000</span></div>
+              </div>
+              <div class="rcpt-item">
+                <div class="rcpt-item-name">Servis Rem Depan</div>
+                <div class="rcpt-item-calc"><span>1 × 120.000</span><span>120.000</span></div>
+              </div>
+              <div class="rcpt-item">
+                <div class="rcpt-item-name">Filter Oli</div>
+                <div class="rcpt-item-calc"><span>1 × 35.000</span><span>35.000</span></div>
+              </div>
+              <div class="rcpt-item">
+                <div class="rcpt-item-name">Oli Mesin 10W-40 1L</div>
+                <div class="rcpt-item-calc"><span>1 × 65.000</span><span>65.000</span></div>
+              </div>
+              <div class="rcpt-rule"></div>
+              <div class="rcpt-row"><span>Subtotal</span><span>Rp 295.000</span></div>
+              <div class="rcpt-row"><span>Diskon</span><span>-Rp 15.000</span></div>
+              <div class="rcpt-row rcpt-total"><span>Total</span><span>Rp 280.000</span></div>
+              <div class="rcpt-row"><span>Tunai</span><span>Rp 300.000</span></div>
+              <div class="rcpt-row"><span>Kembalian</span><span>Rp 20.000</span></div>
+              <div class="rcpt-rule"></div>
+              <div class="rcpt-note">
+                <span>Catatan</span>
+                <p>Servis rutin 10.000 km, ganti oli mesin &amp; filter.</p>
+              </div>
+              <div class="rcpt-rule"></div>
+              <div class="rcpt-foot">
+                <p>Terima kasih sudah servis<br>di bengkel kami.</p>
+                <p>Simpan nota ini untuk<br>riwayat kendaraan Anda.</p>
+                <p class="rcpt-ts">Dicetak 27 Des 2026 14:33</p>
+              </div>
+            </div>
+          </div>
+
+          <section class="printer-card" aria-label="Pengaturan Printer Thermal Bluetooth">
+            <div class="pc-head">
+              <div class="pc-title">
+                <span class="pc-icon" aria-hidden="true"><i data-lucide="printer"></i></span>
+                <div>
+                  <h2>Printer Thermal</h2>
+                  <p>Bluetooth · ESC/POS</p>
+                </div>
+              </div>
+              <span class="badge badge-success"><span class="dot" aria-hidden="true"></span>Terhubung</span>
+            </div>
+
+            <div class="device-row">
+              <span class="device-icon" aria-hidden="true"><i data-lucide="bluetooth"></i></span>
+              <div class="device-info">
+                <p>RPP02N Thermal 80mm</p>
+                <span class="mono">00:11:22:33:44:55 · Kertas 80 mm</span>
+              </div>
+              <button type="button" class="link-btn" data-toast="Memindai printer Bluetooth di sekitar…">Ganti</button>
+            </div>
+
+            <button type="button" class="switch-row" id="auto-print" aria-pressed="true">
+              <span>Cetak Otomatis Setelah Bayar</span>
+              <span class="switch on" aria-hidden="true"></span>
+            </button>
+
+            <div class="pc-actions">
+              <button type="button" class="btn btn-primary" id="print-btn" data-toast="Perintah cetak thermal dikirim ke RPP02N Thermal 80mm."><i data-lucide="printer"></i>Cetak Thermal</button>
+              <button type="button" class="btn btn-secondary" id="test-print-btn" data-toast="Tes cetak dikirim. Periksa hasil di printer."><i data-lucide="receipt-text"></i>Tes Cetak</button>
+            </div>
+          </section>
+
+          <p class="nota-foot-note">Printer Bluetooth tersimpan per perangkat kasir · Versi aplikasi v1.0</p>
+        </div>
+      </div>
+    </div>
+    <p class="stage-caption"><strong>04 Nota &amp; Printer.</strong> Pratinjau struk thermal 58/80 mm khas bengkel (plat nomor, jasa/sparepart, subtotal–diskon–total) lengkap dengan kartu pengaturan printer Bluetooth dan tombol <em>Tes Cetak</em>. Coba ganti ukuran kertas 58/80 mm dan tombol cetak.</p>
+  </section>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <i data-lucide="check-circle-2" class="ic-sm"></i>
+  <span id="toast-text">Tersimpan.</span>
+</div>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var shot = params.get('shot');
+  var root = document.documentElement;
+  var screens = document.querySelectorAll('.screen');
+  var previewTabs = document.querySelectorAll('[data-preview]');
+  var themeBtns = document.querySelectorAll('[data-theme-btn]');
+
+  function refreshIcons() {
+    if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
+  }
+
+  function showScreen(name) {
+    screens.forEach(function (s) { s.classList.toggle('active', s.getAttribute('data-screen') === name); });
+    previewTabs.forEach(function (t) {
+      var on = t.getAttribute('data-preview') === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+
+  function setTheme(theme) {
+    root.setAttribute('data-theme', theme);
+    themeBtns.forEach(function (b) {
+      var on = b.getAttribute('data-theme-btn') === theme;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  var initialTheme = params.get('theme') === 'dark' ? 'dark' : 'light';
+  setTheme(initialTheme);
+
+  if (shot) {
+    document.body.classList.add('shot');
+    showScreen(shot);
+  } else {
+    var hash = (location.hash || '').replace('#', '');
+    showScreen(hash === 'login' || hash === 'kasir' || hash === 'kendaraan' || hash === 'nota' ? hash : 'beranda');
+  }
+
+  previewTabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      var name = t.getAttribute('data-preview');
+      showScreen(name);
+      if (history.replaceState) history.replaceState(null, '', '#' + name);
+    });
+  });
+  themeBtns.forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(b.getAttribute('data-theme-btn')); });
+  });
+
+  /* Toast */
+  var toast = document.getElementById('toast');
+  var toastText = document.getElementById('toast-text');
+  var toastTimer;
+  function showToast(msg) {
+    if (!toast || !toastText) return;
+    toastText.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2600);
+  }
+  function bindToasts(scope) {
+    (scope || document).querySelectorAll('[data-toast]').forEach(function (el) {
+      if (el.__toastBound) return;
+      el.__toastBound = true;
+      el.addEventListener('click', function () { showToast(el.getAttribute('data-toast')); });
+    });
+  }
+
+  function goToScreen(name, toastMsg) {
+    if (shot) { showToast(toastMsg); return; }
+    showScreen(name);
+    if (history.replaceState) history.replaceState(null, '', '#' + name);
+    if (toastMsg) showToast(toastMsg);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  document.querySelectorAll('[data-jump]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var target = btn.getAttribute('data-jump');
+      var msg = target === 'kasir' ? 'Membuka Kasir.' : (target === 'beranda' ? 'Kembali ke Beranda.' : '');
+      goToScreen(target, msg);
+    });
+  });
+
+  /* Login */
+  var loginForm = document.getElementById('login-form');
+  var togglePass = document.getElementById('toggle-pass');
+  var passInput = document.getElementById('login-pass');
+  if (togglePass && passInput) {
+    togglePass.addEventListener('click', function () {
+      var show = passInput.type === 'password';
+      passInput.type = show ? 'text' : 'password';
+      togglePass.setAttribute('aria-pressed', show ? 'true' : 'false');
+      togglePass.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+      togglePass.innerHTML = '<i data-lucide="' + (show ? 'eye-off' : 'eye') + '"></i>';
+      refreshIcons();
+    });
+  }
+  if (loginForm) {
+    loginForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (shot) { showToast('Masuk sebagai Rina Marlina (Kasir).'); return; }
+      showScreen('beranda');
+      if (history.replaceState) history.replaceState(null, '', '#beranda');
+      showToast('Berhasil masuk sebagai Rina Marlina (Kasir).');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  /* ---------- 02 Kasir Tablet ---------- */
+  function rupiah(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
+  var cart = [
+    { id: 'ganti-oli', name: 'Ganti Oli Mesin', type: 'Jasa', price: 75000, qty: 1 },
+    { id: 'servis-rem', name: 'Servis Rem Depan', type: 'Jasa', price: 120000, qty: 1 },
+    { id: 'filter-oli', name: 'Filter Oli', type: 'Sparepart', price: 35000, qty: 1 },
+    { id: 'oli-mesin', name: 'Oli Mesin 10W-40 1L', type: 'Sparepart', price: 65000, qty: 1 }
+  ];
+  var discount = 15000;
+  var cartLines = document.getElementById('cart-lines');
+  var cartCount = document.getElementById('cart-count');
+  var cartSubtotal = document.getElementById('cart-subtotal');
+  var cartTotal = document.getElementById('cart-total');
+  var discountInput = document.getElementById('cart-discount');
+
+  function cartSubtotalValue() {
+    return cart.reduce(function (sum, it) { return sum + it.price * it.qty; }, 0);
+  }
+
+  function renderCart() {
+    if (!cartLines) return;
+    if (!cart.length) {
+      cartLines.innerHTML = '<div class="cart-empty"><i data-lucide="shopping-cart"></i><span>Keranjang kosong. Tambahkan jasa atau sparepart dari katalog.</span></div>';
+    } else {
+      var html = '';
+      cart.forEach(function (it) {
+        html += '<div class="cart-line" data-id="' + it.id + '">'
+          + '<div class="cl-main">'
+          + '<div class="cl-info"><p class="cl-name">' + it.name + '</p><span class="cl-type">' + it.type + '</span></div>'
+          + '<span class="cl-total num">' + rupiah(it.price * it.qty) + '</span>'
+          + '</div>'
+          + '<div class="cl-foot">'
+          + '<div class="stepper" role="group" aria-label="Jumlah ' + it.name + '">'
+          + '<button type="button" class="step-btn" data-step="-1" aria-label="Kurangi ' + it.name + '"><i data-lucide="minus" class="ic-sm"></i></button>'
+          + '<span class="qty num">' + it.qty + '</span>'
+          + '<button type="button" class="step-btn" data-step="1" aria-label="Tambah ' + it.name + '"><i data-lucide="plus" class="ic-sm"></i></button>'
+          + '</div>'
+          + '<button type="button" class="del-btn" data-remove aria-label="Hapus ' + it.name + ' dari keranjang"><i data-lucide="trash-2"></i>Hapus</button>'
+          + '</div></div>';
+      });
+      cartLines.innerHTML = html;
+    }
+    var qtyTotal = cart.reduce(function (sum, it) { return sum + it.qty; }, 0);
+    if (cartCount) cartCount.textContent = qtyTotal + ' item';
+    var subtotal = cartSubtotalValue();
+    discount = Math.max(0, Math.min(discount, subtotal));
+    if (cartSubtotal) cartSubtotal.textContent = rupiah(subtotal);
+    if (cartTotal) cartTotal.textContent = rupiah(subtotal - discount);
+    refreshIcons();
+  }
+
+  if (cartLines) {
+    cartLines.addEventListener('click', function (e) {
+      var lineEl = e.target.closest('.cart-line');
+      if (!lineEl) return;
+      var id = lineEl.getAttribute('data-id');
+      var item = cart.filter(function (it) { return it.id === id; })[0];
+      if (!item) return;
+      var stepBtn = e.target.closest('[data-step]');
+      if (stepBtn) {
+        var delta = Number(stepBtn.getAttribute('data-step'));
+        item.qty = Math.max(1, Math.min(99, item.qty + delta));
+        renderCart();
+        return;
+      }
+      if (e.target.closest('[data-remove]')) {
+        cart = cart.filter(function (it) { return it.id !== id; });
+        renderCart();
+        showToast(item.name + ' dihapus dari keranjang.');
+      }
+    });
+  }
+
+  if (discountInput) {
+    discountInput.addEventListener('input', function () {
+      var digits = discountInput.value.replace(/[^0-9]/g, '');
+      var value = digits ? Number(digits) : 0;
+      var subtotal = cartSubtotalValue();
+      if (value > subtotal) value = subtotal;
+      discount = value;
+      discountInput.value = value ? value.toLocaleString('id-ID') : '';
+      if (cartTotal) cartTotal.textContent = rupiah(subtotal - discount);
+    });
+  }
+
+  var clearBtn = document.getElementById('cart-clear');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function () {
+      cart = [];
+      discount = 0;
+      if (discountInput) discountInput.value = '';
+      renderCart();
+      showToast('Keranjang dikosongkan.');
+    });
+  }
+
+  document.querySelectorAll('#item-grid [data-add]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var card = btn.closest('.item-card');
+      var name = card.getAttribute('data-name');
+      var price = Number(card.getAttribute('data-price'));
+      var type = card.getAttribute('data-type') === 'service' ? 'Jasa' : 'Sparepart';
+      var found = cart.filter(function (it) { return it.name === name; })[0];
+      if (found) found.qty += 1;
+      else cart.push({ id: 'i-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: name, type: type, price: price, qty: 1 });
+      renderCart();
+      showToast(name + ' ditambahkan ke keranjang.');
+    });
+  });
+
+  /* Catalog tabs + search */
+  var catTabs = document.querySelectorAll('[data-cat]');
+  var itemCards = document.querySelectorAll('#item-grid .item-card');
+  var itemEmpty = document.getElementById('item-empty');
+  var catalogSearch = document.getElementById('catalog-search');
+  var activeCat = 'all';
+  function applyCatalog() {
+    var q = (catalogSearch && catalogSearch.value ? catalogSearch.value : '').toLowerCase().trim();
+    var visible = 0;
+    itemCards.forEach(function (card) {
+      var typeOk = activeCat === 'all' || card.getAttribute('data-type') === activeCat;
+      var nameOk = !q || card.getAttribute('data-name').toLowerCase().indexOf(q) !== -1;
+      var show = typeOk && nameOk;
+      card.hidden = !show;
+      if (show) visible++;
+    });
+    if (itemEmpty) itemEmpty.hidden = visible !== 0;
+  }
+  catTabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      activeCat = tab.getAttribute('data-cat');
+      catTabs.forEach(function (t) {
+        var on = t === tab;
+        t.classList.toggle('active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      applyCatalog();
+    });
+  });
+  if (catalogSearch) catalogSearch.addEventListener('input', applyCatalog);
+
+  /* Customer picker */
+  var picker = document.getElementById('customer-picker');
+  var trigger = document.getElementById('customer-trigger');
+  var custSearch = document.getElementById('pos-customer-search');
+  var custResults = document.querySelectorAll('#pos-customer-results .cust-result');
+  var custHint = document.getElementById('cust-hint');
+  if (trigger && picker) {
+    trigger.addEventListener('click', function () {
+      var open = !picker.classList.contains('open');
+      picker.classList.toggle('open', open);
+      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open && custSearch) { custSearch.focus(); custSearch.select(); }
+    });
+  }
+  function applyCustomerSearch() {
+    if (!custSearch) return;
+    var q = custSearch.value.toLowerCase().replace(/\s+/g, ' ').trim();
+    var shown = 0;
+    custResults.forEach(function (row) {
+      var hay = (row.getAttribute('data-search') || row.textContent).toLowerCase();
+      var match = !q || hay.indexOf(q) !== -1 || (q.length > 1 && hay.replace(/\s+/g, ' ').indexOf(q.replace(/\s+/g, '')) !== -1);
+      row.hidden = !match;
+      if (match) shown++;
+    });
+    if (custHint) custHint.textContent = shown + ' dari ' + custResults.length + ' kendaraan cocok';
+  }
+  if (custSearch) {
+    custSearch.addEventListener('input', applyCustomerSearch);
+    applyCustomerSearch();
+  }
+  function selectCustomer(row) {
+    custResults.forEach(function (r) { r.classList.toggle('selected', r === row); });
+    var name = row.getAttribute('data-name');
+    var plate = row.getAttribute('data-plate');
+    var vehicle = row.getAttribute('data-vehicle');
+    var initials = row.getAttribute('data-initials');
+    var elName = document.getElementById('ct-name');
+    var elPlate = document.getElementById('ct-plate');
+    var elVehicle = document.getElementById('ct-vehicle');
+    var elAvatar = document.getElementById('ct-avatar');
+    if (elName) elName.textContent = name;
+    if (elPlate) elPlate.textContent = plate;
+    if (elVehicle) elVehicle.textContent = vehicle;
+    if (elAvatar) elAvatar.textContent = initials;
+    if (picker && trigger) {
+      picker.classList.remove('open');
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+    showToast('Pelanggan ' + name + ' · ' + plate + ' dipilih.');
+  }
+  custResults.forEach(function (row) {
+    row.addEventListener('click', function () { selectCustomer(row); });
+  });
+
+  /* Payment method segmented */
+  var payOpts = document.querySelectorAll('.pay-opt');
+  payOpts.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      payOpts.forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    });
+  });
+  var continueBtn = document.getElementById('cart-continue');
+  if (continueBtn) {
+    continueBtn.addEventListener('click', function () {
+      if (!cart.length) { showToast('Keranjang masih kosong.'); return; }
+      showToast('Lanjut ke pembayaran · Total ' + rupiah(cartSubtotalValue() - discount) + '.');
+    });
+  }
+  renderCart();
+
+  /* Vehicle CTA */
+  var vehicleCta = document.getElementById('vehicle-cta');
+  if (vehicleCta) {
+    vehicleCta.addEventListener('click', function () {
+      var budi = Array.prototype.filter.call(custResults, function (r) { return r.getAttribute('data-plate') === 'B 1234 KJT'; })[0];
+      if (budi) {
+        custResults.forEach(function (r) { r.classList.toggle('selected', r === budi); });
+        var elName = document.getElementById('ct-name');
+        var elPlate = document.getElementById('ct-plate');
+        var elVehicle = document.getElementById('ct-vehicle');
+        var elAvatar = document.getElementById('ct-avatar');
+        if (elName) elName.textContent = 'Budi Santoso';
+        if (elPlate) elPlate.textContent = 'B 1234 KJT';
+        if (elVehicle) elVehicle.textContent = 'Toyota Avanza 2019 · 68.400 km';
+        if (elAvatar) elAvatar.textContent = 'BS';
+      }
+      goToScreen('kasir', 'Transaksi baru untuk B 1234 KJT · Toyota Avanza 2019.');
+    });
+  }
+
+  /* Nota: paper size + printer toggles */
+  var sizeOpts = document.querySelectorAll('.size-opt');
+  var receiptPaper = document.getElementById('receipt-paper');
+  sizeOpts.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var size = btn.getAttribute('data-size');
+      sizeOpts.forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      if (receiptPaper) receiptPaper.classList.toggle('size-58', size === '58');
+    });
+  });
+  var autoPrint = document.getElementById('auto-print');
+  if (autoPrint) {
+    autoPrint.addEventListener('click', function () {
+      var sw = autoPrint.querySelector('.switch');
+      var on = !(sw && sw.classList.contains('on'));
+      if (sw) sw.classList.toggle('on', on);
+      autoPrint.setAttribute('aria-pressed', on ? 'true' : 'false');
+      showToast(on ? 'Cetak otomatis setelah bayar diaktifkan.' : 'Cetak otomatis setelah bayar dinonaktifkan.');
+    });
+  }
+
+  bindToasts(document);
+  refreshIcons();
+})();
+</script>
+</body>
+</html>
