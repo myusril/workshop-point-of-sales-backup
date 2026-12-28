@@ -171,9 +171,13 @@ function drawFirstPageHeader(state: RenderState, context: ReportExportContext) {
   doc.y = doc.y + 12;
 }
 
+const KPI_FOOTER_LABELS = new Set(['Transaksi Void', 'Item Tanpa Harga Modal']);
+
 function drawKpiGrid(state: RenderState, context: ReportExportContext) {
   const { doc } = state;
-  const kpiRows = exportKpiRows(context.report).slice(0, 8);
+  const kpiRows = exportKpiRows(context.report)
+    .filter((entry) => !KPI_FOOTER_LABELS.has(entry.label))
+    .slice(0, 8);
   const columns = 4;
   const gap = 10;
   const cardWidth = (CONTENT_WIDTH - gap * (columns - 1)) / columns;

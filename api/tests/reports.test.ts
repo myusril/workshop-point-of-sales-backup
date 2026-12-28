@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib';
 import { eq } from 'drizzle-orm';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,6 +10,31 @@ let env: TestEnv;
 let ownerToken: string;
 let kasirToken: string;
 let today: string;
+
+function extractPdfText(pdf: Buffer): string {
+  const raw = pdf.toString('latin1');
+  const chunks: string[] = [];
+  const streamPattern = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  const decodeStream = (content: string): string => {
+    const parts = content.match(/<[0-9A-Fa-f]+>|\([^)]*\)/g) ?? [];
+    return parts
+      .map((part) => {
+        if (part.startsWith('<')) return Buffer.from(part.slice(1, -1), 'hex').toString('latin1');
+        return part.slice(1, -1);
+      })
+      .join('');
+  };
+  let match: RegExpExecArray | null;
+  while ((match = streamPattern.exec(raw)) !== null) {
+    const payload = Buffer.from(match[1], 'latin1');
+    try {
+      chunks.push(decodeStream(inflateSync(payload).toString('latin1')));
+    } catch {
+      chunks.push(match[1]);
+    }
+  }
+  return chunks.join('\n');
+}
 
 async function findCatalog(sku: string) {
   const response = await env.request('GET', `/api/v1/catalog-items?q=${encodeURIComponent(sku)}&limit=100`, {
@@ -325,6 +351,9 @@ describe('reports', () => {
     expect(pdfText).toContain('/Type /Page');
     expect(pdfText).toContain('/MediaBox [0 0 595.28 841.89]');
     expect(pdf.body.length).toBeGreaterThan(2000);
+    const pdfContent = extractPdfText(pdf.body);
+    expect(pdfContent).toContain('HPP Tercatat');
+    expect(pdfContent.match(/Transaksi void/gi)).toHaveLength(1);
 
     const emptyRange = await env.requestRaw(
       'GET',
