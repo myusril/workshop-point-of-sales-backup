@@ -1,7 +1,7 @@
 import type { Database, DbExecutor } from '../../db/client';
 import { appError } from '../../lib/errors';
 import { hashPassword, verifyPassword } from '../../lib/password';
-import { isPgUniqueViolation } from '../../lib/http';
+import { isPgForeignKeyViolation, isPgUniqueViolation } from '../../lib/http';
 import type { RateLimiter } from '../../lib/rate-limit';
 import type { TokenService } from '../../lib/tokens';
 import type { AuthUser } from '../../types';
@@ -17,8 +17,10 @@ import {
 import {
   countOtherActiveUsersByRoleId,
   findRoleByCode,
+  findRoleByCodeForUpdate,
   findRoleById,
   listRolePermissionsByRoleId,
+  lockActiveUsersByRoleId,
   listRolesOrdered,
   type RoleRow,
 } from './role-repository';
@@ -26,6 +28,7 @@ import {
   findRefreshTokenByHash,
   findRefreshTokenByIdForUpdate,
   findUserById,
+  findUserByIdForUpdate,
   findUsersByIds,
   findUserByUsername,
   insertRefreshToken,
@@ -337,6 +340,11 @@ export class AuthService {
       if (isPgUniqueViolation(error)) {
         throw appError.duplicateUsername();
       }
+      if (isPgForeignKeyViolation(error)) {
+        throw appError.validation('Peran yang dipilih tidak ditemukan.', [
+          { field: input.role_id ? 'role_id' : 'role' },
+        ]);
+      }
       throw error;
     }
     await this.systemService.recordAudit({
@@ -392,18 +400,6 @@ export class AuthService {
       if (newRole) await this.assertActorCanAssignRole(actor, newRole, this.db);
     }
 
-    const nextIsActive = input.is_active !== undefined ? input.is_active : target.isActive;
-    const roleChangingAway = newRole !== null && newRole.id !== targetRole.id;
-    if (targetRole.code === 'owner' && target.isActive && (!nextIsActive || roleChangingAway)) {
-      const otherOwners = await countOtherActiveUsersByRoleId(this.db, targetRole.id, target.id);
-      if (otherOwners === 0) {
-        throw appError.validation(
-          'Owner aktif terakhir tidak dapat dinonaktifkan atau diubah perannya.',
-          [{ field: nextIsActive ? 'role' : 'is_active' }],
-        );
-      }
-    }
-
     const resolvedRole = newRole ?? targetRole;
     const patch: Partial<typeof usersTable.$inferInsert> = {};
     if (input.name !== undefined) patch.name = input.name;
@@ -414,19 +410,65 @@ export class AuthService {
     if (input.is_active !== undefined) patch.isActive = input.is_active;
     if (input.password !== undefined) patch.passwordHash = await hashPassword(input.password);
 
-    const updated = await updateUserRow(this.db, userId, patch);
+    let updated: UserRow | null;
+    try {
+      updated = await this.db.transaction(async (tx) => {
+        const mayReduceActiveOwner = patch.isActive === false || patch.roleId !== undefined;
+        if (mayReduceActiveOwner) {
+          await findRoleByCodeForUpdate(tx, 'owner');
+        }
+        const lockedTarget = await findUserByIdForUpdate(tx, userId);
+        if (!lockedTarget) return null;
+        const freshTargetRole = await this.resolveRoleForUser(tx, lockedTarget);
+        const freshNextIsActive =
+          input.is_active !== undefined ? input.is_active : lockedTarget.isActive;
+        const freshRoleChangingAway =
+          newRole !== null && newRole.id !== freshTargetRole.id;
+        if (
+          freshTargetRole.code === 'owner' &&
+          lockedTarget.isActive &&
+          (!freshNextIsActive || freshRoleChangingAway)
+        ) {
+          await lockActiveUsersByRoleId(tx, freshTargetRole.id);
+          const otherOwners = await countOtherActiveUsersByRoleId(
+            tx,
+            freshTargetRole.id,
+            lockedTarget.id,
+          );
+          if (otherOwners === 0) {
+            throw appError.validation(
+              'Owner aktif terakhir tidak dapat dinonaktifkan atau diubah perannya.',
+              [{ field: freshNextIsActive ? 'role' : 'is_active' }],
+            );
+          }
+        }
+        const row = await updateUserRow(tx, userId, patch);
+        if (!row) return null;
+        await this.systemService.recordAudit(
+          {
+            actorId,
+            action: 'user.update',
+            entityType: 'user',
+            entityId: row.id,
+            metadata: {
+              changed_fields: Object.keys(input),
+              role_code: resolvedRole.code,
+            },
+            ipAddress: meta?.ipAddress ?? null,
+          },
+          tx,
+        );
+        return row;
+      });
+    } catch (error) {
+      if (isPgForeignKeyViolation(error)) {
+        throw appError.validation('Peran yang dipilih tidak ditemukan.', [
+          { field: input.role_id ? 'role_id' : 'role' },
+        ]);
+      }
+      throw error;
+    }
     if (!updated) throw appError.notFound('Akun pengguna tidak ditemukan.');
-    await this.systemService.recordAudit({
-      actorId,
-      action: 'user.update',
-      entityType: 'user',
-      entityId: updated.id,
-      metadata: {
-        changed_fields: Object.keys(input),
-        role_code: resolvedRole.code,
-      },
-      ipAddress: meta?.ipAddress ?? null,
-    });
     return toUserDto(updated, resolvedRole);
   }
 

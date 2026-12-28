@@ -11,6 +11,22 @@ export async function findRoleById(executor: DbExecutor, id: string) {
   return rows[0] ?? null;
 }
 
+export async function findRoleByIdForUpdate(executor: DbExecutor, id: string) {
+  const rows = await executor.select().from(roles).where(eq(roles.id, id)).limit(1).for('update');
+  return rows[0] ?? null;
+}
+
+export async function findRoleByCodeForUpdate(executor: DbExecutor, code: string) {
+  const normalized = code.trim().toLowerCase();
+  const rows = await executor
+    .select()
+    .from(roles)
+    .where(sql`lower(${roles.code}) = ${normalized}`)
+    .limit(1)
+    .for('update');
+  return rows[0] ?? null;
+}
+
 export async function findRoleByCode(executor: DbExecutor, code: string) {
   const normalized = code.trim().toLowerCase();
   const rows = await executor
@@ -106,6 +122,16 @@ export async function countUsersByRoleId(executor: DbExecutor, roleId: string): 
     .from(users)
     .where(eq(users.roleId, roleId));
   return rows[0]?.value ?? 0;
+}
+
+export async function lockActiveUsersByRoleId(executor: DbExecutor, roleId: string): Promise<string[]> {
+  const rows = await executor
+    .select({ id: users.id })
+    .from(users)
+    .where(sql`${users.roleId} = ${roleId} AND ${users.isActive} = true`)
+    .orderBy(users.id)
+    .for('update');
+  return rows.map((row) => row.id);
 }
 
 export async function countOtherActiveUsersByRoleId(

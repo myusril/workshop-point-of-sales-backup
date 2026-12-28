@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq, sql } from 'drizzle-orm';
+import { users } from '../src/modules/auth/schema';
 import { startTestEnv, type TestEnv } from './helpers';
 
 let env: TestEnv;
@@ -7,6 +9,22 @@ let kasirToken: string;
 let ownerRoleId: string;
 let adminRoleId: string;
 let cashierRoleId: string;
+
+async function waitForBlockedBackend(timeoutMs = 3000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const result = await env.database.pool.query<{ waiting: number }>(
+      `select count(*)::int as waiting
+       from pg_stat_activity
+       where datname = current_database()
+         and pid <> pg_backend_pid()
+         and wait_event_type = 'Lock'`,
+    );
+    if ((result.rows[0]?.waiting ?? 0) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('Timed out waiting for a blocked backend');
+}
 
 type RoleRecord = {
   id: string;
@@ -483,5 +501,144 @@ describe('roles & permissions RBAC', () => {
       body: { is_active: false },
     });
     expect(againSelf.status).toBe(400);
+  });
+
+  it('returns 409 ROLE_IN_USE when a role is deleted while a user assignment is in flight', async () => {
+    const role = await createCustomRole('Role Race Hapus');
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let inserted!: () => void;
+    const insertDone = new Promise<void>((resolve) => {
+      inserted = resolve;
+    });
+    const assignTx = env.database.db.transaction(async (tx) => {
+      await tx.insert(users).values({
+        name: 'Pengguna Race',
+        username: `race_role_${Date.now()}`,
+        passwordHash: 'not-a-real-hash',
+        role: 'kasir',
+        roleId: role.id,
+      });
+      inserted();
+      await gate;
+    });
+    await insertDone;
+
+    const deletePromise = env.request('DELETE', `/api/v1/roles/${role.id}`, {
+      token: ownerToken,
+    });
+    await waitForBlockedBackend();
+    release();
+    await assignTx;
+
+    const deleted = await deletePromise;
+    expect(deleted.status).toBe(409);
+    expect(deleted.json.error.code).toBe('ROLE_IN_USE');
+  });
+
+  it('keeps at least one active owner when two owners are deactivated concurrently', async () => {
+    const me = await env.request('GET', '/api/v1/auth/me', { token: ownerToken });
+    const ownerId = me.json.data.id as string;
+    const secondOwner = await env.request('POST', '/api/v1/users', {
+      token: ownerToken,
+      body: {
+        name: 'Owner Race',
+        username: `owner_race_${Date.now()}`,
+        password: 'password123',
+        role: 'owner',
+      },
+    });
+    expect(secondOwner.status).toBe(201);
+    const secondId = secondOwner.json.data.id as string;
+
+    const actor1 = await env.services.auth.getAuthUser(ownerId);
+    const actor2 = await env.services.auth.getAuthUser(secondId);
+    expect(actor1).not.toBeNull();
+    expect(actor2).not.toBeNull();
+
+    const results = await Promise.allSettled([
+      env.services.auth.updateUser(actor1!, secondId, { is_active: false }),
+      env.services.auth.updateUser(actor2!, ownerId, { is_active: false }),
+    ]);
+    const fulfilled = results.filter((result) => result.status === 'fulfilled');
+    const rejected = results.filter((result) => result.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    const failure = rejected[0] as PromiseRejectedResult;
+    expect(failure.reason).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+
+    const ownerRows = await env.database.db
+      .select({ id: users.id, isActive: users.isActive })
+      .from(users)
+      .where(eq(users.roleId, ownerRoleId));
+    expect(ownerRows.filter((row) => row.isActive).length).toBeGreaterThanOrEqual(1);
+
+    await env.database.db.update(users).set({ isActive: true }).where(eq(users.roleId, ownerRoleId));
+  });
+
+  it('evaluates the last active owner guard from fresh locked data', async () => {
+    const me = await env.request('GET', '/api/v1/auth/me', { token: ownerToken });
+    const ownerA = me.json.data.id as string;
+    const ownerBResp = await env.request('POST', '/api/v1/users', {
+      token: ownerToken,
+      body: {
+        name: 'Owner Stale',
+        username: `owner_stale_${Date.now()}`,
+        password: 'password123',
+        role: 'owner',
+      },
+    });
+    expect(ownerBResp.status).toBe(201);
+    const ownerB = ownerBResp.json.data.id as string;
+    await env.database.db
+      .update(users)
+      .set({ isActive: false })
+      .where(eq(users.roleId, ownerRoleId));
+    await env.database.db.update(users).set({ isActive: true }).where(eq(users.id, ownerB));
+    const actorB = await env.services.auth.getAuthUser(ownerB);
+    expect(actorB).not.toBeNull();
+
+    let roleLocked!: () => void;
+    const roleLockedPromise = new Promise<void>((resolve) => {
+      roleLocked = resolve;
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const stateTx = env.database.db.transaction(async (tx) => {
+      await tx.execute(sql`select id from roles where lower(code) = 'owner' for update`);
+      roleLocked();
+      await gate;
+      await tx.update(users).set({ isActive: true }).where(eq(users.id, ownerA));
+      await tx.update(users).set({ isActive: false }).where(eq(users.id, ownerB));
+    });
+    await roleLockedPromise;
+
+    const staleDeactivate = env.services.auth.updateUser(actorB!, ownerA, { is_active: false });
+    await waitForBlockedBackend();
+    release();
+    await stateTx;
+
+    const outcome = await staleDeactivate.then(
+      () => ({ ok: true as const }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) {
+      expect(outcome.error).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+    }
+
+    const ownerRows = await env.database.db
+      .select({ id: users.id, isActive: users.isActive })
+      .from(users)
+      .where(eq(users.roleId, ownerRoleId));
+    const activeOwnerIds = ownerRows.filter((row) => row.isActive).map((row) => row.id);
+    expect(activeOwnerIds).toContain(ownerA);
+    expect(activeOwnerIds).toHaveLength(1);
+
+    await env.database.db.update(users).set({ isActive: true }).where(eq(users.roleId, ownerRoleId));
   });
 });

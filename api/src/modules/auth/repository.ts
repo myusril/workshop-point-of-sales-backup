@@ -23,6 +23,11 @@ export async function findUserById(executor: DbExecutor, id: string) {
   return rows[0] ?? null;
 }
 
+export async function findUserByIdForUpdate(executor: DbExecutor, id: string) {
+  const rows = await executor.select().from(users).where(eq(users.id, id)).limit(1).for('update');
+  return rows[0] ?? null;
+}
+
 export async function touchLastLogin(executor: DbExecutor, id: string, at: Date) {
   await executor.update(users).set({ lastLoginAt: at, updatedAt: at }).where(eq(users.id, id));
 }

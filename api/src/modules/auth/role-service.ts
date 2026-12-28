@@ -1,6 +1,6 @@
 import type { Database, DbExecutor } from '../../db/client';
 import { appError } from '../../lib/errors';
-import { isPgUniqueViolation } from '../../lib/http';
+import { isPgForeignKeyViolation, isPgUniqueViolation } from '../../lib/http';
 import type { AuthUser } from '../../types';
 import type { SystemService } from '../system/service';
 import {
@@ -19,6 +19,7 @@ import {
   deleteRoleRow,
   findRoleByCode,
   findRoleById,
+  findRoleByIdForUpdate,
   insertDefaultRolePermissions,
   insertRole,
   listRolePermissionsByRoleId,
@@ -206,18 +207,37 @@ export class RoleService {
     if (target.code === 'owner' && actor.roleCode !== 'owner') {
       throw appError.forbidden('Anda tidak dapat menghapus peran Owner.');
     }
-    const usersCount = await countUsersByRoleId(this.db, roleId);
-    if (usersCount > 0) throw appError.roleInUse();
-    const deleted = await deleteRoleRow(this.db, roleId);
+    let deleted = false;
+    try {
+      deleted = await this.db.transaction(async (tx) => {
+        const lockedTarget = await findRoleByIdForUpdate(tx, roleId);
+        if (!lockedTarget) return false;
+        if (lockedTarget.isBuiltin) throw appError.forbidden('Peran bawaan tidak dapat dihapus.');
+        if (lockedTarget.code === 'owner' && actor.roleCode !== 'owner') {
+          throw appError.forbidden('Anda tidak dapat menghapus peran Owner.');
+        }
+        const usersCount = await countUsersByRoleId(tx, roleId);
+        if (usersCount > 0) throw appError.roleInUse();
+        const removed = await deleteRoleRow(tx, roleId);
+        if (!removed) return false;
+        await this.systemService.recordAudit(
+          {
+            actorId: actor.id,
+            action: 'role.delete',
+            entityType: 'role',
+            entityId: lockedTarget.id,
+            metadata: { code: lockedTarget.code, name: lockedTarget.name },
+            ipAddress: meta?.ipAddress ?? null,
+          },
+          tx,
+        );
+        return true;
+      });
+    } catch (error) {
+      if (isPgForeignKeyViolation(error)) throw appError.roleInUse();
+      throw error;
+    }
     if (!deleted) throw appError.notFound('Peran tidak ditemukan.');
-    await this.systemService.recordAudit({
-      actorId: actor.id,
-      action: 'role.delete',
-      entityType: 'role',
-      entityId: target.id,
-      metadata: { code: target.code, name: target.name },
-      ipAddress: meta?.ipAddress ?? null,
-    });
     return { id: roleId, action: 'deleted' };
   }
 
