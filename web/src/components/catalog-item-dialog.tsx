@@ -15,13 +15,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api/client";
 import type { CatalogItem, CatalogItemType, Category } from "@/lib/api/types";
-import { formatCurrency, formatCurrencyInput, parseCurrencyInput } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 
 interface CatalogItemDialogProps {
   open: boolean;
@@ -36,8 +37,8 @@ interface FormState {
   sku: string;
   categoryId: string;
   unit: string;
-  sellPrice: string;
-  costPrice: string;
+  sellPrice: number | null;
+  costPrice: number | null;
   minStock: string;
   description: string;
   isActive: boolean;
@@ -49,8 +50,8 @@ const EMPTY: FormState = {
   sku: "",
   categoryId: "none",
   unit: "",
-  sellPrice: "",
-  costPrice: "",
+  sellPrice: null,
+  costPrice: null,
   minStock: "5",
   description: "",
   isActive: true,
@@ -72,8 +73,8 @@ export function CatalogItemDialog({ open, onOpenChange, item, categories }: Cata
         sku: item.sku ?? "",
         categoryId: item.category_id ?? "none",
         unit: item.unit,
-        sellPrice: String(item.sell_price),
-        costPrice: item.cost_price !== null ? String(item.cost_price) : "",
+        sellPrice: item.sell_price,
+        costPrice: item.cost_price ?? null,
         minStock: item.min_stock !== null ? String(item.min_stock) : "",
         description: item.description ?? "",
         isActive: item.is_active,
@@ -91,10 +92,10 @@ export function CatalogItemDialog({ open, onOpenChange, item, categories }: Cata
     mutationFn: async () => {
       const name = form.name.trim();
       if (!name) throw new Error("Nama item wajib diisi.");
-      const sellPrice = parseCurrencyInput(form.sellPrice);
-      if (!form.sellPrice.trim() || sellPrice < 0) throw new Error("Harga jual wajib diisi.");
+      const sellPrice = form.sellPrice;
+      if (sellPrice === null || sellPrice < 0) throw new Error("Harga jual wajib diisi.");
       const isService = form.type === "service";
-      const costPrice = isService && form.costPrice.trim() ? parseCurrencyInput(form.costPrice) : null;
+      const costPrice = isService ? form.costPrice : null;
       const categoryId = form.categoryId === "none" ? null : form.categoryId;
       const minStock = form.type === "part" && form.minStock.trim() ? Number(form.minStock) : null;
       if (minStock !== null && (!Number.isInteger(minStock) || minStock < 0)) {
@@ -219,34 +220,24 @@ export function CatalogItemDialog({ open, onOpenChange, item, categories }: Cata
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="item-sell">Harga Jual</Label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[var(--text-muted)]">Rp</span>
-                <Input
-                  id="item-sell"
-                  inputMode="numeric"
-                  value={formatCurrencyInput(form.sellPrice)}
-                  onChange={(event) => update("sellPrice", parseCurrencyInput(event.target.value).toString())}
-                  placeholder="0"
-                  className="pl-9 tabular-nums"
-                />
-              </div>
+              <CurrencyInput
+                id="item-sell"
+                value={form.sellPrice}
+                onValueChange={(value) => update("sellPrice", value)}
+                placeholder="0"
+              />
             </div>
             {form.type === "service" ? (
               <div className="space-y-1.5">
                 <Label htmlFor="item-cost">
                   Harga Modal <span className="font-normal text-[var(--text-muted)]">(opsional)</span>
                 </Label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[var(--text-muted)]">Rp</span>
-                  <Input
-                    id="item-cost"
-                    inputMode="numeric"
-                    value={formatCurrencyInput(form.costPrice)}
-                    onChange={(event) => update("costPrice", parseCurrencyInput(event.target.value).toString())}
-                    placeholder="Kosongkan bila belum diketahui"
-                    className="pl-9 tabular-nums"
-                  />
-                </div>
+                <CurrencyInput
+                  id="item-cost"
+                  value={form.costPrice}
+                  onValueChange={(value) => update("costPrice", value)}
+                  placeholder="Kosongkan bila belum diketahui"
+                />
                 <p className="text-[12px] text-[var(--text-muted)]">Dipakai untuk estimasi laba kotor.</p>
               </div>
             ) : null}

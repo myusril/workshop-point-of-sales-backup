@@ -432,6 +432,13 @@ export interface SalesReport {
   top_parts: Array<{ catalog_item_id: string; name: string; quantity_sold: number; revenue: number }>;
 }
 
+export type SalesReportExportFormat = "xlsx" | "pdf";
+
+export interface SalesReportExport {
+  blob: Blob;
+  filename: string;
+}
+
 export interface Settings {
   workshop_name: string;
   workshop_address: string;

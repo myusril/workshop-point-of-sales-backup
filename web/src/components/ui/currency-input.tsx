@@ -33,7 +33,7 @@ export const CurrencyInput = React.forwardRef<HTMLInputElement, CurrencyInputPro
             const digits = event.target.value.replace(/[^\d]/g, "");
             onValueChange(digits ? Number(digits) : null);
           }}
-          className={cn("pl-9 text-left tabular-nums", className)}
+          className={cn("h-9 pl-9 pr-3 text-left text-sm tabular-nums", className)}
           {...props}
         />
       </div>

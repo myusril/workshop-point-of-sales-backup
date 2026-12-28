@@ -31,4 +31,24 @@ describe("CurrencyInput", () => {
     expect(input).toHaveValue("");
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
+
+  it("menampilkan nilai awal sebagai ribuan Indonesia dengan inputMode numeric dan kelas h-9 text-sm", () => {
+    render(<CurrencyInput aria-label="Nominal" value={1000000} onValueChange={() => {}} />);
+    const input = screen.getByLabelText("Nominal");
+
+    expect(input).toHaveValue("1.000.000");
+    expect(input).toHaveAttribute("inputmode", "numeric");
+    expect(input).toHaveClass("h-9");
+    expect(input).toHaveClass("text-sm");
+  });
+
+  it("membuang karakter non-digit sebelum mengirim integer murni", () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const input = screen.getByLabelText("Nominal");
+
+    fireEvent.change(input, { target: { value: "Rp 2.500.000" } });
+    expect(input).toHaveValue("2.500.000");
+    expect(onChange).toHaveBeenLastCalledWith(2500000);
+  });
 });

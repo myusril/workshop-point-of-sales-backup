@@ -11,6 +11,7 @@ import { api, getReferenceDate } from "@/lib/api/client";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +20,7 @@ import { SupplierCombobox } from "@/components/supplier-combobox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import type { CatalogItem } from "@/lib/api/types";
-import { formatCurrency, formatCurrencyInput, formatNumber, parseCurrencyInput } from "@/lib/utils";
+import { formatCurrency, formatNumber, parseCurrencyInput } from "@/lib/utils";
 
 interface StockRow {
   key: string;
@@ -334,20 +335,12 @@ function StockInForm() {
                           >
                             Harga Beli Satuan
                           </Label>
-                          <div className="relative">
-                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[var(--text-muted)]">Rp</span>
-                            <Input
-                              id={`stock-cost-${row.key}`}
-                              inputMode="numeric"
-                              value={formatCurrencyInput(row.unitCost)}
-                              onChange={(event) => {
-                                const digits = event.target.value.replace(/[^\d]/g, "");
-                                updateRow(row.key, "unitCost", digits ? String(parseCurrencyInput(digits)) : "");
-                              }}
-                              placeholder="0"
-                              className="pl-9 tabular-nums"
-                            />
-                          </div>
+                          <CurrencyInput
+                            id={`stock-cost-${row.key}`}
+                            value={row.unitCost.trim() ? rowUnitCost(row) : null}
+                            onValueChange={(value) => updateRow(row.key, "unitCost", value === null ? "" : String(value))}
+                            placeholder="0"
+                          />
                           <p className="text-[12px] text-[var(--text-muted)]">Opsional — boleh kosong.</p>
                         </div>
 

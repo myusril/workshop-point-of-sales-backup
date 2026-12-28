@@ -20,6 +20,8 @@ import type {
   RolePermissionsResponse,
   RoleUpdateInput,
   SalesReport,
+  SalesReportExport,
+  SalesReportExportFormat,
   Settings,
   StockInListParams,
   StockInReceipt,
@@ -105,6 +107,48 @@ async function request<T>(
   }
   if (!response.ok) throw await parseError(response);
   return (await response.json()) as T;
+}
+
+function filenameFromContentDisposition(header: string | null | undefined): string | null {
+  if (!header) return null;
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header);
+  return match?.[1] ? decodeURIComponent(match[1].trim()) : null;
+}
+
+async function requestBinary(
+  path: string,
+  allowRetry = true,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method: "GET",
+      headers,
+      credentials: "include",
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "Gagal terhubung ke server. Periksa koneksi Anda.");
+  }
+  if (response.status === 401 && allowRetry && path !== "/auth/refresh") {
+    try {
+      const refreshed = await request<{ data: LoginResult }>("/auth/refresh", {
+        method: "POST",
+        auth: false,
+      });
+      setAccessToken(refreshed.data.access_token);
+      return requestBinary(path, false);
+    } catch {
+      setAccessToken(null);
+    }
+  }
+  if (!response.ok) throw await parseError(response);
+  return {
+    blob: await response.blob(),
+    filename: filenameFromContentDisposition(response.headers?.get("Content-Disposition")),
+  };
 }
 
 export const liveAdapter: MockAdapter = {
@@ -331,6 +375,17 @@ export const liveAdapter: MockAdapter = {
   async getSalesReport(from: string, to: string) {
     const result = await request<{ data: SalesReport }>(`/reports/sales${buildQuery({ from, to })}`);
     return result.data;
+  },
+  async exportSalesReport(
+    from: string,
+    to: string,
+    format: SalesReportExportFormat,
+  ): Promise<SalesReportExport> {
+    const result = await requestBinary(`/reports/sales/export/${format}${buildQuery({ from, to })}`);
+    return {
+      blob: result.blob,
+      filename: result.filename ?? `laporan-penjualan-${from}_${to}.${format}`,
+    };
   },
   async getSettings() {
     const result = await request<{ data: Settings }>("/settings");

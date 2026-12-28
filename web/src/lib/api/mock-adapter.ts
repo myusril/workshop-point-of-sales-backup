@@ -27,6 +27,7 @@ import type {
   RolePermissionsResponse,
   RoleUpdateInput,
   SalesReport,
+  SalesReportExport,
   Settings,
   StockInInput,
   StockInItem,
@@ -2048,6 +2049,25 @@ export const mockAdapter = {
       throw new ApiError(400, "VALIDATION_ERROR", "Tanggal mulai harus sebelum tanggal akhir.", [{ field: "from" }]);
     }
     return computeSalesReport(from, to);
+  },
+
+  async exportSalesReport(from: string, to: string, format: "xlsx" | "pdf"): Promise<SalesReportExport> {
+    await wait();
+    requirePermission("reports", "view");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Format tanggal harus YYYY-MM-DD.", [{ field: "from" }]);
+    }
+    if (from > to) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Tanggal mulai harus sebelum tanggal akhir.", [{ field: "from" }]);
+    }
+    if (format !== "xlsx" && format !== "pdf") {
+      throw new ApiError(400, "VALIDATION_ERROR", "Format ekspor harus xlsx atau pdf.", [{ field: "format" }]);
+    }
+    throw new ApiError(
+      503,
+      "EXPORT_UNAVAILABLE",
+      "Ekspor laporan tersedia saat aplikasi terhubung ke server backend.",
+    );
   },
 
   async getSettings(): Promise<Settings> {

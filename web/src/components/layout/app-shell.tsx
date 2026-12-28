@@ -102,6 +102,19 @@ function getBreadcrumb(pathname: string) {
   return { section: match.section, page };
 }
 
+export function isKasirRoleCode(roleCode: string | null | undefined): boolean {
+  return roleCode === "cashier";
+}
+
+export function isNavItemVisible(
+  item: Pick<NavItem, "href" | "module" | "action">,
+  isKasirRole: boolean,
+  can: (module: PermissionModuleKey, action?: PermissionAction) => boolean,
+): boolean {
+  if (isKasirRole && item.href === "/settings") return false;
+  return can(item.module, item.action ?? "view");
+}
+
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -110,7 +123,7 @@ function isActive(pathname: string, href: string): boolean {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout, can, roleName } = useAuth();
+  const { user, logout, can, roleName, roleCode } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -125,9 +138,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!user) return null;
 
+  const isKasirRole = isKasirRoleCode(roleCode);
   const visibleGroups = NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => can(item.module, item.action ?? "view")),
+    items: group.items.filter((item) => isNavItemVisible(item, isKasirRole, can)),
   })).filter((group) => group.items.length > 0);
   const displayRole = roleName ?? (user.role === "owner" ? "Owner" : "Kasir");
 

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, RefreshCw } from "lucide-react";
+import { CalendarDays, FileSpreadsheet, FileText, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 import { useSalesReport } from "@/lib/api/queries";
-import { getReferenceDate } from "@/lib/api/client";
+import { exportSalesReport, getReferenceDate } from "@/lib/api/client";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/stat-card";
 import { SalesTrendChart } from "@/components/charts/sales-trend-chart";
@@ -14,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { PaymentMethod, SalesReport } from "@/lib/api/types";
+import type { PaymentMethod, SalesReport, SalesReportExportFormat } from "@/lib/api/types";
 import { addDays, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 
 type Preset = "today" | "7d" | "month" | "custom";
@@ -70,6 +71,20 @@ export default function ReportsPage() {
 
   const rangeValid = Boolean(from && to && from <= to);
   const { data, isLoading, error, refetch } = useSalesReport(from, to, rangeValid);
+  const [exporting, setExporting] = useState<SalesReportExportFormat | null>(null);
+
+  async function handleExport(format: SalesReportExportFormat) {
+    if (!rangeValid || exporting) return;
+    setExporting(format);
+    try {
+      await exportSalesReport(from, to, format);
+      toast.success(format === "xlsx" ? "Laporan Excel berhasil diunduh." : "Laporan PDF berhasil diunduh.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengekspor laporan.");
+    } finally {
+      setExporting(null);
+    }
+  }
 
   const maxMethodTotal = Math.max(1, ...(data?.by_payment_method.map((row) => row.total_amount) ?? [1]));
   const revenueByMethod = useMemo(() => {
@@ -82,14 +97,34 @@ export default function ReportsPage() {
         title="Laporan"
         description="Penjualan dan estimasi laba kotor berdasarkan harga modal saat transaksi (zona waktu WIB)."
         actions={
-          <Tabs value={preset} onValueChange={(value) => setPreset(value as Preset)}>
-            <TabsList aria-label="Periode laporan">
-              <TabsTrigger value="today">Hari Ini</TabsTrigger>
-              <TabsTrigger value="7d">7 Hari</TabsTrigger>
-              <TabsTrigger value="month">Bulan Ini</TabsTrigger>
-              <TabsTrigger value="custom">Kustom</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <>
+            <Tabs value={preset} onValueChange={(value) => setPreset(value as Preset)}>
+              <TabsList aria-label="Periode laporan">
+                <TabsTrigger value="today">Hari Ini</TabsTrigger>
+                <TabsTrigger value="7d">7 Hari</TabsTrigger>
+                <TabsTrigger value="month">Bulan Ini</TabsTrigger>
+                <TabsTrigger value="custom">Kustom</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Button
+              variant="secondary"
+              disabled={!rangeValid || exporting !== null}
+              loading={exporting === "xlsx"}
+              onClick={() => void handleExport("xlsx")}
+            >
+              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+              Ekspor Excel
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={!rangeValid || exporting !== null}
+              loading={exporting === "pdf"}
+              onClick={() => void handleExport("pdf")}
+            >
+              <FileText className="h-4 w-4" aria-hidden="true" />
+              Ekspor PDF
+            </Button>
+          </>
         }
       />
 

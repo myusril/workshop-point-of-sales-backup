@@ -1,11 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { liveAdapter } from "@/lib/api/live-adapter";
+import { clearLiveTokens, liveAdapter } from "@/lib/api/live-adapter";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
     json: async () => body,
+  } as unknown as Response;
+}
+
+function binaryResponse(bytes: BlobPart, headers: Record<string, string>, status = 200): Response {
+  const normalized = new Map(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]));
+  const blob = new Blob([bytes]);
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (name: string) => normalized.get(name.toLowerCase()) ?? null },
+    blob: async () => blob,
+    json: async () => ({}),
   } as unknown as Response;
 }
 
@@ -175,5 +187,61 @@ describe("liveAdapter role & hak akses", () => {
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as Record<string, unknown>;
     expect(body).toMatchObject({ role_id: "role-custom" });
     expect(body).not.toHaveProperty("notes");
+  });
+});
+
+describe("liveAdapter export laporan", () => {
+  afterEach(() => {
+    clearLiveTokens();
+    vi.restoreAllMocks();
+  });
+
+  it("memanggil endpoint xlsx/pdf dengan from/to, cookie, dan header Authorization", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            access_token: "token-123",
+            refresh_token: "refresh-123",
+            expires_in: 900,
+            user: {
+              id: "usr-owner",
+              name: "Owner",
+              username: "owner",
+              role: "owner",
+              role_code: "owner",
+              is_active: true,
+            },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        binaryResponse("xlsx-bytes", {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": 'attachment; filename="laporan-penjualan-2026-12-01_2026-12-27.xlsx"',
+        }),
+      )
+      .mockResolvedValueOnce(
+        binaryResponse("%PDF-1.4", {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": 'attachment; filename="laporan-penjualan-2026-12-01_2026-12-27.pdf"',
+        }),
+      );
+
+    await liveAdapter.login("owner", "rahasia");
+
+    const xlsx = await liveAdapter.exportSalesReport("2026-12-01", "2026-12-27", "xlsx");
+    expect(xlsx.filename).toBe("laporan-penjualan-2026-12-01_2026-12-27.xlsx");
+    const [xlsxUrl, xlsxInit] = fetchMock.mock.calls[1];
+    expect(String(xlsxUrl)).toMatch(/\/reports\/sales\/export\/xlsx\?from=2026-12-01&to=2026-12-27$/);
+    expect(xlsxInit?.method).toBe("GET");
+    expect(xlsxInit?.credentials).toBe("include");
+    expect((xlsxInit?.headers as Record<string, string>).Authorization).toBe("Bearer token-123");
+
+    const pdf = await liveAdapter.exportSalesReport("2026-12-01", "2026-12-27", "pdf");
+    expect(pdf.filename).toBe("laporan-penjualan-2026-12-01_2026-12-27.pdf");
+    const [pdfUrl] = fetchMock.mock.calls[2];
+    expect(String(pdfUrl)).toMatch(/\/reports\/sales\/export\/pdf\?from=2026-12-01&to=2026-12-27$/);
   });
 });
