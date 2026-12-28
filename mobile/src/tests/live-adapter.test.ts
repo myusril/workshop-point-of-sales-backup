@@ -81,3 +81,45 @@ describe("live adapter pagination", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("live adapter logout", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("mengirim refresh_token ke /auth/logout dan membersihkan token di memori", async () => {
+    const fetchMock = jest.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) {
+        return jsonResponse({
+          data: {
+            access_token: "acc-1",
+            refresh_token: "ref-1",
+            user: { id: "usr-kasir", name: "Rina Marlina", role: "kasir" },
+          },
+        });
+      }
+      if (url.endsWith("/auth/logout")) return jsonResponse({ data: null });
+      return jsonResponse({ data: { workshop_name: "AutoPOS" } });
+    });
+
+    const adapter = createLiveAdapter();
+    await adapter.login("rina.kasir", "kasir2026", "device");
+    await adapter.logout("ref-1");
+
+    const logoutCall = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/auth/logout"));
+    expect(logoutCall).toBeDefined();
+    if (!logoutCall) throw new Error("request /auth/logout tidak terkirim");
+    const [, logoutInit] = logoutCall;
+    expect(logoutInit?.method).toBe("POST");
+    expect(JSON.parse(String(logoutInit?.body))).toEqual({ refresh_token: "ref-1" });
+
+    fetchMock.mockClear();
+    await adapter.getSettings();
+    const settingsCall = fetchMock.mock.calls[0];
+    expect(settingsCall).toBeDefined();
+    if (!settingsCall) throw new Error("request settings tidak terkirim");
+    const [, settingsInit] = settingsCall;
+    expect((settingsInit?.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+});

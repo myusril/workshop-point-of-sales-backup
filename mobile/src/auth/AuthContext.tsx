@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { getApi } from "../api/adapter";
 import type { User } from "../api/types";
 import { storageDelete, storageGet, storageSet } from "../lib/storage";
@@ -25,6 +25,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<User | null>(null);
+  const memoryRefreshToken = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const parsed = JSON.parse(raw) as StoredSession;
           if (parsed?.user && parsed.access_token) {
             if (active) {
+              memoryRefreshToken.current = parsed.refresh_token ?? null;
               setUser(parsed.user);
               setStatus("authenticated");
               if (getApi().mode === "live") {
@@ -62,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (username: string, password: string, remember = true): Promise<User> => {
     const result = await getApi().login(username, password, "PostgreSQL");
+    memoryRefreshToken.current = result.session.refresh_token ?? null;
     if (remember) {
       const session: StoredSession = {
         user: result.user,
@@ -78,15 +81,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    let refreshToken = memoryRefreshToken.current;
     try {
       const raw = await storageGet(SESSION_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as StoredSession;
-        await getApi().logout(parsed.refresh_token);
+        refreshToken = parsed.refresh_token ?? refreshToken;
       }
+    } catch {
+      // sesi tersimpan rusak, tetap coba cabut token di memori
+    }
+    try {
+      if (refreshToken) await getApi().logout(refreshToken);
     } catch {
       // logout lokal tetap jalan
     }
+    memoryRefreshToken.current = null;
     await storageDelete(SESSION_KEY);
     if (getApi().mode === "live") {
       try {
