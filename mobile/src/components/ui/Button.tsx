@@ -1,7 +1,8 @@
 import React from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { Button as GsButton, ButtonSpinner, ButtonText, HStack } from "@gluestack-ui/themed";
 import { useTheme } from "../../theme/ThemeProvider";
-import { AppText } from "./Text";
+import { fonts } from "../../theme/tokens";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -51,14 +52,14 @@ export function Button({
   const tone = palette[variant];
 
   return (
-    <Pressable
+    <GsButton
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: Boolean(isDisabled) }}
-      disabled={isDisabled}
+      accessibilityState={{ disabled: Boolean(isDisabled), busy: Boolean(loading) }}
+      disabled={Boolean(isDisabled)}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         {
           height,
@@ -66,22 +67,32 @@ export function Button({
           borderRadius: radiusValue,
           backgroundColor: tone.bg,
           borderColor: tone.border,
-          opacity: isDisabled ? 0.45 : pressed ? 0.85 : 1,
+          opacity: isDisabled ? 0.45 : 1,
         },
         fullWidth ? styles.fullWidth : null,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={tone.text} />
-      ) : icon ? (
-        <View style={styles.icon}>{icon}</View>
-      ) : null}
-      <AppText style={{ fontSize, fontWeight: "600", color: tone.text }} numberOfLines={1}>
-        {label}
-      </AppText>
-      {iconRight && !loading ? <View style={styles.icon}>{iconRight}</View> : null}
-    </Pressable>
+        <ButtonSpinner color={tone.text} />
+      ) : (
+        <HStack alignItems="center" style={styles.content}>
+          {icon ? icon : null}
+          <ButtonText
+            style={{
+              fontSize,
+              fontWeight: "600",
+              color: tone.text,
+              fontFamily: fonts.sans,
+            }}
+            numberOfLines={1}
+          >
+            {label}
+          </ButtonText>
+          {iconRight ? iconRight : null}
+        </HStack>
+      )}
+    </GsButton>
   );
 }
 
@@ -90,9 +101,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
     borderWidth: 1,
   },
   fullWidth: { width: "100%" },
-  icon: { alignItems: "center", justifyContent: "center" },
+  content: { gap: 8 },
 });

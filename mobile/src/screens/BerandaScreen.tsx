@@ -1,5 +1,5 @@
 import React from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
@@ -26,6 +26,7 @@ import { useDashboard, useSettings } from "../api/queries";
 import { usePrinter } from "../printer/PrinterProvider";
 import { useToast } from "../components/ui/Toast";
 import { AppText } from "../components/ui/Text";
+import { Spinner } from "../components/ui/Spinner";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -88,7 +89,7 @@ export function BerandaScreen({ onOpenTab }: { onOpenTab: (tab: MainTab) => void
 
         {dashboard.isLoading ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator color={colors.accent} />
+            <Spinner color={colors.accent} />
             <AppText variant="caption" color={colors.textMuted}>
               Memuat ringkasan…
             </AppText>

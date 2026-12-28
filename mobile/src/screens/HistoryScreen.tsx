@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { History as HistoryIcon, Search } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { useTransactions } from "../api/queries";
 import { AppText } from "../components/ui/Text";
+import { Spinner } from "../components/ui/Spinner";
 import { Card } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { Input } from "../components/ui/Input";
@@ -79,7 +80,7 @@ export function HistoryScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: Main
 
         {transactions.isLoading ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator color={colors.accent} />
+            <Spinner color={colors.accent} />
           </View>
         ) : transactions.isError ? (
           <Card style={{ borderColor: colors.danger, backgroundColor: colors.dangerSoft }}>

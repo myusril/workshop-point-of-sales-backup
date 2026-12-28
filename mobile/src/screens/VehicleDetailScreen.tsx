@@ -1,11 +1,12 @@
 import React from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ArrowLeft, CircleAlert, Clock, Gauge, Pencil, Plus } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { radius } from "../theme/tokens";
 import { useVehicleHistory } from "../api/queries";
 import { AppText } from "../components/ui/Text";
+import { Spinner } from "../components/ui/Spinner";
 import { Card } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { Avatar } from "../components/ui/Avatar";
@@ -65,7 +66,7 @@ export function VehicleDetailScreen({ route, navigation }: Props) {
       />
       {history.isLoading ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator color={colors.accent} />
+          <Spinner color={colors.accent} />
         </View>
       ) : history.isError || !data ? (
         <View style={{ padding: 16 }}>

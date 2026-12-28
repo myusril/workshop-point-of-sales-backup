@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { Box, HStack } from "@gluestack-ui/themed";
 import { CheckCircle2, CircleAlert, Info } from "lucide-react-native";
 import { useTheme } from "../../theme/ThemeProvider";
 import { AppText } from "./Text";
@@ -32,7 +33,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       {toast ? (
         <View pointerEvents="none" style={styles.layer}>
-          <View style={[styles.toast, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <HStack style={[styles.toast, { backgroundColor: colors.surface, borderColor: colors.border }]} alignItems="center">
             {toast.tone === "error" ? (
               <CircleAlert size={16} color={toneColor} />
             ) : toast.tone === "info" ? (
@@ -40,10 +41,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             ) : (
               <CheckCircle2 size={16} color={toneColor} />
             )}
-            <AppText variant="bodyMedium" weight="600" style={styles.text} numberOfLines={3}>
-              {toast.message}
-            </AppText>
-          </View>
+            <Box style={styles.text}>
+              <AppText variant="bodyMedium" weight="600" numberOfLines={3}>
+                {toast.message}
+              </AppText>
+            </Box>
+          </HStack>
         </View>
       ) : null}
     </ToastContext.Provider>
@@ -59,8 +62,6 @@ export function useToast(): ToastContextValue {
 const styles = StyleSheet.create({
   layer: { position: "absolute", top: 14, left: 0, right: 0, alignItems: "center", zIndex: 999, paddingHorizontal: 16 },
   toast: {
-    flexDirection: "row",
-    alignItems: "center",
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 11,

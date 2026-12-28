@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ChevronRight, LogOut, Moon, Printer, ShieldCheck, Sun, UserRound } from "lucide-react-native";
@@ -14,6 +14,7 @@ import { Button } from "../components/ui/Button";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { Topbar } from "../components/ui/Topbar";
 import { useToast } from "../components/ui/Toast";
+import { AppModal } from "../components/ui/AppModal";
 import type { RootStackParamList, MainTab } from "../navigation/types";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -136,10 +137,7 @@ export function AkunScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: MainTab
         />
       </ScrollView>
 
-      <Modal visible={logoutOpen} transparent animationType="fade" onRequestClose={() => setLogoutOpen(false)}>
-        <View style={[styles.modalBackdrop, { backgroundColor: colors.overlay }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setLogoutOpen(false)} accessibilityLabel="Tutup dialog" />
-          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <AppModal visible={logoutOpen} onClose={() => setLogoutOpen(false)}>
             <AppText variant="h2" weight="700">
               Keluar dari Akun?
             </AppText>
@@ -157,9 +155,7 @@ export function AkunScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: MainTab
                 style={{ flex: 1 }}
               />
             </View>
-          </View>
-        </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 }

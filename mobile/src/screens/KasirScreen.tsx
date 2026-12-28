@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -40,6 +38,8 @@ import { getApi } from "../api/adapter";
 import type { CatalogItem, Vehicle } from "../api/types";
 import { usePrinter } from "../printer/PrinterProvider";
 import { AppText } from "../components/ui/Text";
+import { Spinner } from "../components/ui/Spinner";
+import { AppModal } from "../components/ui/AppModal";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -83,7 +83,7 @@ function makeIdempotencyKey(): string {
 }
 
 export function KasirScreen({ route, navigation }: Props) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -505,11 +505,8 @@ export function KasirScreen({ route, navigation }: Props) {
         )}
       </View>
 
-      <Modal visible={quickAdd !== null} transparent animationType="fade" onRequestClose={() => setQuickAdd(null)}>
-        <View style={[styles.modalBackdrop, { backgroundColor: colors.overlay }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setQuickAdd(null)} accessibilityLabel="Tutup dialog" />
+      <AppModal visible={quickAdd !== null} onClose={() => setQuickAdd(null)} maxWidth={460}>
           <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ width: "100%", maxWidth: 460 }}>
-            <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }, !isDark ? styles.modalShadow : null]}>
               <AppText variant="h2" weight="700">
                 {quickAdd === "customer" ? "Tambah Pelanggan Baru" : "Tambah Kendaraan Baru"}
               </AppText>
@@ -569,10 +566,8 @@ export function KasirScreen({ route, navigation }: Props) {
                 <Button label="Batal" variant="secondary" onPress={() => setQuickAdd(null)} disabled={quickSaving} style={{ flex: 1 }} />
                 <Button label="Simpan" onPress={() => void handleQuickSave()} loading={quickSaving} style={{ flex: 1 }} />
               </View>
-            </View>
-          </KeyboardAvoidingView>
-        </View>
-      </Modal>
+            </KeyboardAvoidingView>
+      </AppModal>
     </View>
   );
 }
@@ -669,7 +664,7 @@ function CatalogArea({
 
       {loading ? (
         <View style={{ paddingVertical: 28, alignItems: "center" }}>
-          <ActivityIndicator color={colors.accent} />
+          <Spinner color={colors.accent} />
         </View>
       ) : error ? (
         <Card style={{ borderColor: colors.danger, backgroundColor: colors.dangerSoft }}>

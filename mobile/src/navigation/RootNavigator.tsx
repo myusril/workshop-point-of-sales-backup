@@ -1,8 +1,9 @@
 import React from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { DarkTheme, DefaultTheme, NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useTheme } from "../theme/ThemeProvider";
+import { Spinner } from "../components/ui/Spinner";
 import { useAuth } from "../auth/AuthContext";
 import { LoginScreen } from "../screens/LoginScreen";
 import { AppShell } from "./AppShell";
@@ -37,7 +38,7 @@ export function RootNavigator() {
   if (status === "loading") {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg }}>
-        <ActivityIndicator color={colors.accent} />
+        <Spinner color={colors.accent} />
       </View>
     );
   }

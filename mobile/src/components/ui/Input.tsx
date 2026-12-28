@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type KeyboardTypeOptions, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Input as GsInput, InputField } from "@gluestack-ui/themed";
 import { useTheme } from "../../theme/ThemeProvider";
 import { fonts, radius, typography } from "../../theme/tokens";
 import { AppText } from "./Text";
@@ -66,7 +67,7 @@ export function Input({
           {label}
         </AppText>
       ) : null}
-      <View
+      <GsInput
         style={[
           styles.field,
           multiline ? styles.fieldMultiline : null,
@@ -78,7 +79,7 @@ export function Input({
         ]}
       >
         {icon ? <View style={styles.icon}>{icon}</View> : null}
-        <TextInput
+        <InputField
           testID={testID}
           accessibilityLabel={accessibilityLabel ?? label}
           value={value}
@@ -110,7 +111,7 @@ export function Input({
           ]}
         />
         {rightSlot ? <View style={styles.right}>{rightSlot}</View> : null}
-      </View>
+      </GsInput>
       {error ? (
         <AppText variant="caption" color={colors.danger} style={styles.message}>
           {error}
@@ -180,6 +181,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     paddingVertical: 0,
+    paddingHorizontal: 0,
     minHeight: 46,
   },
   inputMultiline: { minHeight: 68, textAlignVertical: "top", paddingTop: 2 },

@@ -1,5 +1,6 @@
 import React from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { Box, HStack } from "@gluestack-ui/themed";
 import { useTheme } from "../../theme/ThemeProvider";
 import { radius } from "../../theme/tokens";
 import { AppText } from "./Text";
@@ -7,7 +8,7 @@ import { AppText } from "./Text";
 export function Card({ children, style, padded = true, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean; testID?: string }) {
   const { colors, isDark } = useTheme();
   return (
-    <View
+    <Box
       testID={testID}
       style={[
         styles.card,
@@ -21,21 +22,21 @@ export function Card({ children, style, padded = true, testID }: { children: Rea
       ]}
     >
       {children}
-    </View>
+    </Box>
   );
 }
 
 export function CardHeader({ title, right }: { title: string; right?: React.ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.header, { borderBottomColor: colors.border }]}>
-      <View style={styles.headerTitle}>
+    <HStack style={[styles.header, { borderBottomColor: colors.border }]} alignItems="center" justifyContent="space-between">
+      <Box style={styles.headerTitle}>
         <AppText variant="h2" weight="700">
           {title}
         </AppText>
-      </View>
+      </Box>
       {right}
-    </View>
+    </HStack>
   );
 }
 
@@ -43,9 +44,6 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.lg },
   shadow: { shadowColor: "#0C1613", shadowOpacity: 0.05, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
     gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 12,

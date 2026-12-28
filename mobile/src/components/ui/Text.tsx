@@ -1,11 +1,12 @@
 import React from "react";
-import { Text as RNText, type TextProps, type TextStyle } from "react-native";
+import { Text as GsText } from "@gluestack-ui/themed";
+import type { TextStyle } from "react-native";
 import { useTheme } from "../../theme/ThemeProvider";
 import { fonts, typography } from "../../theme/tokens";
 
 export type TextVariant = keyof typeof typography;
 
-interface AppTextProps extends TextProps {
+interface AppTextProps extends Omit<React.ComponentProps<typeof GsText>, "children" | "style"> {
   variant?: TextVariant;
   color?: string;
   mono?: boolean;
@@ -13,6 +14,7 @@ interface AppTextProps extends TextProps {
   weight?: TextStyle["fontWeight"];
   align?: TextStyle["textAlign"];
   uppercase?: boolean;
+  style?: TextStyle | TextStyle[];
   children?: React.ReactNode;
 }
 
@@ -20,7 +22,7 @@ export function AppText({ variant = "body", color, mono, numeric, weight, align,
   const { colors } = useTheme();
   const base = typography[variant];
   return (
-    <RNText
+    <GsText
       {...rest}
       style={[
         base,
@@ -33,7 +35,7 @@ export function AppText({ variant = "body", color, mono, numeric, weight, align,
       ]}
     >
       {children}
-    </RNText>
+    </GsText>
   );
 }
 

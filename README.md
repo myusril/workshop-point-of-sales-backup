@@ -8,7 +8,7 @@ AutoPOS adalah sistem Point of Sale (POS) dan back-office untuk bengkel mobil (s
 | --- | --- |
 | `api/` | Backend REST API — Hono + TypeScript + Zod + Drizzle ORM + PostgreSQL |
 | `web/` | Web Back-Office — Next.js (App Router) + shadcn/ui + TanStack Query/Table |
-| `mobile/` | Mobile POS — Expo (React Native) + TanStack Query + printer thermal ESC/POS |
+| `mobile/` | Mobile POS — Expo (React Native) + gluestack-ui + TanStack Query + printer thermal ESC/POS |
 | `docs/` | SSOT produk: `prd.md`, `app-flow.md`, `db-schema.md`, `api-contract.md`, `design-preview/` |
 | `DESIGN.md` | Panduan desain UI untuk Web Back-Office & Mobile POS |
 | `docker-compose.yml` | PostgreSQL 16 + Hono API untuk local dev/demo |
@@ -28,7 +28,7 @@ pnpm test
 ```
 
 - Akun demo mode mock: `rina.kasir` / `kasir2026` (Kasir) atau `andi.owner` / `owner2026` (Owner).
-- Printer thermal Bluetooth ESC/POS 58mm/80mm memakai `react-native-bluetooth-classic` (ter-autolink) + config plugin `mobile/plugins/withBluetoothClassic.js` (izin Android 12+ `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT`, izin & protokol MFi iOS). Di Expo Go/Jest modul native tidak tersedia sehingga otomatis memakai transport simulasi yang aman.
+- Printer thermal Bluetooth ESC/POS 58mm/80mm memakai `@ricka7x/expo-thermal-printer` (modul Expo resmi, ter-autolink via `expo-modules-core`, config plugin resmi di `app.json`). Android memakai Bluetooth Classic SPP untuk printer yang sudah di-pair; iOS memakai BLE. Di Expo Go/Jest modul native tidak tersedia sehingga otomatis memakai transport simulasi yang aman.
 - Mode live membaca `EXPO_PUBLIC_API_URL` (default `http://localhost:3001/api/v1`).
 
 ### Development Build Native (Bluetooth Thermal Nyata)
@@ -43,8 +43,8 @@ npx expo run:android          # atau: npx expo run:ios
 ```
 
 - `expo-dev-client` dan profil `development` di `mobile/eas.json` sudah disiapkan.
-- `newArchEnabled: false` di `app.json` dipilih agar bridge native `react-native-bluetooth-classic` kompatibel dengan Expo 54 / RN 0.81.
-- iOS Bluetooth Classic membutuhkan protokol MFi sesuai printer (default Epson ESC/P, Star, Zebra dapat disesuaikan di `plugins/withBluetoothClassic.js`).
+- Arsitektur baru (New Architecture) aktif secara default di Expo 54 / RN 0.81 — tidak ada lagi flag `newArchEnabled: false`.
+- iOS hanya mendukung printer thermal yang mengekspos Bluetooth Low Energy (BLE) / dual-mode; printer Classic-only tetap berfungsi di Android. Deployment target iOS dinaikkan ke **16.4** lewat `expo-build-properties` agar sesuai podspec `@ricka7x/expo-thermal-printer` (Expo 54 default 15.1).
 
 ## Menjalankan Cepat (Docker Compose)
 

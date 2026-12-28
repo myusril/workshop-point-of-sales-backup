@@ -6,7 +6,6 @@
     "version": "1.0.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": false,
     "splash": {
       "backgroundColor": "#0B1110"
     },
@@ -23,14 +22,17 @@
     "plugins": [
       "expo-secure-store",
       [
-        "./plugins/withBluetoothClassic",
+        "@ricka7x/expo-thermal-printer",
         {
-          "iosProtocols": [
-            "com.epson.escp",
-            "com.epson.escpos",
-            "com.starmicronics.starprnt",
-            "com.zebra.rawport"
-          ]
+          "bluetoothPermission": "AutoPOS memerlukan Bluetooth untuk menghubungkan dan mencetak nota ke printer thermal ESC/POS."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
         }
       ]
     ]

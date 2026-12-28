@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AlertCircle, ArrowLeft, Save } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { useCreateVehicle, useCustomers, useUpdateVehicle, useVehicles } from "../api/queries";
 import { AppText } from "../components/ui/Text";
+import { Spinner } from "../components/ui/Spinner";
 import { Card } from "../components/ui/Card";
 import { Input, IconButton } from "../components/ui/Input";
 import { Button } from "../components/ui/Button";
@@ -109,7 +110,7 @@ export function VehicleFormScreen({ route, navigation }: Props) {
       />
       {loadingInitial ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator color={colors.accent} />
+          <Spinner color={colors.accent} />
         </View>
       ) : (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>

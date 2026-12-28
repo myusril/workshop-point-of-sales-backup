@@ -14,6 +14,9 @@ const transformAllow = [
   "lucide-react-native",
   "react-native-safe-area-context",
   "react-native-screens",
+  "@gluestack-ui",
+  "@gluestack-style",
+  "react-native-web",
 ].join("|");
 
 module.exports = {

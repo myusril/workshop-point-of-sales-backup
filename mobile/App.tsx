@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { View } from "react-native";
+import { GluestackUIProvider } from "@gluestack-ui/themed";
+import { config } from "@gluestack-ui/config";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -43,8 +45,9 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
+      <GluestackUIProvider config={config}>
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
           <ToastProvider>
             <PrinterProvider>
               <AuthProvider>
@@ -52,8 +55,9 @@ export default function App() {
               </AuthProvider>
             </PrinterProvider>
           </ToastProvider>
-        </ThemeProvider>
-      </QueryClientProvider>
+          </ThemeProvider>
+        </QueryClientProvider>
+      </GluestackUIProvider>
     </SafeAreaProvider>
   );
 }

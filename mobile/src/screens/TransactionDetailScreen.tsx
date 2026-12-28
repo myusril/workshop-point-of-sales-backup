@@ -1,11 +1,13 @@
 import React, { useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { ScrollView, Share, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AlertCircle, ArrowLeft, CheckCircle2, Printer, Share2, Trash2 } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { useTransaction, useVoidTransaction } from "../api/queries";
 import { usePrinter } from "../printer/PrinterProvider";
 import { AppText } from "../components/ui/Text";
+import { Spinner } from "../components/ui/Spinner";
+import { AppModal } from "../components/ui/AppModal";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -29,7 +31,7 @@ type Props = NativeStackScreenProps<RootStackParamList, "TransactionDetail">;
 
 export function TransactionDetailScreen({ route, navigation }: Props) {
   const { transactionId } = route.params;
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { showToast } = useToast();
   const { state: printerState } = usePrinter();
   const transaction = useTransaction(transactionId);
@@ -82,7 +84,7 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
       />
       {transaction.isLoading ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator color={colors.accent} />
+          <Spinner color={colors.accent} />
         </View>
       ) : transaction.isError || !trx ? (
         <View style={{ padding: 16 }}>
@@ -289,10 +291,7 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
         </ScrollView>
       )}
 
-      <Modal visible={voidOpen} transparent animationType="fade" onRequestClose={() => setVoidOpen(false)}>
-        <View style={[styles.modalBackdrop, { backgroundColor: colors.overlay }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setVoidOpen(false)} accessibilityLabel="Tutup dialog" />
-          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }, !isDark ? styles.modalShadow : null]}>
+      <AppModal visible={voidOpen} onClose={() => setVoidOpen(false)}>
             <AppText variant="h2" weight="700">
               Batalkan Transaksi
             </AppText>
@@ -321,9 +320,7 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
                 testID="void-confirm"
               />
             </View>
-          </View>
-        </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 }

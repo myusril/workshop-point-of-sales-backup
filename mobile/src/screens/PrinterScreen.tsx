@@ -1,6 +1,7 @@
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { Switch } from "@gluestack-ui/themed";
 import { ArrowLeft, Bluetooth, Check, Printer, ReceiptText, RefreshCw, Unplug } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { usePrinter } from "../printer/PrinterProvider";
@@ -99,8 +100,9 @@ export function PrinterScreen({ navigation }: Props) {
               <AppText style={{ fontSize: 11, color: colors.textMuted, lineHeight: 16 }}>
                 Expo Go / Jest tidak memuat modul Bluetooth native, sehingga aplikasi otomatis memakai printer simulasi dan
                 perintah ESC/POS tetap aman dikirim tanpa crash. Pada development build / build native (expo run:android,
-                eas build --profile development), modul react-native-bluetooth-classic aktif dan dapat memindai, memasangkan,
-                serta mencetak ke printer thermal Bluetooth nyata.
+                eas build --profile development), modul @ricka7x/expo-thermal-printer aktif dan dapat memindai, menghubungkan,
+                serta mencetak ke printer thermal Bluetooth nyata. Di Android, pasangkan printer sekali lewat pengaturan
+                Bluetooth perangkat; di iOS, printer harus mendukung BLE.
               </AppText>
             </View>
           ) : null}
@@ -171,7 +173,7 @@ export function PrinterScreen({ navigation }: Props) {
                       {device.name}
                     </AppText>
                     <AppText style={{ fontSize: 10.5, color: colors.textMuted }} numberOfLines={1}>
-                      {`${device.address}${device.simulated ? " · Simulasi" : device.paired === false ? " · Belum dipasangkan (pair otomatis)" : " · Siap dipakai"}`}
+                      {`${device.address}${device.simulated ? " · Simulasi" : device.paired === false ? " · Siap dihubungkan" : " · Siap dipakai"}`}
                     </AppText>
                   </View>
                   {selected ? <Check size={18} color={colors.accent} /> : null}

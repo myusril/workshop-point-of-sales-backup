@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Car, ChevronRight, Pencil, Plus, Search, UserPlus, Users } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { useCustomers, useVehicles } from "../api/queries";
 import { AppText } from "../components/ui/Text";
+import { Spinner } from "../components/ui/Spinner";
 import { Card } from "../components/ui/Card";
 import { Input, IconButton } from "../components/ui/Input";
 import { Avatar } from "../components/ui/Avatar";
@@ -60,7 +61,7 @@ export function CustomersScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: Ma
 
         {loading ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator color={colors.accent} />
+            <Spinner color={colors.accent} />
           </View>
         ) : error ? (
           <Card style={{ borderColor: colors.danger, backgroundColor: colors.dangerSoft }}>

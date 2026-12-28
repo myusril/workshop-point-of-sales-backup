@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Check, Eye, EyeOff, LockKeyhole, LogIn, ShieldCheck, UserRound, Wrench } from "lucide-react-native";
+import { Checkbox, CheckboxIndicator, CheckboxLabel } from "@gluestack-ui/themed";
 import { useTheme } from "../theme/ThemeProvider";
 import { radius } from "../theme/tokens";
 import { LogoMark } from "../components/LogoMark";
@@ -107,24 +108,25 @@ export function LoginScreen() {
           ) : null}
 
           <View style={styles.rowBetween}>
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: remember }}
-              onPress={() => setRemember((prev) => !prev)}
+            <Checkbox
+              value="remember"
+              isChecked={remember}
+              onChange={(checked) => setRemember(checked)}
+              accessibilityLabel="Ingat Perangkat Ini"
               style={styles.checkRow}
             >
-              <View
+              <CheckboxIndicator
                 style={[
                   styles.checkbox,
                   { borderColor: remember ? colors.accent : colors.borderStrong, backgroundColor: remember ? colors.accent : "transparent" },
                 ]}
               >
                 {remember ? <Check size={12} color={colors.accentContrast} strokeWidth={3} /> : null}
-              </View>
-              <AppText variant="caption" color={colors.textMuted} weight="500">
+              </CheckboxIndicator>
+              <CheckboxLabel style={{ fontSize: 12, lineHeight: 16, fontWeight: "500", color: colors.textMuted }}>
                 Ingat Perangkat Ini
-              </AppText>
-            </Pressable>
+              </CheckboxLabel>
+            </Checkbox>
             <Pressable
               accessibilityRole="button"
               onPress={() => showToast("Hubungi Owner/Admin bengkel untuk mengatur ulang kata sandi.", "info")}

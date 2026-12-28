@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
+import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { Switch } from "@gluestack-ui/themed";
 import { ArrowLeft, Bluetooth, CheckCircle2, CircleAlert, Printer, ReceiptText, Share2 } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { useTransaction } from "../api/queries";
 import { usePrinter } from "../printer/PrinterProvider";
 import { AppText } from "../components/ui/Text";
+import { Spinner } from "../components/ui/Spinner";
 import { Card } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -69,7 +71,7 @@ export function ReceiptScreen({ route, navigation }: Props) {
       />
       {transaction.isLoading ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator color={colors.accent} />
+          <Spinner color={colors.accent} />
         </View>
       ) : transaction.isError || !trx ? (
         <View style={{ padding: 16 }}>

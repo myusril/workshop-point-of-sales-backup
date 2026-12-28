@@ -1,8 +1,7 @@
 import type { TransactionDetail } from "../api/types";
-import { bytesToBase64 } from "./base64";
 import { buildReceiptEscPos, buildTestPrintEscPos } from "./escpos";
 import type { PaperSize } from "./receipt";
-import { NativeModules, PermissionsAndroid, Platform } from "react-native";
+import { Platform } from "react-native";
 import { storageGet, storageSet } from "./storage";
 
 export interface PrinterDevice {
@@ -43,24 +42,51 @@ const DEVICE_KEY = "autopos.mobile.printer.device";
 const PAPER_KEY = "autopos.mobile.printer.paper";
 const AUTO_PRINT_KEY = "autopos.mobile.printer.autoprint";
 
-interface NativeBluetoothDevice {
-  address?: string;
-  id?: string;
-  name?: string;
+export interface ThermalPrinterDeviceInfo {
+  name: string;
+  address: string;
   bonded?: boolean;
-  write?: (data: string, encoding?: string) => Promise<unknown>;
-  disconnect?: () => Promise<unknown>;
 }
 
-interface NativeBluetoothModule {
-  isBluetoothEnabled?: () => Promise<boolean>;
-  requestBluetoothEnabled?: () => Promise<boolean>;
-  getBondedDevices?: () => Promise<NativeBluetoothDevice[]>;
-  startDiscovery?: () => Promise<NativeBluetoothDevice[]>;
-  connectToDevice?: (address: string, options?: unknown) => Promise<NativeBluetoothDevice>;
-  pairDevice?: (address: string) => Promise<NativeBluetoothDevice>;
-  writeToDevice?: (address: string, message: string, encoding?: string) => Promise<unknown>;
-  disconnectFromDevice?: (address: string) => Promise<unknown>;
+export interface ThermalPrinterSdk {
+  isPrintingSupported: () => boolean;
+  getThermalPrinterModule: () => unknown;
+  findPrinters: (options?: { scanTimeoutMs?: number }) => Promise<ThermalPrinterDeviceInfo[]>;
+  connectToPrinter: (address: string) => Promise<void>;
+  printBytes: (bytes: Uint8Array) => Promise<void>;
+  disconnectPrinter: () => Promise<void>;
+}
+
+const TRANSPORT_MESSAGES: Record<string, string> = {
+  bluetooth_off: "Bluetooth mati. Aktifkan Bluetooth perangkat terlebih dahulu.",
+  permission_denied: "Izin Bluetooth ditolak. Izinkan akses Bluetooth untuk mencetak struk.",
+  not_connected: "Printer belum terhubung. Pilih dan hubungkan printer terlebih dahulu.",
+  write_failed: "Gagal mengirim data ke printer. Periksa koneksi printer.",
+  unsupported: "Cetak Bluetooth hanya tersedia di aplikasi Android/iOS (dev-client/EAS Build).",
+};
+
+function normalizeThermalError(error: unknown, fallback: string): Error {
+  if (error && typeof error === "object") {
+    const candidate = error as { code?: unknown; message?: unknown };
+    const code = typeof candidate.code === "string" ? candidate.code : null;
+    if (code && TRANSPORT_MESSAGES[code]) return new Error(TRANSPORT_MESSAGES[code]);
+    if (typeof candidate.message === "string" && candidate.message) return new Error(candidate.message);
+  }
+  if (error instanceof Error && error.message) return error;
+  return new Error(fallback);
+}
+
+export function loadThermalPrinterSdk(): ThermalPrinterSdk | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const sdk = require("@ricka7x/expo-thermal-printer") as Partial<ThermalPrinterSdk>;
+    if (!sdk || typeof sdk.isPrintingSupported !== "function" || !sdk.isPrintingSupported()) return null;
+    // Expo Go / Jest: modul native tidak ada, requireNativeModule akan melempar.
+    sdk.getThermalPrinterModule?.();
+    return sdk as ThermalPrinterSdk;
+  } catch {
+    return null;
+  }
 }
 
 export interface PrinterTransport {
@@ -70,37 +96,6 @@ export interface PrinterTransport {
   connect: (device: PrinterDevice) => Promise<void>;
   write: (device: PrinterDevice, bytes: number[]) => Promise<void>;
   disconnect: (device: PrinterDevice) => Promise<void>;
-}
-
-async function requestBluetoothPermissions(): Promise<void> {
-  if (Platform.OS !== "android") return;
-  try {
-    if (Platform.Version >= 31) {
-      await PermissionsAndroid.requestMultiple([
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-      ]);
-    } else {
-      await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
-    }
-  } catch {
-    // izin gagal/ditolak akan ditangani oleh error native saat memanggil modul
-  }
-}
-
-function loadNativeBluetooth(): NativeBluetoothModule | null {
-  if (!NativeModules.RNBluetoothClassic) return null;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const imported = require("react-native-bluetooth-classic") as ({ default?: NativeBluetoothModule } & NativeBluetoothModule) | null;
-    const mod = imported?.default ?? imported;
-    if (mod && typeof mod.getBondedDevices === "function" && typeof mod.connectToDevice === "function") {
-      return mod;
-    }
-  } catch {
-    // Modul native tidak tersedia di Expo Go / Jest
-  }
-  return null;
 }
 
 class SimulatedTransport implements PrinterTransport {
@@ -137,120 +132,66 @@ class SimulatedTransport implements PrinterTransport {
   }
 }
 
-class NativeBluetoothTransport implements PrinterTransport {
+class NativeThermalTransport implements PrinterTransport {
   kind: PrinterTransportKind = "native";
-  private connections = new Map<string, NativeBluetoothDevice>();
+  private activeAddress: string | null = null;
 
-  constructor(private readonly mod: NativeBluetoothModule) {}
+  constructor(private readonly sdk: ThermalPrinterSdk) {}
 
-  private toPrinterDevice(item: NativeBluetoothDevice, paired: boolean): PrinterDevice | null {
-    const address = item.address ?? item.id ?? "";
+  private toPrinterDevice(item: ThermalPrinterDeviceInfo): PrinterDevice | null {
+    const address = item.address ?? "";
     if (!address) return null;
     return {
       id: address,
       address,
-      name: item.name || `Printer ${address.slice(-5)}`,
+      name: item.name?.trim() || `Printer ${address.slice(-5)}`,
       simulated: false,
-      paired,
+      paired: item.bonded !== false,
     };
   }
 
-  private async ensureEnabled(): Promise<void> {
-    try {
-      const enabled = await this.mod.isBluetoothEnabled?.();
-      if (enabled === false) {
-        await this.mod.requestBluetoothEnabled?.();
-      }
-    } catch {
-      // lanjutkan: pemanggilan native berikutnya akan melempar pesan yang jelas
-    }
-  }
-
   async listDevices(): Promise<PrinterDevice[]> {
-    await requestBluetoothPermissions();
-    await this.ensureEnabled();
-    const bonded = (await this.mod.getBondedDevices?.()) ?? [];
-    return bonded
-      .map((item) => this.toPrinterDevice(item, true))
-      .filter((item): item is PrinterDevice => item !== null);
+    try {
+      const devices = await this.sdk.findPrinters({ scanTimeoutMs: 4000 });
+      return devices
+        .map((item) => this.toPrinterDevice(item))
+        .filter((item): item is PrinterDevice => item !== null);
+    } catch (error) {
+      throw normalizeThermalError(error, "Gagal mencari printer Bluetooth.");
+    }
   }
 
   async scanDevices(): Promise<PrinterDevice[]> {
-    await requestBluetoothPermissions();
-    await this.ensureEnabled();
-    const bonded = (await this.mod.getBondedDevices?.()) ?? [];
-    let discovered: NativeBluetoothDevice[] = [];
-    try {
-      discovered = (await this.mod.startDiscovery?.()) ?? [];
-    } catch {
-      // discovery bisa gagal jika adapter mati; perangkat bonded tetap dikembalikan
-    }
-    const byAddress = new Map<string, PrinterDevice>();
-    for (const item of bonded) {
-      const device = this.toPrinterDevice(item, true);
-      if (device) byAddress.set(device.address, device);
-    }
-    for (const item of discovered) {
-      const device = this.toPrinterDevice(item, item.bonded === true);
-      if (device && !byAddress.has(device.address)) byAddress.set(device.address, device);
-    }
-    return Array.from(byAddress.values());
+    return this.listDevices();
   }
 
   async connect(device: PrinterDevice): Promise<void> {
-    await requestBluetoothPermissions();
-    await this.ensureEnabled();
-    let connection: NativeBluetoothDevice | undefined;
-    if (device.paired === false && this.mod.pairDevice) {
-      try {
-        connection = await this.mod.pairDevice(device.address);
-      } catch {
-        // pairing otomatis gagal: coba connect langsung (perangkat mungkin sudah bonded)
-      }
+    try {
+      await this.sdk.connectToPrinter(device.address);
+      this.activeAddress = device.address;
+    } catch (error) {
+      throw normalizeThermalError(error, "Gagal menghubungkan printer Bluetooth.");
     }
-    if (!connection) {
-      connection = await this.mod.connectToDevice?.(device.address, {
-        connectorType: "rfcomm",
-        connectionType: "delimited",
-        delimiter: "\n",
-      });
-    }
-    if (!connection) throw new Error("Gagal terhubung ke printer.");
-    this.connections.set(device.id, connection);
   }
 
   async write(device: PrinterDevice, bytes: number[]): Promise<void> {
-    const base64 = bytesToBase64(bytes);
-    if (!this.connections.has(device.id)) {
-      await this.connect(device);
+    try {
+      if (this.activeAddress !== device.address) {
+        await this.connect(device);
+      }
+      await this.sdk.printBytes(Uint8Array.from(bytes));
+    } catch (error) {
+      throw normalizeThermalError(error, "Gagal mengirim data ke printer Bluetooth.");
     }
-    if (this.mod.writeToDevice) {
-      await this.mod.writeToDevice(device.address, base64, "base64");
-      return;
-    }
-    const connection = this.connections.get(device.id);
-    if (!connection?.write) throw new Error("Printer belum terhubung.");
-    await connection.write(base64, "base64");
   }
 
   async disconnect(device: PrinterDevice): Promise<void> {
-    if (this.mod.disconnectFromDevice) {
-      try {
-        await this.mod.disconnectFromDevice(device.address);
-      } catch {
-        // abaikan kegagalan putus koneksi native
-      }
-    } else {
-      const connection = this.connections.get(device.id);
-      if (connection?.disconnect) {
-        try {
-          await connection.disconnect();
-        } catch {
-          // abaikan
-        }
-      }
+    try {
+      await this.sdk.disconnectPrinter();
+    } catch {
+      // putus koneksi best-effort
     }
-    this.connections.delete(device.id);
+    if (this.activeAddress === device.address) this.activeAddress = null;
   }
 }
 
@@ -278,6 +219,11 @@ export class PrinterController {
   private transport: PrinterTransport = new SimulatedTransport();
   private initialized = false;
   private initPromise: Promise<void> | null = null;
+  private readonly sdkOverride: ThermalPrinterSdk | null | undefined;
+
+  constructor(options: { sdk?: ThermalPrinterSdk | null } = {}) {
+    this.sdkOverride = options.sdk;
+  }
 
   getSnapshot = (): PrinterState => this.state;
 
@@ -305,8 +251,8 @@ export class PrinterController {
   }
 
   private async doInit(): Promise<void> {
-    const native = loadNativeBluetooth();
-    this.transport = native ? new NativeBluetoothTransport(native) : new SimulatedTransport();
+    const sdk = this.sdkOverride !== undefined ? this.sdkOverride : loadThermalPrinterSdk();
+    this.transport = sdk ? new NativeThermalTransport(sdk) : new SimulatedTransport();
     const [savedPaper, savedAuto, savedDeviceId] = await Promise.all([
       storageGet(PAPER_KEY),
       storageGet(AUTO_PRINT_KEY),
@@ -322,11 +268,11 @@ export class PrinterController {
 
     try {
       const devices = await this.transport.listDevices();
-      const selected =
-        devices.find((d) => d.id === savedDeviceId) ??
-        devices.find((d) => d.id === DEFAULT_DEVICE.id) ??
-        devices[0] ??
-        null;
+      const saved = savedDeviceId ? devices.find((d) => d.id === savedDeviceId) ?? null : null;
+      const nativeIos = this.transport.kind === "native" && Platform.OS === "ios";
+      const selected = nativeIos
+        ? saved
+        : saved ?? devices.find((d) => d.id === DEFAULT_DEVICE.id) ?? devices[0] ?? null;
       this.setState({ devices });
       if (selected) {
         await this.connect(selected);

@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Check, ChevronsUpDown, Plus, Search, UserRound, X } from "lucide-react-native";
 import { useTheme } from "../../theme/ThemeProvider";
 import type { Vehicle } from "../../api/types";
 import { AppText } from "../ui/Text";
+import { Spinner } from "../../components/ui/Spinner";
 import { Avatar } from "../ui/Avatar";
 import { Plate } from "../ui/Plate";
 import { Input } from "../ui/Input";
@@ -124,7 +125,7 @@ export function CustomerPicker({
 
           {loading ? (
             <View style={{ paddingVertical: 14, alignItems: "center" }}>
-              <ActivityIndicator color={colors.accent} />
+              <Spinner color={colors.accent} />
             </View>
           ) : (
             <View style={{ gap: 6 }}>

@@ -1,7 +1,8 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
+import { Badge as GsBadge, BadgeText } from "@gluestack-ui/themed";
 import { useTheme } from "../../theme/ThemeProvider";
-import { AppText } from "./Text";
+import { fonts } from "../../theme/tokens";
 
 export type BadgeTone = "success" | "warn" | "danger" | "info" | "muted";
 
@@ -16,12 +17,12 @@ export function Badge({ label, tone = "muted", dot, icon }: { label: string; ton
   };
   const tone_ = palette[tone];
   return (
-    <View style={[styles.badge, { backgroundColor: tone_.bg, borderColor: tone_.border }]}>
+    <GsBadge style={[styles.badge, { backgroundColor: tone_.bg, borderColor: tone_.border }]}>
       {dot ? <View style={[styles.dot, { backgroundColor: tone_.text }]} /> : icon}
-      <AppText style={{ fontSize: 11, lineHeight: 14, fontWeight: "600", color: tone_.text }} numberOfLines={1}>
+      <BadgeText style={{ fontSize: 11, lineHeight: 14, fontWeight: "600", color: tone_.text, fontFamily: fonts.sans }} numberOfLines={1}>
         {label}
-      </AppText>
-    </View>
+      </BadgeText>
+    </GsBadge>
   );
 }
 
