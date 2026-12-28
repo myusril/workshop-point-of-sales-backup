@@ -28,6 +28,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const memoryRefreshToken = useRef<string | null>(null);
 
   useEffect(() => {
+    if (getApi().mode !== "live") return;
+    let setListener: typeof import("../api/live-adapter").setLiveSessionListener;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const mod = require("../api/live-adapter") as typeof import("../api/live-adapter");
+      setListener = mod.setLiveSessionListener;
+    } catch {
+      return;
+    }
+    setListener(async (session) => {
+      memoryRefreshToken.current = session.refresh_token;
+      try {
+        const raw = await storageGet(SESSION_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as StoredSession;
+        if (!parsed?.user) return;
+        await storageSet(
+          SESSION_KEY,
+          JSON.stringify({
+            ...parsed,
+            access_token: session.access_token,
+            refresh_token: session.refresh_token,
+          }),
+        );
+      } catch {
+        // sesi tersimpan rusak, cukup sinkronkan memori
+      }
+    });
+    return () => setListener(null);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     (async () => {
       try {

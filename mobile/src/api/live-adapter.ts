@@ -10,9 +10,14 @@ interface LiveTokens {
 }
 
 let tokens: LiveTokens | null = null;
+let sessionListener: ((session: LiveTokens) => void | Promise<void>) | null = null;
 
 export function setLiveSession(session: LiveTokens | null): void {
   tokens = session;
+}
+
+export function setLiveSessionListener(listener: ((session: LiveTokens) => void | Promise<void>) | null): void {
+  sessionListener = listener;
 }
 
 interface ErrorEnvelope {
@@ -69,6 +74,11 @@ async function tryRefresh(): Promise<boolean> {
     const json = (await response.json()) as { data?: Partial<AuthSession> };
     if (!json.data?.access_token || !json.data?.refresh_token) return false;
     tokens = { access_token: json.data.access_token, refresh_token: json.data.refresh_token };
+    try {
+      await sessionListener?.({ ...tokens });
+    } catch {
+      // sinkronisasi listener gagal tidak boleh menggagalkan retry request
+    }
     return true;
   } catch {
     return false;
@@ -111,8 +121,9 @@ export function createLiveAdapter(): ApiAdapter {
     },
 
     async logout(refreshToken: string): Promise<void> {
+      const activeRefreshToken = tokens?.refresh_token ?? refreshToken;
       try {
-        await request("/auth/logout", { method: "POST", body: JSON.stringify({ refresh_token: refreshToken }) });
+        await request("/auth/logout", { method: "POST", body: JSON.stringify({ refresh_token: activeRefreshToken }) });
       } finally {
         tokens = null;
       }
