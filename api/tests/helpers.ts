@@ -17,6 +17,12 @@ export type ApiResponse = {
   headers: Headers;
 };
 
+export type BinaryResponse = {
+  status: number;
+  body: Buffer;
+  headers: Headers;
+};
+
 export type TestEnv = {
   app: AppType;
   services: Services;
@@ -31,6 +37,14 @@ export type TestEnv = {
       headers?: Record<string, string>;
     },
   ) => Promise<ApiResponse>;
+  requestRaw: (
+    method: string,
+    url: string,
+    options?: {
+      token?: string;
+      headers?: Record<string, string>;
+    },
+  ) => Promise<BinaryResponse>;
   login: (
     username: string,
     password: string,
@@ -118,6 +132,14 @@ export async function startTestEnv(): Promise<TestEnv> {
     return { status: response.status, json, headers: response.headers };
   };
 
+  const requestRaw: TestEnv['requestRaw'] = async (method, url, options) => {
+    const headers: Record<string, string> = { ...(options?.headers ?? {}) };
+    if (options?.token) headers.authorization = `Bearer ${options.token}`;
+    const response = await app.request(url, { method, headers });
+    const body = Buffer.from(await response.arrayBuffer());
+    return { status: response.status, body, headers: response.headers };
+  };
+
   const login: TestEnv['login'] = async (username, password, extra) => {
     const response = await request('POST', '/api/v1/auth/login', {
       body: { username, password, ...(extra ?? {}) },
@@ -148,5 +170,5 @@ export async function startTestEnv(): Promise<TestEnv> {
     }
   };
 
-  return { app, services, database, seed, request, login, close };
+  return { app, services, database, seed, request, requestRaw, login, close };
 }

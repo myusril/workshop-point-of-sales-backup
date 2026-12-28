@@ -2,11 +2,13 @@ import { appError } from '../../lib/errors';
 import { todayWib, WIB_TIMEZONE, wibDayStart, wibNextDayStart } from '../../lib/time';
 import type { CatalogService } from '../catalog/service';
 import type { PosService } from '../pos/service';
+import type { SystemService } from '../system/service';
 
 export class ReportsService {
   constructor(
     private readonly pos: PosService,
     private readonly catalog: CatalogService,
+    private readonly system: SystemService,
   ) {}
 
   async dashboard(dateOnly?: string) {
@@ -26,6 +28,14 @@ export class ReportsService {
       low_stock_items: lowStockItems,
       recent_transactions: recentTransactions,
     };
+  }
+
+  async exportContext(from: string, to: string) {
+    const [report, settings] = await Promise.all([
+      this.salesReport(from, to),
+      this.system.getSettings(),
+    ]);
+    return { report, settings, generatedAt: new Date() };
   }
 
   async salesReport(from: string, to: string) {

@@ -791,6 +791,22 @@ Semua respons non-2xx menggunakan struktur berikut:
 }
 ```
 
+### `GET /api/v1/reports/sales/export/xlsx`
+- **Auth:** `owner` (izin `reports.view`)
+- **Query:** `from`, `to` (`YYYY-MM-DD`, sama seperti laporan penjualan)
+- **Response `200`:** `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`; header `Content-Disposition: attachment; filename="laporan-penjualan-<from>_<to>.xlsx"`; `Cache-Control: no-store`.
+- **Isi berkas:** kop bengkel (nama, alamat, telepon), periode & waktu cetak WIB, ringkasan KPI, tabel-tabel dengan header `UPPERCASE` (metode pembayaran, tren harian, jasa terlaris, sparepart terlaris), *zebra striping*, format mata uang `"Rp" #,##0`, dan baris `TOTAL` tebal.
+- **Error:** `400 VALIDATION_ERROR` (tanggal tidak valid / `from > to`), `401`, `403`.
+
+### `GET /api/v1/reports/sales/export/pdf`
+- **Auth:** `owner` (izin `reports.view`)
+- **Query:** `from`, `to` (`YYYY-MM-DD`)
+- **Response `200`:** `Content-Type: application/pdf`; header `Content-Disposition: attachment; filename="laporan-penjualan-<from>_<to>.pdf"`; `Cache-Control: no-store`.
+- **Isi berkas:** A4 *print-ready* tanpa Chromium — kop bengkel, periode, KPI ringkas, tabel header `UPPERCASE`, *zebra striping*, format `Rp`, baris `TOTAL` tebal, *auto page-break* dengan header tabel berulang, footer `Halaman X dari Y`.
+- **Error:** `400`, `401`, `403`.
+
+> **Tidak ada endpoint ekspor CSV mentah.** Seluruh ekspor laporan memakai format siap pakai bisnis: Excel (`.xlsx`) dan PDF A4.
+
 ---
 
 ## 8. Modul `system` (Pengaturan Bengkel)

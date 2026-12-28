@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { transactions } from '../src/modules/pos/schema';
 import { todayWib } from '../src/lib/time';
@@ -266,5 +267,91 @@ describe('reports', () => {
     });
     expect(missing.status).toBe(400);
     expect(missing.json.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('exports sales report as valid Excel (.xlsx) and A4 PDF, without CSV', async () => {
+    const query = `from=${today}&to=${today}`;
+    const xlsx = await env.requestRaw('GET', `/api/v1/reports/sales/export/xlsx?${query}`, {
+      token: ownerToken,
+    });
+    expect(xlsx.status).toBe(200);
+    expect(xlsx.headers.get('content-type')).toBe(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    expect(xlsx.headers.get('content-disposition')).toBe(
+      `attachment; filename="laporan-penjualan-${today}_${today}.xlsx"`,
+    );
+    expect(xlsx.body.subarray(0, 2).toString('latin1')).toBe('PK');
+
+    const workbook = new ExcelJS.Workbook();
+    type ExcelLoadInput = Parameters<ExcelJS.Workbook['xlsx']['load']>[0];
+    const xlsxPayload = xlsx.body.buffer.slice(
+      xlsx.body.byteOffset,
+      xlsx.body.byteOffset + xlsx.body.byteLength,
+    );
+    await workbook.xlsx.load(xlsxPayload as unknown as ExcelLoadInput);
+    const sheet = workbook.getWorksheet('Laporan Penjualan');
+    expect(sheet).toBeDefined();
+    expect(sheet?.getCell('A1').value).toBe('AutoPOS Bengkel Mobil');
+    expect(sheet?.getCell('A3').value).toBe('LAPORAN PENJUALAN & ESTIMASI LABA KOTOR');
+    const texts: string[] = [];
+    let hasRupiahFormat = false;
+    let hasBoldTotal = false;
+    sheet?.eachRow((row) => {
+      const first = row.getCell(1);
+      if (first.value === 'TOTAL' && first.font?.bold) hasBoldTotal = true;
+      row.eachCell((cell) => {
+        if (typeof cell.value === 'string') texts.push(cell.value);
+        if (cell.numFmt === '"Rp" #,##0') hasRupiahFormat = true;
+      });
+    });
+    expect(texts).toEqual(
+      expect.arrayContaining(['METODE', 'TANGGAL', 'JASA', 'SPAREPART', 'TOTAL']),
+    );
+    expect(texts.some((text) => text.includes('Periode:'))).toBe(true);
+    expect(hasRupiahFormat).toBe(true);
+    expect(hasBoldTotal).toBe(true);
+
+    const pdf = await env.requestRaw('GET', `/api/v1/reports/sales/export/pdf?${query}`, {
+      token: ownerToken,
+    });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get('content-type')).toBe('application/pdf');
+    expect(pdf.headers.get('content-disposition')).toBe(
+      `attachment; filename="laporan-penjualan-${today}_${today}.pdf"`,
+    );
+    const pdfText = pdf.body.toString('latin1');
+    expect(pdfText.startsWith('%PDF-')).toBe(true);
+    expect(pdfText).toContain('/Type /Page');
+    expect(pdfText).toContain('/MediaBox [0 0 595.28 841.89]');
+    expect(pdf.body.length).toBeGreaterThan(2000);
+
+    const emptyRange = await env.requestRaw(
+      'GET',
+      '/api/v1/reports/sales/export/pdf?from=2020-01-01&to=2020-01-02',
+      { token: ownerToken },
+    );
+    expect(emptyRange.status).toBe(200);
+    expect(emptyRange.body.toString('latin1').startsWith('%PDF-')).toBe(true);
+
+    const forbidden = await env.requestRaw('GET', `/api/v1/reports/sales/export/xlsx?${query}`, {
+      token: kasirToken,
+    });
+    expect(forbidden.status).toBe(403);
+
+    const unauthorized = await env.requestRaw('GET', `/api/v1/reports/sales/export/pdf?${query}`);
+    expect(unauthorized.status).toBe(401);
+
+    const badRange = await env.requestRaw(
+      'GET',
+      '/api/v1/reports/sales/export/xlsx?from=2026-12-22&to=2026-12-21',
+      { token: ownerToken },
+    );
+    expect(badRange.status).toBe(400);
+
+    const csv = await env.request('GET', `/api/v1/reports/sales/export/csv?${query}`, {
+      token: ownerToken,
+    });
+    expect(csv.status).toBe(404);
   });
 });

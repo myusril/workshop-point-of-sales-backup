@@ -34,7 +34,7 @@ export function createServices(db: Database, config: AppConfig, logger?: Logger)
   const catalog = new CatalogService(db, system, (ids) => auth.getUserNamesByIds(ids));
   const pos = new PosService(db, catalog, crm, system, auth);
   posHolder.current = pos;
-  const reports = new ReportsService(pos, catalog);
+  const reports = new ReportsService(pos, catalog, system);
 
   return {
     db,
