@@ -1,5 +1,5 @@
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ArrowLeft, CircleAlert, Clock, Gauge, Pencil, Plus } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
@@ -33,9 +33,164 @@ type Props = NativeStackScreenProps<RootStackParamList, "VehicleDetail">;
 export function VehicleDetailScreen({ route, navigation }: Props) {
   const { vehicleId } = route.params;
   const { colors, isDark } = useTheme();
+  const inFlightRef = useRef(false);
   const history = useVehicleHistory(vehicleId);
 
-  const data = history.data;
+  useEffect(() => {
+    inFlightRef.current = false;
+  }, [vehicleId]);
+
+  const data = history.data?.pages[0];
+  const transactions = history.data?.pages.flatMap((page) => page.transactions) ?? [];
+  const totalRecords = data?.meta.total ?? transactions.length;
+
+  const loadNextPage = () => {
+    if (
+      !history.hasNextPage ||
+      history.isFetchingNextPage ||
+      history.isFetchNextPageError ||
+      inFlightRef.current
+    ) {
+      return;
+    }
+    inFlightRef.current = true;
+    void history.fetchNextPage().finally(() => {
+      inFlightRef.current = false;
+    });
+  };
+
+  const retryNextPage = () => {
+    if (history.isFetchingNextPage || inFlightRef.current) return;
+    inFlightRef.current = true;
+    void history.fetchNextPage().finally(() => {
+      inFlightRef.current = false;
+    });
+  };
+
+  const header = data ? (
+    <>
+      <View
+        style={[
+          styles.hero,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+          !isDark ? styles.shadow : null,
+        ]}
+      >
+        <View style={styles.heroTop}>
+          <Plate plate={data.vehicle.plate_number} variant="hero" />
+          <Badge tone="info" dot label={`${data.summary.total_visits} Kunjungan`} />
+        </View>
+        <AppText variant="h1" style={{ marginTop: 11, fontSize: 18 }}>
+          {vehicleLabel(data.vehicle.brand, data.vehicle.model, data.vehicle.year)}
+        </AppText>
+        <View style={styles.metaRow}>
+          {data.vehicle.color ? (
+            <View style={styles.metaItem}>
+              <View style={[styles.colorDot, { backgroundColor: colors.surface3, borderColor: colors.borderStrong }]} />
+              <AppText variant="caption" color={colors.textMuted}>
+                {data.vehicle.color}
+              </AppText>
+            </View>
+          ) : null}
+          <View style={styles.metaItem}>
+            <Gauge size={13} color={colors.textMuted} />
+            <AppText variant="caption" color={colors.textMuted}>
+              {`${formatKm(data.vehicle.last_odometer_km)} terakhir`}
+            </AppText>
+          </View>
+          {data.summary.last_visit_at ? (
+            <View style={styles.metaItem}>
+              <Clock size={13} color={colors.textMuted} />
+              <AppText variant="caption" color={colors.textMuted}>
+                {`Terakhir ${formatDateShort(data.summary.last_visit_at)}`}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+
+        {data.vehicle.customer ? (
+          <View style={[styles.ownerRow, { borderTopColor: colors.border }]}>
+            <Avatar name={data.vehicle.customer.name} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText variant="bodyMedium" weight="600" numberOfLines={1}>
+                {data.vehicle.customer.name}
+              </AppText>
+              <AppText variant="caption" color={colors.textMuted}>
+                {data.vehicle.customer.phone ?? "Tanpa no. HP"}
+              </AppText>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate("CustomerForm", { customerId: data.vehicle.customer?.id })}
+            >
+              <AppText variant="caption" weight="600" color={colors.accent}>
+                Ubah
+              </AppText>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.statGrid}>
+        <Card style={{ flex: 1 }}>
+          <AppText style={{ fontSize: 11, color: colors.textMuted }}>Kunjungan Selesai</AppText>
+          <AppText numeric weight="700" style={{ marginTop: 2, fontSize: 15 }}>
+            {`${data.summary.total_visits} dari ${totalRecords} catatan`}
+          </AppText>
+        </Card>
+        <Card style={{ flex: 1 }}>
+          <AppText style={{ fontSize: 11, color: colors.textMuted }}>Total Belanja</AppText>
+          <AppText numeric weight="700" style={{ marginTop: 2, fontSize: 15 }}>
+            {rupiah(data.summary.total_spent)}
+          </AppText>
+        </Card>
+      </View>
+
+      <Button
+        label="Transaksi Baru untuk Kendaraan Ini"
+        fullWidth
+        size="lg"
+        icon={<Plus size={18} color={colors.accentContrast} />}
+        onPress={() =>
+          navigation.navigate("Kasir", {
+            vehicleId: data.vehicle.id,
+            customerId: data.vehicle.customer?.id,
+          })
+        }
+      />
+
+      <View style={styles.sectionHead}>
+        <AppText variant="bodyMedium" weight="700">
+          Riwayat Pengerjaan
+        </AppText>
+        <AppText variant="caption" color={colors.textMuted}>
+          Terbaru di atas
+        </AppText>
+      </View>
+    </>
+  ) : null;
+
+  const footer =
+    transactions.length > 0 ? (
+      <View style={{ alignItems: "center", gap: 6, marginTop: 4 }}>
+        <AppText variant="caption" color={colors.textMuted}>
+          {`Menampilkan ${transactions.length} dari ${totalRecords} catatan`}
+        </AppText>
+        {history.isFetchingNextPage ? (
+          <ActivityIndicator size="small" color={colors.accent} />
+        ) : null}
+        {history.isFetchNextPageError ? (
+          <Button label="Coba Lagi" variant="secondary" size="sm" onPress={retryNextPage} />
+        ) : null}
+        {!history.hasNextPage &&
+        !history.isFetchingNextPage &&
+        !history.isFetchNextPageError ? (
+          <AppText variant="caption" color={colors.textMuted}>
+            Semua riwayat telah ditampilkan
+          </AppText>
+        ) : null}
+      </View>
+    ) : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -68,7 +223,7 @@ export function VehicleDetailScreen({ route, navigation }: Props) {
         <View style={styles.centerBox}>
           <Spinner color={colors.accent} />
         </View>
-      ) : history.isError || !data ? (
+      ) : history.isError && history.data === undefined ? (
         <View style={{ padding: 16 }}>
           <Card style={{ borderColor: colors.danger, backgroundColor: colors.dangerSoft }}>
             <AppText color={colors.danger} weight="600">
@@ -77,175 +232,85 @@ export function VehicleDetailScreen({ route, navigation }: Props) {
             <Button label="Muat Ulang" variant="secondary" size="sm" onPress={() => void history.refetch()} style={{ marginTop: 10, alignSelf: "flex-start" }} />
           </Card>
         </View>
+      ) : !data ? (
+        <View style={styles.centerBox}>
+          <Spinner color={colors.accent} />
+        </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <View
-            style={[
-              styles.hero,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-              !isDark ? styles.shadow : null,
-            ]}
-          >
-            <View style={styles.heroTop}>
-              <Plate plate={data.vehicle.plate_number} variant="hero" />
-              <Badge tone="info" dot label={`${data.summary.total_visits} Kunjungan`} />
-            </View>
-            <AppText variant="h1" style={{ marginTop: 11, fontSize: 18 }}>
-              {vehicleLabel(data.vehicle.brand, data.vehicle.model, data.vehicle.year)}
-            </AppText>
-            <View style={styles.metaRow}>
-              {data.vehicle.color ? (
-                <View style={styles.metaItem}>
-                  <View style={[styles.colorDot, { backgroundColor: colors.surface3, borderColor: colors.borderStrong }]} />
-                  <AppText variant="caption" color={colors.textMuted}>
-                    {data.vehicle.color}
-                  </AppText>
-                </View>
-              ) : null}
-              <View style={styles.metaItem}>
-                <Gauge size={13} color={colors.textMuted} />
-                <AppText variant="caption" color={colors.textMuted}>
-                  {`${formatKm(data.vehicle.last_odometer_km)} terakhir`}
-                </AppText>
-              </View>
-              {data.summary.last_visit_at ? (
-                <View style={styles.metaItem}>
-                  <Clock size={13} color={colors.textMuted} />
-                  <AppText variant="caption" color={colors.textMuted}>
-                    {`Terakhir ${formatDateShort(data.summary.last_visit_at)}`}
-                  </AppText>
-                </View>
-              ) : null}
-            </View>
-
-            {data.vehicle.customer ? (
-              <View style={[styles.ownerRow, { borderTopColor: colors.border }]}>
-                <Avatar name={data.vehicle.customer.name} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <AppText variant="bodyMedium" weight="600" numberOfLines={1}>
-                    {data.vehicle.customer.name}
-                  </AppText>
-                  <AppText variant="caption" color={colors.textMuted}>
-                    {data.vehicle.customer.phone ?? "Tanpa no. HP"}
-                  </AppText>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => navigation.navigate("CustomerForm", { customerId: data.vehicle.customer?.id })}
-                >
-                  <AppText variant="caption" weight="600" color={colors.accent}>
-                    Ubah
-                  </AppText>
-                </Pressable>
-              </View>
-            ) : null}
-          </View>
-
-          <View style={styles.statGrid}>
-            <Card style={{ flex: 1 }}>
-              <AppText style={{ fontSize: 11, color: colors.textMuted }}>Kunjungan Selesai</AppText>
-              <AppText numeric weight="700" style={{ marginTop: 2, fontSize: 15 }}>
-                {`${data.summary.total_visits} dari ${data.transactions.length} catatan`}
-              </AppText>
-            </Card>
-            <Card style={{ flex: 1 }}>
-              <AppText style={{ fontSize: 11, color: colors.textMuted }}>Total Belanja</AppText>
-              <AppText numeric weight="700" style={{ marginTop: 2, fontSize: 15 }}>
-                {rupiah(data.summary.total_spent)}
-              </AppText>
-            </Card>
-          </View>
-
-          <Button
-            label="Transaksi Baru untuk Kendaraan Ini"
-            fullWidth
-            size="lg"
-            icon={<Plus size={18} color={colors.accentContrast} />}
-            onPress={() =>
-              navigation.navigate("Kasir", {
-                vehicleId: data.vehicle.id,
-                customerId: data.vehicle.customer?.id,
-              })
-            }
-          />
-
-          <View style={styles.sectionHead}>
-            <AppText variant="bodyMedium" weight="700">
-              Riwayat Pengerjaan
-            </AppText>
-            <AppText variant="caption" color={colors.textMuted}>
-              Terbaru di atas
-            </AppText>
-          </View>
-
-          {data.transactions.length === 0 ? (
+        <FlatList
+          data={transactions}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.content}
+          ListHeaderComponent={header}
+          ListEmptyComponent={
             <EmptyState
               icon={<Gauge size={26} color={colors.accent} />}
               title="Belum ada riwayat transaksi"
               description="Kendaraan ini belum memiliki riwayat transaksi."
             />
-          ) : (
-            data.transactions.map((trx) => (
-              <Pressable
-                key={trx.id}
-                onPress={() => navigation.navigate("TransactionDetail", { transactionId: trx.id })}
-                style={({ pressed }) => [
-                  styles.histCard,
-                  {
-                    backgroundColor: trx.status === "voided" ? colors.surface2 : colors.surface,
-                    borderColor: colors.border,
-                    borderStyle: trx.status === "voided" ? "dashed" : "solid",
-                    opacity: pressed ? 0.85 : 1,
-                  },
-                ]}
-              >
-                <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                  <View style={{ minWidth: 0, flex: 1 }}>
-                    <AppText variant="bodyMedium" weight="700">
-                      {formatDateTimeWib(trx.transacted_at)}
-                    </AppText>
-                    <AppText mono style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 1 }}>
-                      {trx.invoice_number}
-                    </AppText>
-                  </View>
-                  <View style={{ alignItems: "flex-end", gap: 2 }}>
-                    <Badge tone={trx.status === "voided" ? "danger" : "success"} label={statusLabel(trx.status)} />
-                    <AppText
-                      numeric
-                      weight="700"
-                      style={{
-                        fontSize: 12.5,
-                        marginTop: 2,
-                        color: trx.status === "voided" ? colors.textMuted : colors.text,
-                        textDecorationLine: trx.status === "voided" ? "line-through" : "none",
-                      }}
-                    >
-                      {rupiah(trx.total_amount)}
-                    </AppText>
-                  </View>
-                </View>
-                <View style={styles.histMeta}>
-                  {trx.odometer_km !== null ? (
-                    <AppText style={[styles.histMetaText, { color: colors.textMuted }]}>{`${formatKm(trx.odometer_km)}`}</AppText>
-                  ) : null}
-                  {trx.cashier_name ? (
-                    <AppText style={[styles.histMetaText, { color: colors.textMuted }]}>{trx.cashier_name}</AppText>
-                  ) : null}
-                  <AppText style={[styles.histMetaText, { color: colors.textMuted }]}>
-                    {paymentMethodLabel(trx.payment_method)}
+          }
+          ListFooterComponent={footer}
+          onEndReached={loadNextPage}
+          onEndReachedThreshold={0.4}
+          renderItem={({ item: trx }) => (
+            <Pressable
+              onPress={() => navigation.navigate("TransactionDetail", { transactionId: trx.id })}
+              style={({ pressed }) => [
+                styles.histCard,
+                {
+                  backgroundColor: trx.status === "voided" ? colors.surface2 : colors.surface,
+                  borderColor: colors.border,
+                  borderStyle: trx.status === "voided" ? "dashed" : "solid",
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+                <View style={{ minWidth: 0, flex: 1 }}>
+                  <AppText variant="bodyMedium" weight="700">
+                    {formatDateTimeWib(trx.transacted_at)}
+                  </AppText>
+                  <AppText mono style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 1 }}>
+                    {trx.invoice_number}
                   </AppText>
                 </View>
-                <HistoryItems trx={trx} />
-                {trx.status === "voided" && trx.void_reason ? (
-                  <View style={[styles.voidBox, { backgroundColor: colors.dangerSoft }]}>
-                    <CircleAlert size={12} color={colors.danger} />
-                    <AppText style={{ fontSize: 10.5, color: colors.danger, flex: 1 }}>{`Alasan void: ${trx.void_reason}`}</AppText>
-                  </View>
+                <View style={{ alignItems: "flex-end", gap: 2 }}>
+                  <Badge tone={trx.status === "voided" ? "danger" : "success"} label={statusLabel(trx.status)} />
+                  <AppText
+                    numeric
+                    weight="700"
+                    style={{
+                      fontSize: 12.5,
+                      marginTop: 2,
+                      color: trx.status === "voided" ? colors.textMuted : colors.text,
+                      textDecorationLine: trx.status === "voided" ? "line-through" : "none",
+                    }}
+                  >
+                    {rupiah(trx.total_amount)}
+                  </AppText>
+                </View>
+              </View>
+              <View style={styles.histMeta}>
+                {trx.odometer_km !== null ? (
+                  <AppText style={[styles.histMetaText, { color: colors.textMuted }]}>{`${formatKm(trx.odometer_km)}`}</AppText>
                 ) : null}
-              </Pressable>
-            ))
+                {trx.cashier_name ? (
+                  <AppText style={[styles.histMetaText, { color: colors.textMuted }]}>{trx.cashier_name}</AppText>
+                ) : null}
+                <AppText style={[styles.histMetaText, { color: colors.textMuted }]}>
+                  {paymentMethodLabel(trx.payment_method)}
+                </AppText>
+              </View>
+              <HistoryItems trx={trx} />
+              {trx.status === "voided" && trx.void_reason ? (
+                <View style={[styles.voidBox, { backgroundColor: colors.dangerSoft }]}>
+                  <CircleAlert size={12} color={colors.danger} />
+                  <AppText style={{ fontSize: 10.5, color: colors.danger, flex: 1 }}>{`Alasan void: ${trx.void_reason}`}</AppText>
+                </View>
+              ) : null}
+            </Pressable>
           )}
-        </ScrollView>
+        />
       )}
     </View>
   );

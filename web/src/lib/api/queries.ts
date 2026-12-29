@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
   CatalogListParams,
@@ -18,8 +18,10 @@ export const queryKeys = {
   customer: (id: string) => ["customer", id] as const,
   vehicles: (params: VehicleListParams) => ["vehicles", params] as const,
   vehicle: (id: string) => ["vehicle", id] as const,
-  vehicleHistory: (id: string, includeVoided: boolean) => ["vehicle-history", id, includeVoided] as const,
+  vehicleHistory: (id: string, includeVoided: boolean, page: number, limit: number) =>
+    ["vehicle-history", id, includeVoided, page, limit] as const,
   catalog: (params: CatalogListParams) => ["catalog", params] as const,
+  catalogItem: (id: string | null) => ["catalog", "item", id ?? ""] as const,
   categories: () => ["categories"] as const,
   suppliers: (params: SupplierListParams) => ["suppliers", params] as const,
   stockIns: (params: StockInListParams) => ["stock-ins", params] as const,
@@ -74,7 +76,7 @@ export function useVehicle(id: string | null) {
 
 export function useVehicleHistory(id: string, includeVoided = true, page = 1, limit = 20) {
   return useQuery({
-    queryKey: queryKeys.vehicleHistory(id, includeVoided),
+    queryKey: queryKeys.vehicleHistory(id, includeVoided, page, limit),
     queryFn: () => api.getVehicleHistory(id, { include_voided: includeVoided, page, limit }),
     enabled: Boolean(id),
   });
@@ -84,6 +86,25 @@ export function useCatalog(params: CatalogListParams) {
   return useQuery({
     queryKey: queryKeys.catalog(params),
     queryFn: () => api.listCatalogItems(params),
+  });
+}
+
+export function useCatalogItem(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.catalogItem(id),
+    queryFn: () => api.getCatalogItem(id as string),
+    enabled: Boolean(id),
+  });
+}
+
+export function useInfiniteCatalog(params: Omit<CatalogListParams, "page">, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: ["catalog", "infinite", params],
+    queryFn: ({ pageParam }) => api.listCatalogItems({ ...params, page: pageParam }),
+    initialPageParam: 1,
+    enabled,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.page < lastPage.meta.total_pages ? lastPage.meta.page + 1 : undefined,
   });
 }
 

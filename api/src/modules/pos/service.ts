@@ -84,10 +84,14 @@ export class PosService {
 
   async getCompletedStatsForCustomers(ids: string[]) {
     const rows = await getCompletedStatsByCustomerIds(this.db, ids);
-    const map = new Map<string, { count: number; lastAt: Date | null }>();
+    const map = new Map<string, { count: number; spent: number; lastAt: Date | null }>();
     for (const row of rows) {
       if (!row.customerId) continue;
-      map.set(row.customerId, { count: row.count, lastAt: toDateOrNull(row.lastAt) });
+      map.set(row.customerId, {
+        count: row.count,
+        spent: Number(row.spent ?? 0),
+        lastAt: toDateOrNull(row.lastAt),
+      });
     }
     return map;
   }

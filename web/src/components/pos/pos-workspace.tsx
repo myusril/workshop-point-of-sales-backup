@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, api, getReferenceDate } from "@/lib/api/client";
-import { useCatalog, useCategories, useSettings, useVehicle } from "@/lib/api/queries";
+import { useCatalog, useCategories, useInfiniteCatalog, useSettings, useVehicle } from "@/lib/api/queries";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuth } from "@/lib/auth/auth-context";
 import { roleHomePath } from "@/lib/auth/rbac";
 import type { CatalogItem, PaymentMethod, TransactionDetail, Vehicle } from "@/lib/api/types";
@@ -115,41 +116,44 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
   }, [initialVehicleId, presetVehicle, presetVehicleError]);
 
   const [catalogSearch, setCatalogSearch] = useState("");
+  const debouncedCatalogSearch = useDebouncedValue(catalogSearch, 250);
   const [typeFilter, setTypeFilter] = useState<CatalogTypeFilter>("all");
   const [categoryId, setCategoryId] = useState<string | null>(null);
 
-  const catalogQuery = useCatalog({ is_active: true, page: 1, limit: 100 });
-  const catalogItems = useMemo(() => catalogQuery.data?.data ?? [], [catalogQuery.data]);
+  const catalogBaseFilters = useMemo(
+    () => ({
+      q: debouncedCatalogSearch.trim() || undefined,
+      is_active: true,
+      category_id: categoryId ?? undefined,
+    }),
+    [debouncedCatalogSearch, categoryId],
+  );
+  const catalogQuery = useInfiniteCatalog({
+    ...catalogBaseFilters,
+    type: typeFilter === "all" ? undefined : typeFilter,
+    limit: 24,
+  });
+  const catalogItems = useMemo(
+    () => catalogQuery.data?.pages.flatMap((page) => page.data) ?? [],
+    [catalogQuery.data],
+  );
+  const catalogTotal = catalogQuery.data?.pages[0]?.meta.total ?? 0;
   const categoriesQuery = useCategories();
+
+  const allCountQuery = useCatalog({ ...catalogBaseFilters, page: 1, limit: 1 });
+  const serviceCountQuery = useCatalog({ ...catalogBaseFilters, type: "service", page: 1, limit: 1 });
+  const partCountQuery = useCatalog({ ...catalogBaseFilters, type: "part", page: 1, limit: 1 });
+  const catalogCounts = {
+    all: allCountQuery.data?.meta.total ?? 0,
+    service: serviceCountQuery.data?.meta.total ?? 0,
+    part: partCountQuery.data?.meta.total ?? 0,
+  };
 
   const categories = useMemo(() => {
     const active = (categoriesQuery.data ?? []).filter((category) => category.is_active);
     if (typeFilter === "all") return active;
     return active.filter((category) => category.type === typeFilter || category.type === "both");
   }, [categoriesQuery.data, typeFilter]);
-
-  const catalogCounts = useMemo(
-    () => ({
-      all: catalogItems.length,
-      service: catalogItems.filter((item) => item.type === "service").length,
-      part: catalogItems.filter((item) => item.type === "part").length,
-    }),
-    [catalogItems],
-  );
-
-  const filteredItems = useMemo(() => {
-    const term = catalogSearch.trim().toLowerCase();
-    return catalogItems.filter((item) => {
-      if (typeFilter !== "all" && item.type !== typeFilter) return false;
-      if (categoryId && item.category_id !== categoryId) return false;
-      if (term) {
-        const nameMatch = item.name.toLowerCase().includes(term);
-        const skuMatch = (item.sku ?? "").toLowerCase().includes(term);
-        if (!nameMatch && !skuMatch) return false;
-      }
-      return true;
-    });
-  }, [catalogItems, typeFilter, categoryId, catalogSearch]);
 
   const [cart, setCart] = useState<PosCartLine[]>([]);
   const [discount, setDiscount] = useState<number | null>(null);
@@ -413,7 +417,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                   <Skeleton key={index} className="h-[126px] w-full" />
                 ))}
               </div>
-            ) : catalogQuery.error ? (
+            ) : catalogQuery.isError && catalogQuery.data === undefined ? (
               <div
                 role="alert"
                 className="flex flex-col items-start gap-3 rounded-[14px] border border-[var(--danger)]/30 bg-[var(--danger-soft)] p-4"
@@ -427,13 +431,13 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                   Coba Lagi
                 </Button>
               </div>
-            ) : filteredItems.length === 0 ? (
+            ) : catalogItems.length === 0 ? (
               <div className="rounded-[14px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-10 text-center text-[13px] text-[var(--text-muted)]">
-                {catalogItems.length === 0 ? "Belum ada item katalog aktif." : "Tidak ada item yang cocok dengan pencarian."}
+                {catalogSearch.trim() ? "Tidak ada item yang cocok dengan pencarian." : "Belum ada item katalog aktif."}
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">
-                {filteredItems.map((item) => {
+                {catalogItems.map((item) => {
                   const qty = quantityInCart(cart, item.id);
                   const outOfStock = !isStockAvailable(item);
                   const atStockLimit =
@@ -516,6 +520,43 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                 })}
               </div>
             )}
+            {catalogItems.length > 0 ? (
+              <div className="mt-3 flex flex-col items-center gap-2">
+                <p className="text-[11.5px] text-[var(--text-muted)]">
+                  Menampilkan {formatNumber(catalogItems.length)} dari {formatNumber(catalogTotal)} item
+                </p>
+                {catalogQuery.isFetchNextPageError ? (
+                  <>
+                    <p role="alert" className="text-[12px] text-[var(--danger)]">
+                      {catalogQuery.error instanceof Error
+                        ? catalogQuery.error.message
+                        : "Gagal memuat halaman katalog berikutnya."}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      loading={catalogQuery.isFetchingNextPage}
+                      onClick={() => void catalogQuery.fetchNextPage()}
+                    >
+                      {!catalogQuery.isFetchingNextPage ? <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                      Coba Lagi
+                    </Button>
+                  </>
+                ) : catalogQuery.hasNextPage ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={catalogQuery.isFetchingNextPage}
+                    onClick={() => void catalogQuery.fetchNextPage()}
+                  >
+                    {!catalogQuery.isFetchingNextPage ? <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                    Muat Lebih Banyak
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </section>
 

@@ -29,6 +29,7 @@ export default function CustomerDetailPage() {
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [includeVoided, setIncludeVoided] = useState(true);
+  const [historyPage, setHistoryPage] = useState(1);
   const [editCustomerOpen, setEditCustomerOpen] = useState(false);
   const [vehicleDialogOpen, setVehicleDialogOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
@@ -49,7 +50,20 @@ export default function CustomerDetailPage() {
     [customer, selectedVehicleId],
   );
 
-  const historyQuery = useVehicleHistory(selectedVehicleId ?? "", includeVoided, 1, 50);
+  const HISTORY_PAGE_SIZE = 20;
+
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [selectedVehicleId, includeVoided]);
+
+  const historyQuery = useVehicleHistory(
+    selectedVehicleId ?? "",
+    includeVoided,
+    historyPage,
+    HISTORY_PAGE_SIZE,
+  );
+  const historyTotal = historyQuery.data?.meta.total ?? 0;
+  const historyTotalPages = historyQuery.data?.meta.total_pages ?? 0;
 
   if (isLoading) {
     return (
@@ -256,7 +270,7 @@ export default function CustomerDetailPage() {
                   </div>
                 ))}
               </div>
-            ) : historyQuery.error ? (
+            ) : historyQuery.isError && historyQuery.data === undefined ? (
               <div className="flex flex-col items-center gap-3 p-8 text-center">
                 <p className="text-[13px] text-[var(--danger)]">
                   {historyQuery.error instanceof Error ? historyQuery.error.message : "Gagal memuat riwayat."}
@@ -369,6 +383,52 @@ export default function CustomerDetailPage() {
                         ) : null}
                       </div>
                     ))}
+                    {historyQuery.isError ? (
+                      <div
+                        role="alert"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2.5 text-[12.5px] text-[var(--danger)]"
+                      >
+                        <span>
+                          {historyQuery.error instanceof Error
+                            ? historyQuery.error.message
+                            : "Gagal memuat riwayat kendaraan."}
+                        </span>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          loading={historyQuery.isFetching}
+                          onClick={() => void historyQuery.refetch()}
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          Coba Lagi
+                        </Button>
+                      </div>
+                    ) : null}
+                    {historyTotalPages > 1 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+                        <p className="text-[12px] text-[var(--text-muted)]">
+                          Halaman {historyPage} dari {historyTotalPages} · {formatNumber(historyTotal)} catatan
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={historyPage <= 1 || historyQuery.isFetching}
+                            onClick={() => setHistoryPage((current) => Math.max(1, current - 1))}
+                          >
+                            Sebelumnya
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={historyPage >= historyTotalPages || historyQuery.isFetching}
+                            onClick={() => setHistoryPage((current) => current + 1)}
+                          >
+                            Berikutnya
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 )}
               </>

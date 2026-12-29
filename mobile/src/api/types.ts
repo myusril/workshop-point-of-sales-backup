@@ -17,6 +17,18 @@ export interface AuthSession {
   user: User;
 }
 
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  total_pages: number;
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  meta: PaginationMeta;
+}
+
 export interface WorkshopSettings {
   workshop_name: string;
   workshop_address: string;
@@ -60,6 +72,7 @@ export interface Customer {
   created_at?: string;
   vehicles: CustomerVehicleSummary[];
   transaction_count?: number;
+  total_spent?: number;
   last_transaction_at?: string | null;
 }
 
@@ -123,6 +136,7 @@ export interface VehicleHistory {
     last_visit_at: string | null;
   };
   transactions: VehicleHistoryTransaction[];
+  meta: PaginationMeta;
 }
 
 export interface TransactionItem {

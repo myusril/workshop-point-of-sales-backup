@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, CircleAlert, Info, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useCatalog } from "@/lib/api/queries";
+import { useCatalogItem } from "@/lib/api/queries";
 import { api, getReferenceDate } from "@/lib/api/client";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,8 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SupplierCombobox } from "@/components/supplier-combobox";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PartCombobox } from "@/components/part-combobox";
 import { Textarea } from "@/components/ui/textarea";
 import type { CatalogItem } from "@/lib/api/types";
 import { formatCurrency, formatNumber, parseCurrencyInput } from "@/lib/utils";
@@ -56,13 +55,9 @@ function StockInForm() {
   const rowKeyRef = useRef(2);
   const prefillDone = useRef(false);
 
-  const { data: partsPage, isLoading: partsLoading } = useCatalog({
-    type: "part",
-    is_active: true,
-    limit: 100,
-    page: 1,
-  });
-  const parts = useMemo(() => partsPage?.data ?? [], [partsPage]);
+  const [partsById, setPartsById] = useState<Record<string, CatalogItem>>({});
+  const presetItemId = searchParams.get("itemId");
+  const presetItemQuery = useCatalogItem(presetItemId);
 
   const [supplierId, setSupplierId] = useState<string | null>(null);
   const [referenceNo, setReferenceNo] = useState("");
@@ -74,17 +69,23 @@ function StockInForm() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (prefillDone.current || partsLoading) return;
-    const preset = searchParams.get("itemId");
-    if (preset && parts.some((part) => part.id === preset)) {
+    if (prefillDone.current) return;
+    if (!presetItemId) {
+      prefillDone.current = true;
+      return;
+    }
+    if (presetItemQuery.isLoading) return;
+    const preset = presetItemQuery.data;
+    if (preset && preset.type === "part" && preset.is_active) {
+      setPartsById((prev) => ({ ...prev, [preset.id]: preset }));
       setRows((prev) =>
         prev.map((row, index) =>
-          index === 0 && !row.catalogItemId ? { ...row, catalogItemId: preset } : row,
+          index === 0 && !row.catalogItemId ? { ...row, catalogItemId: preset.id } : row,
         ),
       );
     }
     prefillDone.current = true;
-  }, [searchParams, parts, partsLoading]);
+  }, [presetItemId, presetItemQuery.data, presetItemQuery.isLoading]);
 
   function addRow() {
     const key = `row-${rowKeyRef.current}`;
@@ -251,14 +252,8 @@ function StockInForm() {
               </Button>
             </CardHeader>
             <CardContent className="space-y-4">
-              {partsLoading ? (
-                <div className="space-y-3" aria-busy="true" aria-label="Memuat sparepart">
-                  <Skeleton className="h-[164px] w-full" />
-                  <Skeleton className="h-[164px] w-full" />
-                </div>
-              ) : (
-                rows.map((row, index) => {
-                  const selectedPart = parts.find((part) => part.id === row.catalogItemId);
+              {rows.map((row, index) => {
+                  const selectedPart = partsById[row.catalogItemId];
                   const lineTotal = rowLineTotal(row);
                   return (
                     <div key={row.key} className="rounded-[10px] border border-[var(--border)] p-4">
@@ -286,25 +281,17 @@ function StockInForm() {
                           >
                             Sparepart
                           </Label>
-                          <Select
+                          <PartCombobox
+                            id={`stock-part-${row.key}`}
                             value={row.catalogItemId}
-                            onValueChange={(value) => updateRow(row.key, "catalogItemId", value)}
-                          >
-                            <SelectTrigger id={`stock-part-${row.key}`} aria-label={`Sparepart baris ${index + 1}`}>
-                              <SelectValue placeholder="Pilih sparepart…" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {parts.map((part) => (
-                                <SelectItem
-                                  key={part.id}
-                                  value={part.id}
-                                  disabled={part.id !== row.catalogItemId && selectedIds.has(part.id)}
-                                >
-                                  {part.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            disabledIds={selectedIds}
+                            onChange={(item) => {
+                              updateRow(row.key, "catalogItemId", item?.id ?? "");
+                              if (item) {
+                                setPartsById((prev) => ({ ...prev, [item.id]: item }));
+                              }
+                            }}
+                          />
                           {renderPartHelper(selectedPart)}
                         </div>
 
@@ -355,8 +342,7 @@ function StockInForm() {
                       </div>
                     </div>
                   );
-                })
-              )}
+                })}
 
               <div className="flex items-start gap-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-3">
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]" aria-hidden="true">

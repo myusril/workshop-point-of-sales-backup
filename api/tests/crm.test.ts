@@ -88,6 +88,7 @@ describe('customers & vehicles', () => {
     const andi = andiResponse.json.data[0];
     expect(andi.vehicles).toHaveLength(2);
     expect(andi.transaction_count).toBe(1);
+    expect(andi.total_spent).toBe(485000);
     expect(andi.last_transaction_at).toBeTruthy();
 
     const byPlate = await env.request('GET', '/api/v1/customers?q=b1234abc', { token: kasirToken });
@@ -99,6 +100,7 @@ describe('customers & vehicles', () => {
     const detail = await env.request('GET', `/api/v1/customers/${andi.id}`, { token: kasirToken });
     expect(detail.status).toBe(200);
     expect(detail.json.data.vehicles).toHaveLength(2);
+    expect(detail.json.data.total_spent).toBe(485000);
     expect(detail.json.data.vehicles[0]).toHaveProperty('plate_normalized');
     expect(detail.json.data.vehicles[0]).toHaveProperty('notes');
 
@@ -274,6 +276,20 @@ describe('customers & vehicles', () => {
     );
     expect(withoutVoided.json.data.transactions).toHaveLength(1);
     expect(withoutVoided.json.meta.total).toBe(1);
+
+    const paged = await env.request(
+      'GET',
+      `/api/v1/vehicles/${vehicle.id}/history?page=2&limit=1`,
+      { token: kasirToken },
+    );
+    expect(paged.status).toBe(200);
+    expect(paged.json.data.transactions).toHaveLength(1);
+    expect(paged.json.meta).toMatchObject({ page: 2, limit: 1, total: 2, total_pages: 2 });
+
+    const customerAfterVoid = await env.request('GET', `/api/v1/customers/${vehicle.customer_id}`, {
+      token: kasirToken,
+    });
+    expect(customerAfterVoid.json.data.total_spent).toBe(485000);
 
     const missing = await env.request(
       'GET',

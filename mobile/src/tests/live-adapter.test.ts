@@ -82,6 +82,60 @@ describe("live adapter pagination", () => {
   });
 });
 
+
+describe("live adapter server-side search & pagination", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("mengambil riwayat transaksi satu halaman saja dengan q server-side", async () => {
+    const fetchMock = jest.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      return jsonResponse({
+        data: [{ id: "trx-1", invoice_number: "INV-1" }],
+        meta: { page: 2, limit: 20, total: 41, total_pages: 3 },
+      });
+    });
+    const result = await createLiveAdapter().getTransactionsPage({ q: "kjt", page: 2, limit: 20 });
+    expect(result.data).toHaveLength(1);
+    expect(result.meta).toMatchObject({ page: 2, total: 41, total_pages: 3 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url.pathname).toMatch(/\/transactions$/);
+    expect(url.searchParams.get("q")).toBe("kjt");
+    expect(url.searchParams.get("page")).toBe("2");
+    expect(url.searchParams.get("limit")).toBe("20");
+  });
+
+  it("mengirim page/limit riwayat kendaraan dan mempertahankan meta total", async () => {
+    const fetchMock = jest.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      return jsonResponse({
+        data: {
+          vehicle: { id: "veh-1", plate_number: "B 1 A", brand: "A", model: "B", year: null, color: null, last_odometer_km: null, customer: null },
+          summary: { total_visits: 3, total_spent: 300000, last_visit_at: null },
+          transactions: [],
+        },
+        meta: { page: 2, limit: 20, total: 45, total_pages: 3 },
+      });
+    });
+    const history = await createLiveAdapter().getVehicleHistory("veh-1", { page: 2, limit: 20 });
+    expect(history.meta).toMatchObject({ page: 2, limit: 20, total: 45, total_pages: 3 });
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url.searchParams.get("page")).toBe("2");
+    expect(url.searchParams.get("limit")).toBe("20");
+  });
+
+  it("memetakan total_spent pelanggan dari live API", async () => {
+    jest.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse({
+        data: [{ id: "cust-1", name: "Budi", phone: null, notes: null, is_active: true, vehicles: [], transaction_count: 2, total_spent: 425000 }],
+        meta: { page: 1, limit: 100, total: 1, total_pages: 1 },
+      }),
+    );
+    const customers = await createLiveAdapter().getCustomers();
+    expect(customers[0]?.total_spent).toBe(425000);
+  });
+});
+
 describe("live adapter logout", () => {
   afterEach(() => {
     jest.restoreAllMocks();

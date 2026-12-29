@@ -182,6 +182,7 @@ export async function getCompletedStatsByCustomerIds(executor: DbExecutor, ids: 
     .select({
       customerId: transactions.customerId,
       count: sql<number>`count(*)::int`,
+      spent: sql<string>`coalesce(sum(${transactions.totalAmount}), 0)::bigint`,
       lastAt: sql<Date | null>`max(${transactions.transactedAt})`,
     })
     .from(transactions)

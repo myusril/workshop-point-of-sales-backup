@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearLiveTokens, liveAdapter } from "@/lib/api/live-adapter";
+import { queryKeys } from "@/lib/api/queries";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return {
@@ -354,5 +355,56 @@ describe("liveAdapter sesi web (B-01)", () => {
     expect((logoutInit?.headers as Record<string, string>)["X-Client-Type"]).toBe("web");
     expect(logoutInit?.credentials).toBe("include");
     expect(JSON.parse(String(logoutInit?.body))).toEqual({ refresh_token: "ref-2" });
+  });
+});
+
+describe("liveAdapter vehicle history pagination", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("mengirim page/limit dan mempertahankan meta.total", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse({
+        data: {
+          vehicle: {
+            id: "veh-1",
+            plate_number: "B 1 A",
+            brand: "A",
+            model: "B",
+            year: null,
+            color: null,
+            last_odometer_km: null,
+            customer: null,
+          },
+          summary: { total_visits: 3, total_spent: 300000, last_visit_at: null },
+          transactions: [],
+        },
+        meta: { page: 2, limit: 20, total: 45, total_pages: 3 },
+      }),
+    );
+
+    const history = await liveAdapter.getVehicleHistory("veh-1", {
+      include_voided: false,
+      page: 2,
+      limit: 20,
+    });
+    expect(history.meta).toMatchObject({ page: 2, limit: 20, total: 45, total_pages: 3 });
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url.pathname).toMatch(/\/vehicles\/veh-1\/history$/);
+    expect(url.searchParams.get("page")).toBe("2");
+    expect(url.searchParams.get("limit")).toBe("20");
+    expect(url.searchParams.get("include_voided")).toBe("false");
+  });
+
+  it("query key riwayat kendaraan membedakan page, limit, dan include voided", () => {
+    const first = queryKeys.vehicleHistory("veh-1", true, 1, 20);
+    const second = queryKeys.vehicleHistory("veh-1", true, 2, 20);
+    const third = queryKeys.vehicleHistory("veh-1", true, 1, 50);
+    const fourth = queryKeys.vehicleHistory("veh-1", false, 1, 20);
+    expect(first).not.toEqual(second);
+    expect(first).not.toEqual(third);
+    expect(first).not.toEqual(fourth);
+    expect(first).toEqual(["vehicle-history", "veh-1", true, 1, 20]);
   });
 });

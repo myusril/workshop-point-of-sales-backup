@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApi } from "./adapter";
 import type { CreateCustomerInput, CreateTransactionInput, CreateVehicleInput, TransactionQuery, UpdateCustomerInput, UpdateVehicleInput } from "./types";
 
@@ -32,16 +32,34 @@ export function useVehicles(q = "") {
   return useQuery({ queryKey: queryKeys.vehicles(q), queryFn: () => getApi().getVehicles(q || undefined) });
 }
 
+export const VEHICLE_HISTORY_PAGE_SIZE = 20;
+export const TRANSACTIONS_PAGE_SIZE = 20;
+
 export function useVehicleHistory(id: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.vehicleHistory(id ?? ""),
-    queryFn: () => getApi().getVehicleHistory(id as string),
+  return useInfiniteQuery({
+    queryKey: ["vehicle-history", id ?? "", "infinite", VEHICLE_HISTORY_PAGE_SIZE] as const,
+    queryFn: ({ pageParam }) =>
+      getApi().getVehicleHistory(id as string, { page: pageParam, limit: VEHICLE_HISTORY_PAGE_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.page < lastPage.meta.total_pages ? lastPage.meta.page + 1 : undefined,
     enabled: Boolean(id),
   });
 }
 
 export function useTransactions(query: TransactionQuery = {}) {
   return useQuery({ queryKey: queryKeys.transactions(query), queryFn: () => getApi().getTransactions(query) });
+}
+
+export function useTransactionsInfinite(query: TransactionQuery = {}) {
+  return useInfiniteQuery({
+    queryKey: ["transactions", "infinite", query, TRANSACTIONS_PAGE_SIZE] as const,
+    queryFn: ({ pageParam }) =>
+      getApi().getTransactionsPage({ ...query, page: pageParam, limit: TRANSACTIONS_PAGE_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.page < lastPage.meta.total_pages ? lastPage.meta.page + 1 : undefined,
+  });
 }
 
 export function useTransaction(id: string | undefined) {

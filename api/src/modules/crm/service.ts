@@ -131,6 +131,7 @@ export class CrmService {
       return {
         ...this.baseCustomer(row),
         transaction_count: stat?.count ?? 0,
+        total_spent: stat?.spent ?? 0,
         last_transaction_at: stat?.lastAt ? stat.lastAt.toISOString() : null,
         vehicles: vehicles
           .filter((vehicle) => vehicle.customerId === row.id)
@@ -173,6 +174,7 @@ export class CrmService {
       notes: row.notes,
       is_active: row.isActive,
       transaction_count: stat?.count ?? 0,
+      total_spent: stat?.spent ?? 0,
       last_transaction_at: stat?.lastAt ? stat.lastAt.toISOString() : null,
       vehicles: vehicles.map(toVehicleFull),
       created_at: row.createdAt.toISOString(),

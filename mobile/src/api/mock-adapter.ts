@@ -98,17 +98,52 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
     const vehicles = db.vehicles
       .filter((v) => v.customer_id === customer.id && v.is_active)
       .map((v) => ({ id: v.id, plate_number: v.plate_number, brand: v.brand, model: v.model }));
-    const transactionCount = db.transactions.filter(
+    const completed = db.transactions.filter(
       (t) => t.customer_id === customer.id && t.status === "completed",
-    ).length;
+    );
     const sorted = db.transactions
       .filter((t) => t.customer_id === customer.id)
       .sort((a, b) => b.transacted_at.localeCompare(a.transacted_at));
     return {
       ...clone(customer),
       vehicles,
-      transaction_count: transactionCount,
+      transaction_count: completed.length,
+      total_spent: completed.reduce((sum, t) => sum + t.total_amount, 0),
       last_transaction_at: sorted[0]?.transacted_at ?? null,
+    };
+  }
+
+  function listTransactionsMatching(query: TransactionQuery = {}): TransactionListItem[] {
+    const q = (query.q ?? "").trim().toLowerCase();
+    const compactPlate = normalizePlate(query.q ?? "");
+    return db.transactions
+      .filter((trx) => {
+        if (query.from && wibDateKey(trx.transacted_at) < query.from) return false;
+        if (query.to && wibDateKey(trx.transacted_at) > query.to) return false;
+        if (query.payment_method && trx.payment_method !== query.payment_method) return false;
+        if (query.status && trx.status !== query.status) return false;
+        if (query.customer_id && trx.customer_id !== query.customer_id) return false;
+        if (query.vehicle_id && trx.vehicle_id !== query.vehicle_id) return false;
+        if (!q) return true;
+        const item = buildTransactionListItem(trx);
+        const haystack = [item.invoice_number, item.customer_name ?? "", item.plate_number ?? "", item.plate_number ? normalizePlate(item.plate_number) : ""]
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(q) || (compactPlate.length > 0 && haystack.includes(compactPlate.toLowerCase()));
+      })
+      .sort((a, b) => b.transacted_at.localeCompare(a.transacted_at))
+      .map(buildTransactionListItem);
+  }
+
+  function paginateRows<T>(rows: T[], params: { page?: number; limit?: number }) {
+    const limit = Math.min(100, Math.max(1, Math.trunc(params.limit ?? 20)));
+    const page = Math.max(1, Math.trunc(params.page ?? 1));
+    const total = rows.length;
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+    const start = (page - 1) * limit;
+    return {
+      data: rows.slice(start, start + limit),
+      meta: { page, limit, total, total_pages: totalPages },
     };
   }
 
@@ -333,7 +368,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
       return { ...clone(vehicle), customer_name: customer?.name ?? null, customer_phone: customer?.phone ?? null };
     },
 
-    async getVehicleHistory(id: string): Promise<VehicleHistory> {
+    async getVehicleHistory(id: string, params: { page?: number; limit?: number } = {}): Promise<VehicleHistory> {
       const vehicle = db.vehicles.find((v) => v.id === id);
       if (!vehicle) throw new ApiError("Kendaraan tidak ditemukan.", "NOT_FOUND", 404);
       const customer = db.customers.find((c) => c.id === vehicle.customer_id) ?? null;
@@ -341,6 +376,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
         .filter((t) => t.vehicle_id === id)
         .sort((a, b) => b.transacted_at.localeCompare(a.transacted_at));
       const completed = list.filter((t) => t.status === "completed");
+      const page = paginateRows(list, params);
       return {
         vehicle: {
           id: vehicle.id,
@@ -357,7 +393,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
           total_spent: completed.reduce((sum, t) => sum + t.total_amount, 0),
           last_visit_at: completed[0]?.transacted_at ?? null,
         },
-        transactions: list.map((t) => ({
+        transactions: page.data.map((t) => ({
           id: t.id,
           invoice_number: t.invoice_number,
           transacted_at: t.transacted_at,
@@ -377,6 +413,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
             line_total: item.line_total,
           })),
         })),
+        meta: page.meta,
       };
     },
 
@@ -422,25 +459,11 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
     },
 
     async getTransactions(query: TransactionQuery = {}): Promise<TransactionListItem[]> {
-      const q = (query.q ?? "").trim().toLowerCase();
-      const compactPlate = normalizePlate(query.q ?? "");
-      return db.transactions
-        .filter((trx) => {
-          if (query.from && wibDateKey(trx.transacted_at) < query.from) return false;
-          if (query.to && wibDateKey(trx.transacted_at) > query.to) return false;
-          if (query.payment_method && trx.payment_method !== query.payment_method) return false;
-          if (query.status && trx.status !== query.status) return false;
-          if (query.customer_id && trx.customer_id !== query.customer_id) return false;
-          if (query.vehicle_id && trx.vehicle_id !== query.vehicle_id) return false;
-          if (!q) return true;
-          const item = buildTransactionListItem(trx);
-          const haystack = [item.invoice_number, item.customer_name ?? "", item.plate_number ?? "", item.plate_number ? normalizePlate(item.plate_number) : ""]
-            .join(" ")
-            .toLowerCase();
-          return haystack.includes(q) || (compactPlate.length > 0 && haystack.includes(compactPlate.toLowerCase()));
-        })
-        .sort((a, b) => b.transacted_at.localeCompare(a.transacted_at))
-        .map(buildTransactionListItem);
+      return listTransactionsMatching(query);
+    },
+
+    async getTransactionsPage(query: TransactionQuery & { page?: number; limit?: number } = {}) {
+      return paginateRows(listTransactionsMatching(query), query);
     },
 
     async getTransaction(id: string): Promise<TransactionDetail> {

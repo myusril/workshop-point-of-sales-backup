@@ -55,11 +55,14 @@ describe("mock adapter AutoPOS mobile", () => {
     const customers = await api.getCustomers("Budi");
     expect(customers[0]?.name).toBe("Budi Santoso");
     expect(customers[0]?.vehicles[0]?.plate_number).toBe("B 1234 KJT");
+    expect(customers[0]?.total_spent).toBe(995000);
 
     const history = await api.getVehicleHistory("veh-budi");
     expect(history.vehicle.plate_number).toBe("B 1234 KJT");
     expect(history.summary.total_visits).toBe(3);
+    expect(history.summary.total_spent).toBe(995000);
     expect(history.transactions).toHaveLength(4);
+    expect(history.meta).toMatchObject({ page: 1, total: 4, total_pages: 1 });
     expect(history.transactions.some((t) => t.status === "voided" && t.void_reason)).toBe(true);
     expect(history.transactions[0]?.items.some((i) => i.item_type === "service")).toBe(true);
   });
@@ -208,5 +211,20 @@ describe("mock adapter AutoPOS mobile", () => {
     const voided = await api.getTransactions({ status: "voided" });
     expect(voided.every((t) => t.status === "voided")).toBe(true);
     expect(voided.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("mendukung pagination riwayat kendaraan & transaksi di server", async () => {
+    const api = createMockAdapter({ now });
+    const historyPage1 = await api.getVehicleHistory("veh-budi", { page: 1, limit: 2 });
+    expect(historyPage1.transactions).toHaveLength(2);
+    expect(historyPage1.meta).toMatchObject({ page: 1, limit: 2, total: 4, total_pages: 2 });
+    const historyPage2 = await api.getVehicleHistory("veh-budi", { page: 2, limit: 2 });
+    expect(historyPage2.transactions).toHaveLength(2);
+    expect(historyPage2.transactions[0]?.id).not.toBe(historyPage1.transactions[0]?.id);
+
+    const paged = await api.getTransactionsPage({ q: "budi", page: 1, limit: 2 });
+    expect(paged.data).toHaveLength(2);
+    expect(paged.meta).toMatchObject({ page: 1, limit: 2, total: 4, total_pages: 2 });
+    expect(paged.data.every((trx) => trx.customer_name === "Budi Santoso")).toBe(true);
   });
 });

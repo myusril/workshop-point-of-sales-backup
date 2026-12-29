@@ -7,6 +7,7 @@ import type {
   CreateVehicleInput,
   Customer,
   DashboardSummary,
+  PaginatedResult,
   TransactionDetail,
   TransactionListItem,
   TransactionQuery,
@@ -44,10 +45,13 @@ export interface ApiAdapter {
   updateCustomer: (id: string, input: UpdateCustomerInput) => Promise<Customer>;
   getVehicles: (q?: string) => Promise<Vehicle[]>;
   getVehicle: (id: string) => Promise<Vehicle>;
-  getVehicleHistory: (id: string) => Promise<VehicleHistory>;
+  getVehicleHistory: (id: string, params?: { page?: number; limit?: number }) => Promise<VehicleHistory>;
   createVehicle: (input: CreateVehicleInput) => Promise<Vehicle>;
   updateVehicle: (id: string, input: UpdateVehicleInput) => Promise<Vehicle>;
   getTransactions: (query?: TransactionQuery) => Promise<TransactionListItem[]>;
+  getTransactionsPage: (
+    query?: TransactionQuery & { page?: number; limit?: number },
+  ) => Promise<PaginatedResult<TransactionListItem>>;
   getTransaction: (id: string) => Promise<TransactionDetail>;
   createTransaction: (input: CreateTransactionInput, idempotencyKey: string) => Promise<TransactionDetail>;
   voidTransaction: (id: string, reason: string) => Promise<VoidResult>;

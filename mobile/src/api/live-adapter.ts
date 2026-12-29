@@ -1,4 +1,4 @@
-import { ApiError, type AuthSession, type CatalogItem, type CreateCustomerInput, type CreateTransactionInput, type CreateVehicleInput, type Customer, type DashboardSummary, type PaymentBreakdown, type TransactionDetail, type TransactionListItem, type TransactionQuery, type UpdateCustomerInput, type UpdateVehicleInput, type User, type Vehicle, type VehicleHistory, type WorkshopSettings } from "./types";
+import { ApiError, type AuthSession, type CatalogItem, type CreateCustomerInput, type CreateTransactionInput, type CreateVehicleInput, type Customer, type DashboardSummary, type PaginationMeta, type PaymentBreakdown, type TransactionDetail, type TransactionListItem, type TransactionQuery, type UpdateCustomerInput, type UpdateVehicleInput, type User, type Vehicle, type VehicleHistory, type WorkshopSettings } from "./types";
 import type { ApiAdapter, LoginResult, VoidResult } from "./adapter";
 import { PAYMENT_METHODS, todayWib, type PaymentMethod } from "../lib/format";
 
@@ -187,17 +187,28 @@ export function createLiveAdapter(): ApiAdapter {
         ...customer,
         vehicles: customer.vehicles ?? [],
         transaction_count: customer.transaction_count ?? 0,
+        total_spent: customer.total_spent ?? 0,
       }));
     },
 
     async createCustomer(input: CreateCustomerInput): Promise<Customer> {
       const json = await request<{ data: Customer }>("/customers", { method: "POST", body: JSON.stringify(input) });
-      return { ...json.data, vehicles: json.data.vehicles ?? [], transaction_count: json.data.transaction_count ?? 0 };
+      return {
+        ...json.data,
+        vehicles: json.data.vehicles ?? [],
+        transaction_count: json.data.transaction_count ?? 0,
+        total_spent: json.data.total_spent ?? 0,
+      };
     },
 
     async updateCustomer(id: string, input: UpdateCustomerInput): Promise<Customer> {
       const json = await request<{ data: Customer }>(`/customers/${id}`, { method: "PATCH", body: JSON.stringify(input) });
-      return { ...json.data, vehicles: json.data.vehicles ?? [], transaction_count: json.data.transaction_count ?? 0 };
+      return {
+        ...json.data,
+        vehicles: json.data.vehicles ?? [],
+        transaction_count: json.data.transaction_count ?? 0,
+        total_spent: json.data.total_spent ?? 0,
+      };
     },
 
     async getVehicles(q = ""): Promise<Vehicle[]> {
@@ -209,9 +220,23 @@ export function createLiveAdapter(): ApiAdapter {
       return json.data;
     },
 
-    async getVehicleHistory(id: string): Promise<VehicleHistory> {
-      const json = await request<{ data: VehicleHistory }>(`/vehicles/${id}/history?limit=50`);
-      return json.data;
+    async getVehicleHistory(id: string, params: { page?: number; limit?: number } = {}): Promise<VehicleHistory> {
+      const search = new URLSearchParams({
+        page: String(params.page ?? 1),
+        limit: String(params.limit ?? 20),
+      });
+      const json = await request<{ data: VehicleHistory; meta?: VehicleHistory["meta"] }>(
+        `/vehicles/${id}/history?${search.toString()}`,
+      );
+      return {
+        ...json.data,
+        meta: json.meta ?? json.data.meta ?? {
+          page: params.page ?? 1,
+          limit: params.limit ?? 20,
+          total: json.data.transactions.length,
+          total_pages: 1,
+        },
+      };
     },
 
     async createVehicle(input: CreateVehicleInput): Promise<Vehicle> {
@@ -234,6 +259,33 @@ export function createLiveAdapter(): ApiAdapter {
         customer_id: query.customer_id,
         vehicle_id: query.vehicle_id,
       });
+    },
+
+    async getTransactionsPage(query: TransactionQuery & { page?: number; limit?: number } = {}) {
+      const search = new URLSearchParams({
+        page: String(query.page ?? 1),
+        limit: String(query.limit ?? 20),
+      });
+      if (query.from) search.set("from", query.from);
+      if (query.to) search.set("to", query.to);
+      if (query.payment_method) search.set("payment_method", query.payment_method);
+      if (query.status) search.set("status", query.status);
+      if (query.q) search.set("q", query.q);
+      if (query.customer_id) search.set("customer_id", query.customer_id);
+      if (query.vehicle_id) search.set("vehicle_id", query.vehicle_id);
+      const json = await request<{ data: TransactionListItem[]; meta?: PaginationMeta }>(
+        `/transactions?${search.toString()}`,
+      );
+      const data = json.data ?? [];
+      return {
+        data,
+        meta: json.meta ?? {
+          page: query.page ?? 1,
+          limit: query.limit ?? 20,
+          total: data.length,
+          total_pages: 1,
+        },
+      };
     },
 
     async getTransaction(id: string): Promise<TransactionDetail> {
