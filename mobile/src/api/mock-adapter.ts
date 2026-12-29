@@ -5,6 +5,7 @@ import { formatPlate, getWibParts, normalizePlate, PAYMENT_METHODS, paymentMetho
 
 interface MockAdapterOptions {
   now?: () => Date;
+  settings?: Partial<WorkshopSettings>;
 }
 
 function clone<T>(value: T): T {
@@ -23,6 +24,7 @@ function roundTax(subtotalAfterDiscount: number, percent: number): number {
 
 export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter {
   const db: MockDatabase = createMockDatabase(options.now);
+  if (options.settings) Object.assign(db.settings, options.settings);
   const now = options.now ?? (() => new Date());
 
   function findVehicleForCustomer(vehicleId: string | null, customerId: string | null): MockVehicle | null {

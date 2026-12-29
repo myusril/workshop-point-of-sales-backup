@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet } from "react-native";
-import { render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { ToastProvider } from "../components/ui/Toast";
@@ -58,6 +58,37 @@ describe("Kasir fullscreen", () => {
     expect(screen.queryByTestId("bottom-nav")).toBeNull();
     expect(screen.getByTestId("topbar")).toBeTruthy();
     await waitFor(() => expect(screen.getByText("Ganti Oli Mesin")).toBeTruthy());
+  });
+
+  it("menghitung pajak dari subtotal setelah diskon dan memakai total pajak untuk pembayaran", async () => {
+    const adapter = createMockAdapter({
+      now: () => new Date("2026-12-27T07:55:00.000Z"),
+      settings: { tax_rate_percent: 10 },
+    });
+    const createSpy = jest.spyOn(adapter, "createTransaction");
+    setApiForTests(adapter);
+
+    const screen = renderKasir();
+    await waitFor(() => expect(screen.getByText("Ganti Oli Mesin")).toBeTruthy());
+    fireEvent.press(screen.getByLabelText("Tambah Ganti Oli Mesin ke keranjang"));
+
+    await waitFor(() => expect(screen.getByText("Pajak")).toBeTruthy());
+    expect(screen.getByText("Rp 7.500")).toBeTruthy();
+    expect(screen.getAllByText("Rp 82.500").length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.press(screen.getByText("Uang Pas"));
+    expect(screen.getByTestId("paid-input").props.value).toBe("82.500");
+    fireEvent.changeText(screen.getByTestId("paid-input"), "100.000");
+    await waitFor(() => expect(screen.getByText("Rp 17.500")).toBeTruthy());
+
+    fireEvent.press(screen.getByLabelText("QRIS"));
+    fireEvent.press(screen.getByTestId("checkout-submit"));
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+    expect(createSpy.mock.calls[0]?.[0]).toMatchObject({
+      payment_method: "qris",
+      paid_amount: 82500,
+      discount_amount: 0,
+    });
   });
 
   it("menampilkan tepat 4 metode pembayaran: Tunai, QRIS, Transfer, Kartu", async () => {

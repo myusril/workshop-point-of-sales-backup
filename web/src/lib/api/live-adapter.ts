@@ -45,9 +45,11 @@ import { ApiError, type MockAdapter } from "./mock-adapter";
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787/api/v1";
 
 let accessToken: string | null = null;
+let refreshToken: string | null = null;
 
-function setAccessToken(access: string | null) {
-  accessToken = access;
+function setSessionTokens(session: { access_token: string; refresh_token?: string | null } | null) {
+  accessToken = session?.access_token ?? null;
+  refreshToken = session?.refresh_token ?? null;
 }
 
 function buildQuery(params: Record<string, unknown>): string {
@@ -79,7 +81,11 @@ async function request<T>(
   options: { method?: string; body?: unknown; auth?: boolean; headers?: Record<string, string> } = {},
   allowRetry = true,
 ): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json", ...(options.headers ?? {}) };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-Client-Type": "web",
+    ...(options.headers ?? {}),
+  };
   if (options.auth !== false && accessToken) headers.Authorization = `Bearer ${accessToken}`;
   let response: Response;
   try {
@@ -99,10 +105,10 @@ async function request<T>(
         method: "POST",
         auth: false,
       });
-      setAccessToken(refreshed.data.access_token);
+      setSessionTokens(refreshed.data);
       return request<T>(path, options, false);
     } catch {
-      setAccessToken(null);
+      setSessionTokens(null);
     }
   }
   if (!response.ok) throw await parseError(response);
@@ -119,7 +125,7 @@ async function requestBinary(
   path: string,
   allowRetry = true,
 ): Promise<{ blob: Blob; filename: string | null }> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { "X-Client-Type": "web" };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   let response: Response;
   try {
@@ -138,10 +144,10 @@ async function requestBinary(
         method: "POST",
         auth: false,
       });
-      setAccessToken(refreshed.data.access_token);
+      setSessionTokens(refreshed.data);
       return requestBinary(path, false);
     } catch {
-      setAccessToken(null);
+      setSessionTokens(null);
     }
   }
   if (!response.ok) throw await parseError(response);
@@ -155,10 +161,10 @@ export const liveAdapter: MockAdapter = {
   async login(username, password) {
     const result = await request<{ data: LoginResult }>("/auth/login", {
       method: "POST",
-      body: { username, password, device_info: "Web Back-Office" },
+      body: { username, password, device_info: "Web Back-Office", client: "web" },
       auth: false,
     });
-    setAccessToken(result.data.access_token);
+    setSessionTokens(result.data);
     return result.data;
   },
   async refresh() {
@@ -166,16 +172,18 @@ export const liveAdapter: MockAdapter = {
       method: "POST",
       auth: false,
     });
-    setAccessToken(result.data.access_token);
+    setSessionTokens(result.data);
     return result.data;
   },
   async logout() {
     try {
       await request<{ data: { logged_out: boolean } }>("/auth/logout", {
         method: "POST",
+        body: refreshToken ? { refresh_token: refreshToken } : {},
+        auth: false,
       });
     } finally {
-      setAccessToken(null);
+      setSessionTokens(null);
     }
     return { logged_out: true };
   },
@@ -398,7 +406,7 @@ export const liveAdapter: MockAdapter = {
 };
 
 export function clearLiveTokens() {
-  setAccessToken(null);
+  setSessionTokens(null);
 }
 
 export type { PaymentMethod, Role };

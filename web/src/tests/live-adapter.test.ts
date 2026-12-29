@@ -245,3 +245,114 @@ describe("liveAdapter export laporan", () => {
     expect(String(pdfUrl)).toMatch(/\/reports\/sales\/export\/pdf\?from=2026-12-01&to=2026-12-27$/);
   });
 });
+
+describe("liveAdapter sesi web (B-01)", () => {
+  afterEach(() => {
+    clearLiveTokens();
+    vi.restoreAllMocks();
+  });
+
+  const user = {
+    id: "usr-owner",
+    name: "Owner",
+    username: "owner",
+    role: "owner",
+    role_id: "role-owner",
+    role_code: "owner",
+    role_name: "Owner",
+    is_active: true,
+  };
+
+  it("login mengirim client web dan restore setelah reload memakai cookie + header web", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { access_token: "acc-1", refresh_token: "ref-1", expires_in: 900, user },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { access_token: "acc-2", refresh_token: "ref-2", expires_in: 900, user },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ data: user }));
+
+    await liveAdapter.login("owner", "rahasia");
+    const [loginUrl, loginInit] = fetchMock.mock.calls[0];
+    expect(String(loginUrl)).toMatch(/\/auth\/login$/);
+    expect(loginInit?.credentials).toBe("include");
+    expect((loginInit?.headers as Record<string, string>)["X-Client-Type"]).toBe("web");
+    expect(JSON.parse(String(loginInit?.body))).toMatchObject({
+      username: "owner",
+      client: "web",
+    });
+
+    clearLiveTokens();
+    const restored = await liveAdapter.refresh();
+    expect(restored.access_token).toBe("acc-2");
+
+    const [refreshUrl, refreshInit] = fetchMock.mock.calls[1];
+    expect(String(refreshUrl)).toMatch(/\/auth\/refresh$/);
+    expect(refreshInit?.credentials).toBe("include");
+    expect((refreshInit?.headers as Record<string, string>)["X-Client-Type"]).toBe("web");
+    expect(refreshInit?.body).toBeUndefined();
+
+    const me = await liveAdapter.me();
+    expect(me.username).toBe("owner");
+    const [, meInit] = fetchMock.mock.calls[2];
+    expect((meInit?.headers as Record<string, string>).Authorization).toBe("Bearer acc-2");
+  });
+
+  it("retry 401 me-refresh dengan header web lalu logout mengirim refresh_token hasil rotasi", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { access_token: "acc-1", refresh_token: "ref-1", expires_in: 900, user },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ error: { code: "TOKEN_EXPIRED", message: "Token kedaluwarsa." } }, 401),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { access_token: "acc-2", refresh_token: "ref-2", expires_in: 900, user },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            workshop_name: "AutoPOS",
+            workshop_address: "",
+            workshop_phone: "",
+            receipt_header: "",
+            receipt_footer: "",
+            tax_rate_percent: 0,
+            currency: "IDR",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ data: { logged_out: true } }));
+
+    await liveAdapter.login("owner", "rahasia");
+    const settings = await liveAdapter.getSettings();
+    expect(settings.workshop_name).toBe("AutoPOS");
+
+    const [, refreshInit] = fetchMock.mock.calls[2];
+    expect(String(fetchMock.mock.calls[2][0])).toMatch(/\/auth\/refresh$/);
+    expect((refreshInit?.headers as Record<string, string>)["X-Client-Type"]).toBe("web");
+    expect(refreshInit?.credentials).toBe("include");
+
+    const [, retryInit] = fetchMock.mock.calls[3];
+    expect(String(fetchMock.mock.calls[3][0])).toMatch(/\/settings$/);
+    expect((retryInit?.headers as Record<string, string>).Authorization).toBe("Bearer acc-2");
+
+    await liveAdapter.logout();
+    const [logoutUrl, logoutInit] = fetchMock.mock.calls[4];
+    expect(String(logoutUrl)).toMatch(/\/auth\/logout$/);
+    expect((logoutInit?.headers as Record<string, string>)["X-Client-Type"]).toBe("web");
+    expect(logoutInit?.credentials).toBe("include");
+    expect(JSON.parse(String(logoutInit?.body))).toEqual({ refresh_token: "ref-2" });
+  });
+});

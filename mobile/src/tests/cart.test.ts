@@ -2,6 +2,7 @@ import {
   addToCart,
   cartItemCount,
   cartSubtotal,
+  cartTax,
   cartTotal,
   clampDiscount,
   isStockAvailable,
@@ -63,7 +64,10 @@ describe("cart helper", () => {
     expect(clampDiscount(15000, 220000)).toBe(15000);
     expect(clampDiscount(999999, 220000)).toBe(220000);
     expect(clampDiscount(-5, 220000)).toBe(0);
+    expect(cartTax(lines, 15000, 10)).toBe(20500);
     expect(cartTotal(lines, 15000)).toBe(205000);
+    expect(cartTotal(lines, 15000, 10)).toBe(225500);
+    expect(cartTax(lines, 15000, 0)).toBe(0);
     expect(removeLine(lines, "svc-oli")).toHaveLength(1);
   });
 });

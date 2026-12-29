@@ -104,15 +104,12 @@ export function createAuthRoutes(deps: Deps) {
     path: '/auth/logout',
     tags: ['auth'],
     summary: 'Cabut refresh token & hapus cookie sesi web',
-    middleware: [authMiddleware] as const,
-    security,
     request: { body: { required: false, ...jsonContent(logoutRequestSchema) } },
     responses: {
       200: {
         description: 'Logout berhasil',
         ...jsonContent(okResponseSchema(z.object({ logged_out: z.literal(true) }))),
       },
-      401: errorResponses[401],
     },
   });
 

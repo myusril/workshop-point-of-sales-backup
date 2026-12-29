@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SignJWT } from 'jose';
 import { startTestEnv, type TestEnv } from './helpers';
 
 let env: TestEnv;
@@ -141,6 +142,44 @@ describe('health & auth', () => {
     });
     expect(logout.status).toBe(200);
     expect((logout.headers.get('set-cookie') ?? '').toLowerCase()).toContain('max-age=0');
+  });
+
+  it('revokes refresh token on logout even when access token is expired', async () => {
+    const kasir = await env.login('kasir1', 'kasir12345');
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const expiredToken = await new SignJWT({ role: 'kasir', username: 'kasir1', typ: 'access' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(kasir.user.id)
+      .setIssuedAt(nowSeconds - 7200)
+      .setExpirationTime(nowSeconds - 3600)
+      .sign(new TextEncoder().encode('test-secret-for-autopos-integration-tests-32chars'));
+
+    const me = await env.request('GET', '/api/v1/auth/me', { token: expiredToken });
+    expect(me.status).toBe(401);
+
+    const logout = await env.request('POST', '/api/v1/auth/logout', {
+      token: expiredToken,
+      body: { refresh_token: kasir.refreshToken },
+    });
+    expect(logout.status).toBe(200);
+    expect(logout.json.data.logged_out).toBe(true);
+
+    const refreshAfter = await env.request('POST', '/api/v1/auth/refresh', {
+      body: { refresh_token: kasir.refreshToken },
+    });
+    expect(refreshAfter.status).toBe(401);
+  });
+
+  it('returns a safe 200 on logout without access token or with unknown refresh token', async () => {
+    const withoutToken = await env.request('POST', '/api/v1/auth/logout', {
+      body: { refresh_token: 'rt_unknown_token' },
+    });
+    expect(withoutToken.status).toBe(200);
+    expect(withoutToken.json.data.logged_out).toBe(true);
+
+    const empty = await env.request('POST', '/api/v1/auth/logout', { body: {} });
+    expect(empty.status).toBe(200);
+    expect(empty.json.data.logged_out).toBe(true);
   });
 
   it('rate limits repeated failed logins and ignores spoofed X-Forwarded-For', async () => {

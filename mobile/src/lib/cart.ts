@@ -54,9 +54,17 @@ export function clampDiscount(discount: number, subtotal: number): number {
   return Math.min(Math.floor(discount), Math.max(0, subtotal));
 }
 
-export function cartTotal(lines: CartLine[], discount: number): number {
+export function cartTax(lines: CartLine[], discount: number, taxRatePercent = 0): number {
+  if (!Number.isFinite(taxRatePercent) || taxRatePercent <= 0) return 0;
   const subtotal = cartSubtotal(lines);
-  return Math.max(0, subtotal - clampDiscount(discount, subtotal));
+  const taxable = Math.max(0, subtotal - clampDiscount(discount, subtotal));
+  return Math.round((taxable * taxRatePercent) / 100);
+}
+
+export function cartTotal(lines: CartLine[], discount: number, taxRatePercent = 0): number {
+  const subtotal = cartSubtotal(lines);
+  const base = Math.max(0, subtotal - clampDiscount(discount, subtotal));
+  return base + cartTax(lines, discount, taxRatePercent);
 }
 
 export function quantityInCart(lines: CartLine[], catalogItemId: string): number {

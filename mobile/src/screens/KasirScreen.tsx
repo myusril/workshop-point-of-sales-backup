@@ -32,6 +32,7 @@ import {
   useCreateCustomer,
   useCreateTransaction,
   useCreateVehicle,
+  useSettings,
   useVehicles,
 } from "../api/queries";
 import { getApi } from "../api/adapter";
@@ -52,6 +53,7 @@ import {
   addToCart,
   cartItemCount,
   cartSubtotal,
+  cartTax,
   cartTotal,
   clampDiscount,
   isStockAvailable,
@@ -140,9 +142,12 @@ export function KasirScreen({ route, navigation }: Props) {
     }
   }, [routeCustomerId, routeVehicleId, selectedVehicle, vehiclesQuery.data]);
 
+  const settingsQuery = useSettings();
+  const taxRatePercent = settingsQuery.data?.tax_rate_percent ?? 0;
   const subtotal = cartSubtotal(cart);
   const discount = clampDiscount(parseIntSafe(discountInput), subtotal);
-  const total = cartTotal(cart, discount);
+  const taxAmount = cartTax(cart, discount, taxRatePercent);
+  const total = cartTotal(cart, discount, taxRatePercent);
   const itemCount = cartItemCount(cart);
   const paidAmount = parseIntSafe(paidInput);
   const cashInsufficient = paymentMethod === "cash" && paidAmount < total;
@@ -403,6 +408,7 @@ export function KasirScreen({ route, navigation }: Props) {
                   cart={cart}
                   itemCount={itemCount}
                   subtotal={subtotal}
+                  taxAmount={taxAmount}
                   discountInput={discountInput}
                   onDiscountChange={(text) => {
                     const value = clampDiscount(parseRupiahInput(text), subtotal);
@@ -468,6 +474,7 @@ export function KasirScreen({ route, navigation }: Props) {
                 cart={cart}
                 itemCount={itemCount}
                 subtotal={subtotal}
+                taxAmount={taxAmount}
                 discountInput={discountInput}
                 onDiscountChange={(text) => {
                   const value = clampDiscount(parseRupiahInput(text), subtotal);
@@ -776,6 +783,7 @@ function CartPanel({
   cart,
   itemCount,
   subtotal,
+  taxAmount,
   discountInput,
   onDiscountChange,
   total,
@@ -805,6 +813,7 @@ function CartPanel({
   cart: CartLine[];
   itemCount: number;
   subtotal: number;
+  taxAmount: number;
   discountInput: string;
   onDiscountChange: (text: string) => void;
   total: number;
@@ -980,6 +989,16 @@ function CartPanel({
             />
           </View>
         </View>
+        {taxAmount > 0 ? (
+          <View style={styles.sumRow}>
+            <AppText variant="bodyMedium" color={colors.textMuted}>
+              Pajak
+            </AppText>
+            <AppText variant="bodyMedium" weight="600" numeric>
+              {rupiah(taxAmount)}
+            </AppText>
+          </View>
+        ) : null}
         <View style={[styles.sumRow, { borderTopWidth: 1, borderStyle: "dashed", borderTopColor: colors.borderStrong, paddingTop: 8, marginTop: 2 }]}>
           <AppText variant="h2" weight="700">
             Total Tagihan
