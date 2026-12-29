@@ -2,6 +2,8 @@ import { ApiError, type AuthSession, type CatalogItem, type CreateCustomerInput,
 import type { ApiAdapter, LoginResult, VoidResult } from "./adapter";
 import { createMockDatabase, vehicleDisplayName, type MockCustomer, type MockDatabase, type MockTransaction, type MockVehicle } from "./mock-db";
 import { formatPlate, getWibParts, normalizePlate, PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from "../lib/format";
+import { permissionEntriesForRole } from "../lib/permissions";
+import { calculateRoundingAdjustment, payableAmount } from "../lib/rounding";
 
 interface MockAdapterOptions {
   now?: () => Date;
@@ -43,6 +45,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
     const cashier = db.users.find((u) => u.id === trx.cashier_id) ?? null;
     return {
       ...clone(trx),
+      rounding_adjustment: trx.rounding_adjustment ?? 0,
       customer: customer
         ? { id: customer.id, name: customer.name, phone: customer.phone, notes: customer.notes }
         : null,
@@ -78,6 +81,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
       discount_amount: trx.discount_amount,
       tax_amount: trx.tax_amount,
       total_amount: trx.total_amount,
+      rounding_adjustment: trx.rounding_adjustment ?? 0,
       paid_amount: trx.paid_amount,
       change_amount: trx.change_amount,
       notes: trx.notes,
@@ -171,11 +175,22 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
       if (!user.is_active) {
         throw new ApiError("Akun dinonaktifkan. Hubungi Owner/Admin.", "UNAUTHORIZED", 401);
       }
+      const authUser: User = {
+        id: user.id,
+        name: user.name,
+        username: user.username,
+        role: user.role,
+        role_id: user.role === "owner" ? "role-owner" : "role-cashier",
+        role_code: user.role === "owner" ? "owner" : "cashier",
+        role_name: user.role === "owner" ? "Owner" : "Kasir",
+        permissions: permissionEntriesForRole(user.role),
+        is_active: true,
+      };
       const session: AuthSession = {
         access_token: `mock-access-${user.id}`,
         refresh_token: `mock-refresh-${user.id}`,
         expires_in: 900,
-        user: { id: user.id, name: user.name, username: user.username, role: user.role, is_active: true },
+        user: authUser,
       };
       return { session, user: session.user };
     },
@@ -183,7 +198,17 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
     async me(): Promise<User> {
       const user = db.users[0];
       if (!user) throw new ApiError("Sesi tidak valid.", "UNAUTHORIZED", 401);
-      return { id: user.id, name: user.name, username: user.username, role: user.role, is_active: true };
+      return {
+        id: user.id,
+        name: user.name,
+        username: user.username,
+        role: user.role,
+        role_id: user.role === "owner" ? "role-owner" : "role-cashier",
+        role_code: user.role === "owner" ? "owner" : "cashier",
+        role_name: user.role === "owner" ? "Owner" : "Kasir",
+        permissions: permissionEntriesForRole(user.role),
+        is_active: true,
+      };
     },
 
     async logout(_refreshToken: string): Promise<void> {
@@ -218,7 +243,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
       return {
         date: todayKey,
         today_revenue: completed.reduce((sum, t) => sum + t.total_amount, 0),
-        today_transactions_count: todays.length,
+        today_transactions_count: completed.length,
         today_completed_count: completed.length,
         today_voided_count: voided.length,
         low_stock_count: lowStock.length,
@@ -511,15 +536,21 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
       const discount = Math.max(0, Math.min(Math.floor(input.discount_amount ?? 0), subtotal));
       const taxAmount = roundTax(subtotal - discount, db.settings.tax_rate_percent);
       const total = subtotal - discount + taxAmount;
-      let paid = total;
+      const roundingAdjustment = calculateRoundingAdjustment(total, input.payment_method, {
+        enabled: db.settings.cash_rounding_enabled ?? true,
+        unit: db.settings.cash_rounding_unit ?? 100,
+        mode: db.settings.cash_rounding_mode ?? "nearest",
+      });
+      const payable = payableAmount(total, roundingAdjustment);
+      let paid = payable;
       if (input.payment_method === "cash") {
         const paidAmount = input.paid_amount ?? 0;
-        if (paidAmount < total) {
+        if (paidAmount < payable) {
           throw new ApiError("Nominal uang diterima kurang dari total tagihan.", "INVALID_PAYMENT_AMOUNT", 422);
         }
         paid = paidAmount;
       }
-      const change = input.payment_method === "cash" ? paid - total : 0;
+      const change = input.payment_method === "cash" ? paid - payable : 0;
       const timestamp = now();
       const dateKey = wibDateKey(timestamp).replace(/-/g, "");
       const todayCount = db.transactions.filter((t) => wibDateKey(t.transacted_at) === wibDateKey(timestamp)).length;
@@ -538,6 +569,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
         discount_amount: discount,
         tax_amount: taxAmount,
         total_amount: total,
+        rounding_adjustment: roundingAdjustment,
         payment_method: input.payment_method,
         paid_amount: paid,
         change_amount: change,

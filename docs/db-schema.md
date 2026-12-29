@@ -243,10 +243,11 @@ CONSTRAINT chk_stock_in_items_line_total CHECK (
 | `subtotal` | `integer` | `NOT NULL CHECK (subtotal >= 0)` | Total harga item sebelum diskon & pajak |
 | `discount_amount` | `integer` | `NOT NULL DEFAULT 0 CHECK (discount_amount >= 0 AND discount_amount <= subtotal)` | Diskon nominal (IDR) |
 | `tax_amount` | `integer` | `NOT NULL DEFAULT 0 CHECK (tax_amount >= 0)` | Nominal pajak (IDR) |
-| `total_amount` | `integer` | `NOT NULL CHECK (total_amount >= 0)` | `subtotal - discount_amount + tax_amount` |
+| `total_amount` | `integer` | `NOT NULL CHECK (total_amount >= 0)` | `subtotal - discount_amount + tax_amount` (total eksak, tidak berubah oleh pembulatan) |
+| `rounding_adjustment` | `integer` | `NOT NULL DEFAULT 0 CHECK (rounding_adjustment = 0 OR payment_method = 'cash')` | Selisih pembulatan tunai bertanda; `total_bayar = total_amount + rounding_adjustment` |
 | `payment_method` | `payment_method_type` | `NOT NULL` | `cash` \| `qris` \| `transfer` \| `card` |
-| `paid_amount` | `integer` | `NOT NULL CHECK (paid_amount >= total_amount)` | Uang diterima (non-tunai = `total_amount`) |
-| `change_amount` | `integer` | `NOT NULL DEFAULT 0 CHECK (change_amount >= 0)` | Kembalian (`paid_amount - total_amount`) |
+| `paid_amount` | `integer` | `NOT NULL CHECK (paid_amount >= total_amount + rounding_adjustment)` | Uang diterima (non-tunai = `total_amount`) |
+| `change_amount` | `integer` | `NOT NULL DEFAULT 0 CHECK (change_amount >= 0)` | Kembalian (`paid_amount - (total_amount + rounding_adjustment)`) |
 | `status` | `transaction_status_type` | `NOT NULL DEFAULT 'completed'` | `completed` \| `voided` |
 | `notes` | `text` | `NULL` | Catatan pengerjaan/transaksi di nota |
 | `void_reason` | `text` | `NULL` | Wajib diisi saat `status = 'voided'` |
@@ -259,9 +260,16 @@ CONSTRAINT chk_stock_in_items_line_total CHECK (
 
 **Table Check Constraints (`transactions`):**
 ```sql
+CONSTRAINT chk_transactions_rounding CHECK (
+  rounding_adjustment = 0 OR payment_method = 'cash'
+),
+CONSTRAINT chk_transactions_paid CHECK (
+  paid_amount >= total_amount + rounding_adjustment
+),
 CONSTRAINT chk_transactions_amount_consistency CHECK (
   total_amount = subtotal - discount_amount + tax_amount
-  AND change_amount = paid_amount - total_amount
+  AND paid_amount >= total_amount + rounding_adjustment
+  AND change_amount = paid_amount - (total_amount + rounding_adjustment)
 ),
 CONSTRAINT chk_transactions_void_consistency CHECK (
   (status = 'completed' AND void_reason IS NULL AND voided_at IS NULL AND voided_by IS NULL)
@@ -302,10 +310,21 @@ CONSTRAINT chk_transactions_vehicle_requires_customer CHECK (
 | `workshop_phone` | `varchar(30)` | `NULL` | No. HP / WhatsApp bengkel |
 | `receipt_header` | `text` | `NULL` | Baris tambahan header nota |
 | `receipt_footer` | `text` | `NULL DEFAULT 'Terima kasih atas kepercayaan Anda.'` | Pesan footer nota |
-| `tax_rate_percent` | `smallint` | `NOT NULL DEFAULT 0 CHECK (tax_rate_percent >= 0 AND tax_rate_percent <= 100)` | Persentase pajak default (0 = tanpa pajak) |
+| `tax_rate_percent` | `smallint` | `NOT NULL DEFAULT 0 CHECK (tax_rate_percent >= 0 AND tax_rate_percent <= 100)` | Persentase pajak default (bilangan bulat, 0 = tanpa pajak) |
+| `cash_rounding_enabled` | `boolean` | `NOT NULL DEFAULT true` | Aktif/nonaktif pembulatan tunai (`Nonaktif` = false) |
+| `cash_rounding_unit` | `smallint` | `NOT NULL DEFAULT 100 CHECK (cash_rounding_unit IN (100, 500, 1000))` | Unit pembulatan tunai Rupiah (default Rp100) |
+| `cash_rounding_mode` | `varchar(10)` | `NOT NULL DEFAULT 'nearest' CHECK (cash_rounding_mode IN ('nearest', 'down', 'up'))` | Mode pembulatan: Terdekat (half-up), Ke Bawah, Ke Atas |
 | `currency` | `varchar(10)` | `NOT NULL DEFAULT 'IDR'` | Kode mata uang |
 | `updated_by` | `uuid` | `NULL REFERENCES users(id) ON DELETE SET NULL` | |
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
+
+**Table Check Constraints (`settings`):**
+```sql
+CONSTRAINT chk_settings_singleton CHECK (id = 'default'),
+CONSTRAINT chk_settings_tax_rate CHECK (tax_rate_percent >= 0 AND tax_rate_percent <= 100),
+CONSTRAINT chk_settings_rounding_unit CHECK (cash_rounding_unit IN (100, 500, 1000)),
+CONSTRAINT chk_settings_rounding_mode CHECK (cash_rounding_mode IN ('nearest', 'down', 'up'))
+```
 
 #### `audit_logs`
 | Kolom | Tipe PostgreSQL | Constraint | Keterangan |

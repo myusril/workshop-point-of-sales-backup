@@ -153,7 +153,7 @@ Salin dari `.env.example`; jangan pernah menulis kunci asli di repositori atau t
 8. **Pengaturan:** ubah nama bengkel, alamat, telepon, header/footer nota, dan persentase pajak. Nilai ini otomatis muncul pada nota dan kop laporan Excel/PDF.
 9. **Rutinitas penutupan harian:** cek Dashboard, pastikan transaksi hari ini selesai, lalu pastikan jadwal backup harian berjalan di log server.
 
-> **Catatan laporan:** omzet dan laba hanya menghitung transaksi berstatus selesai. Estimasi laba kotor = (subtotal - diskon) - HPP tercatat; pajak tidak dihitung sebagai laba. Transaksi void dilaporkan terpisah.
+> **Catatan laporan:** omzet dan laba hanya menghitung transaksi berstatus selesai. Estimasi laba kotor = omzet bersih item yang memiliki harga modal − HPP tercatat; item tanpa harga modal (termasuk jasa tanpa HPP) dikeluarkan dari perhitungan dan ditampilkan jumlahnya. Pajak tidak dihitung sebagai laba. Pembulatan tunai (default Rp100, dapat diatur Nonaktif/Rp100/Rp500/Rp1.000 dan mode Terdekat/Ke Bawah/Ke Atas) dicatat terpisah di `rounding_adjustment` dan tidak mengubah omzet. Transaksi void dilaporkan terpisah.
 
 ---
 

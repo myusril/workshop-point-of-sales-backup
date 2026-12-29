@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { transactions } from '../src/modules/pos/schema';
+import { stockInReceipts } from '../src/modules/catalog/schema';
 import { todayWib } from '../src/lib/time';
 import { startTestEnv, type TestEnv } from './helpers';
 
@@ -405,6 +408,150 @@ describe('transactions POS', () => {
     const kasirSettings = await env.request('GET', '/api/v1/settings', { token: kasirToken });
     expect(kasirSettings.status).toBe(200);
     expect(kasirSettings.json.data.workshop_name).toBe('AutoPOS Bengkel Mobil');
+  });
+
+
+  it('applies cash rounding only for cash payments and records explicit rounding_adjustment', async () => {
+    const jasa = await findCatalog('JSA-002');
+    const baseBody = {
+      payment_method: 'cash' as const,
+      discount_amount: 50,
+      items: [{ catalog_item_id: jasa.id, quantity: 1 }],
+    };
+    // Default: enabled Rp100 nearest (half-up): 99_950 -> 100_000 (+50)
+    const nearest = await env.request('POST', '/api/v1/transactions', {
+      token: kasirToken,
+      body: { ...baseBody, paid_amount: 100000 },
+    });
+    expect(nearest.status).toBe(201);
+    expect(nearest.json.data).toMatchObject({
+      subtotal: 100000,
+      discount_amount: 50,
+      total_amount: 99950,
+      rounding_adjustment: 50,
+      paid_amount: 100000,
+      change_amount: 0,
+    });
+
+    const underRounded = await env.request('POST', '/api/v1/transactions', {
+      token: kasirToken,
+      body: { ...baseBody, paid_amount: 99950 },
+    });
+    expect(underRounded.status).toBe(422);
+
+    const nonCash = await env.request('POST', '/api/v1/transactions', {
+      token: kasirToken,
+      body: { ...baseBody, payment_method: 'qris' },
+    });
+    expect(nonCash.status).toBe(201);
+    expect(nonCash.json.data).toMatchObject({
+      total_amount: 99950,
+      rounding_adjustment: 0,
+      paid_amount: 99950,
+      change_amount: 0,
+    });
+
+    const setDown = await env.request('PATCH', '/api/v1/settings', {
+      token: ownerToken,
+      body: { cash_rounding_enabled: true, cash_rounding_unit: 500, cash_rounding_mode: 'down' },
+    });
+    expect(setDown.status).toBe(200);
+    expect(setDown.json.data).toMatchObject({
+      cash_rounding_enabled: true,
+      cash_rounding_unit: 500,
+      cash_rounding_mode: 'down',
+    });
+
+    const down = await env.request('POST', '/api/v1/transactions', {
+      token: kasirToken,
+      body: { ...baseBody, paid_amount: 99950 },
+    });
+    expect(down.status).toBe(201);
+    expect(down.json.data).toMatchObject({
+      total_amount: 99950,
+      rounding_adjustment: -450,
+      paid_amount: 99950,
+      change_amount: 450,
+    });
+
+    await env.request('PATCH', '/api/v1/settings', {
+      token: ownerToken,
+      body: { cash_rounding_enabled: true, cash_rounding_unit: 100, cash_rounding_mode: 'nearest' },
+    });
+
+    const report = await env.request('GET', `/api/v1/reports/sales?from=${todayWib()}&to=${todayWib()}`, {
+      token: ownerToken,
+    });
+    expect(report.json.data.summary.total_rounding_adjustment).toBe(50 - 450);
+    const cashMethod = report.json.data.by_payment_method.find((row: { method: string }) => row.method === 'cash');
+    expect(cashMethod.rounding_adjustment).toBe(50 - 450);
+
+    const disabled = await env.request('PATCH', '/api/v1/settings', {
+      token: ownerToken,
+      body: { cash_rounding_enabled: false },
+    });
+    expect(disabled.json.data.cash_rounding_enabled).toBe(false);
+    const noRounding = await env.request('POST', '/api/v1/transactions', {
+      token: kasirToken,
+      body: { ...baseBody, paid_amount: 99950 },
+    });
+    expect(noRounding.status).toBe(201);
+    expect(noRounding.json.data.rounding_adjustment).toBe(0);
+
+    const invalidUnit = await env.request('PATCH', '/api/v1/settings', {
+      token: ownerToken,
+      body: { cash_rounding_unit: 250 },
+    });
+    expect(invalidUnit.status).toBe(400);
+
+    await env.request('PATCH', '/api/v1/settings', {
+      token: ownerToken,
+      body: { cash_rounding_enabled: true, cash_rounding_unit: 100, cash_rounding_mode: 'nearest' },
+    });
+  });
+
+  it('continues invoice and stock receipt numbering numerically after 9999', async () => {
+    const jasa = await findCatalog('JSA-002');
+    const today = todayWib();
+    const compact = today.replace(/-/g, '');
+    const invoicePrefix = `INV-${compact}-`;
+    const receiptPrefix = `SIN-${compact}-`;
+    const anyTrx = await env.request('POST', '/api/v1/transactions', {
+      token: kasirToken,
+      body: { payment_method: 'qris', items: [{ catalog_item_id: jasa.id, quantity: 1 }] },
+    });
+    expect(anyTrx.status).toBe(201);
+    await env.database.db
+      .update(transactions)
+      .set({ invoiceNumber: `${invoicePrefix}9999` })
+      .where(eq(transactions.id, anyTrx.json.data.id));
+    const nextTrx = await env.request('POST', '/api/v1/transactions', {
+      token: kasirToken,
+      body: { payment_method: 'qris', items: [{ catalog_item_id: jasa.id, quantity: 1 }] },
+    });
+    expect(nextTrx.status).toBe(201);
+    expect(nextTrx.json.data.invoice_number).toBe(`${invoicePrefix}10000`);
+
+    const part = await env.request('POST', '/api/v1/catalog-items', {
+      token: ownerToken,
+      body: { sku: `NUM-RCPT-${Date.now()}`, name: 'Part Nomor Nota', type: 'part', unit: 'pcs', sell_price: 10000 },
+    });
+    expect(part.status).toBe(201);
+    const stockIn = await env.request('POST', '/api/v1/stock-ins', {
+      token: ownerToken,
+      body: { items: [{ catalog_item_id: part.json.data.id, quantity: 5, unit_cost: 6000 }] },
+    });
+    expect(stockIn.status).toBe(201);
+    await env.database.db
+      .update(stockInReceipts)
+      .set({ receiptNumber: `${receiptPrefix}9999` })
+      .where(eq(stockInReceipts.id, stockIn.json.data.id));
+    const nextStockIn = await env.request('POST', '/api/v1/stock-ins', {
+      token: ownerToken,
+      body: { items: [{ catalog_item_id: part.json.data.id, quantity: 2, unit_cost: 6000 }] },
+    });
+    expect(nextStockIn.status).toBe(201);
+    expect(nextStockIn.json.data.receipt_number).toBe(`${receiptPrefix}10000`);
   });
 
   it('handles Idempotency-Key replays and conflicts without double stock decrement', async () => {

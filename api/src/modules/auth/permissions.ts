@@ -80,6 +80,7 @@ export function permissionMatrixFromRows(rows: PermissionRow[]): PermissionMatri
       delete: row.canDelete,
     };
   }
+  matrix.dashboard = { ...matrix.reports };
   return matrix;
 }
 
@@ -98,6 +99,7 @@ export function hasPermission(
   module: PermissionModule,
   action: PermissionAction,
 ): boolean {
+  if (module === 'dashboard') return matrix?.reports?.[action] === true;
   return matrix?.[module]?.[action] === true;
 }
 

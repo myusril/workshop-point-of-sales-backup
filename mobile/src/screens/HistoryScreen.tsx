@@ -209,9 +209,16 @@ export function HistoryScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: Main
               <AppText variant="caption" color={colors.textMuted}>
                 {`${paymentMethodLabel(trx.payment_method)} · ${trx.item_count} item${trx.cashier_name ? ` · ${trx.cashier_name}` : ""}`}
               </AppText>
-              <AppText numeric weight="700" style={{ fontSize: 14, color: trx.status === "voided" ? colors.textMuted : colors.text }}>
-                {rupiah(trx.total_amount)}
-              </AppText>
+              <View style={{ alignItems: "flex-end" }}>
+                <AppText numeric weight="700" style={{ fontSize: 14, color: trx.status === "voided" ? colors.textMuted : colors.text }}>
+                  {rupiah(trx.total_amount)}
+                </AppText>
+                {(trx.rounding_adjustment ?? 0) !== 0 ? (
+                  <AppText style={{ fontSize: 10.5, color: colors.textMuted }}>
+                    {`Bayar ${rupiah(trx.total_amount + (trx.rounding_adjustment ?? 0))}`}
+                  </AppText>
+                ) : null}
+              </View>
             </View>
           </Pressable>
         )}

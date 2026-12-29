@@ -685,7 +685,8 @@ Semua respons non-2xx menggunakan struktur berikut:
 - **Aturan:**
   - `customer_id` dan `vehicle_id` opsional (walk-in). Jika `vehicle_id` dikirim tanpa `customer_id`, backend otomatis mengisi `customer_id` dari pemilik kendaraan. Jika **keduanya** dikirim dan `customer_id !== vehicle.customer_id`, backend **menolak dengan `400 VALIDATION_ERROR`** (`details: [{ field: "customer_id" }]`).
   - Jika `customer_id`, `vehicle_id`, atau `catalog_item_id` tidak ditemukan, kembalikan `400 VALIDATION_ERROR` dengan `details[].field`.
-  - `paid_amount` wajib untuk `cash` dan harus `>= total_amount`; untuk `qris|transfer|card`, backend otomatis menetapkan `paid_amount = total_amount` dan `change_amount = 0`.
+  - **Pembulatan Tunai Rupiah:** khusus `payment_method = cash`, server membulatkan total ke `cash_rounding_unit` (`100` default / `500` / `1000`) dengan mode `nearest` (default, half-up) / `down` / `up` bila `cash_rounding_enabled = true`. Selisih disimpan eksplisit di `rounding_adjustment` (`total_bayar = total_amount + rounding_adjustment`, `change_amount = paid_amount - (total_amount + rounding_adjustment)`), serta **tidak mengubah** `total_amount`, pajak, atau omzet. Non-tunai selalu eksak Rp1 (`rounding_adjustment = 0`).
+  - `paid_amount` wajib untuk `cash` dan harus `>= total_amount + rounding_adjustment`; untuk `qris|transfer|card`, backend otomatis menetapkan `paid_amount = total_amount` dan `change_amount = 0`.
 - **Response `201`:** Objek transaksi lengkap (sama seperti `GET /api/v1/transactions/:id`) siap langsung dicetak sebagai nota.
 - **Errors:** `400 VALIDATION_ERROR`, `409 INSUFFICIENT_STOCK`, `409 IDEMPOTENCY_CONFLICT`, `422 INVALID_PAYMENT_AMOUNT`.
 
@@ -751,9 +752,11 @@ Semua respons non-2xx menggunakan struktur berikut:
 - **Query:** `from` (`YYYY-MM-DD`, wajib), `to` (`YYYY-MM-DD`, wajib). Rentang bersifat **inklusif dalam zona waktu `Asia/Jakarta` (WIB)**: `[from 00:00:00+07:00, to 23:59:59.999+07:00]`.
 - **Rumus Finansial Terkunci (hanya transaksi `completed`):**
   - `total_revenue = total_subtotal - total_discount + total_tax`
-  - `total_recorded_cogs = SUM(COALESCE(ti.unit_cost, 0) * ti.quantity)`
-  - `estimated_gross_profit = (total_subtotal - total_discount) - total_recorded_cogs`
+  - `total_recorded_cogs = SUM(COALESCE(ti.unit_cost, 0) * ti.quantity)` (hanya baris dengan `unit_cost` tidak `NULL`)
+  - `estimated_gross_profit = omzet bersih baris item yang memiliki HPP - total_recorded_cogs` — omzet item dengan `unit_cost IS NULL` **dikeluarkan** dari laba kotor (Opsi A) dan dilaporkan lewat `items_without_cost_count`; diskon dialokasikan proporsional terhadap baris item
   - `items_without_cost_count = COUNT(ti.id)` untuk baris item transaksi `completed` yang memiliki `unit_cost IS NULL`
+  - `total_rounding_adjustment = SUM(transactions.rounding_adjustment)` untuk transaksi `completed` (pembulatan tunai tidak mengubah omzet/pajak)
+  - `total_service_revenue` / `total_part_revenue` = total omzet seluruh item jasa/sparepart pada periode (pembanding `top_services`/`top_parts` yang dibatasi 5 item)
 - **Response `200`:**
 ```json
 {
@@ -769,10 +772,11 @@ Semua respons non-2xx menggunakan struktur berikut:
       "average_ticket": 433035,
       "total_recorded_cogs": 21200000,
       "estimated_gross_profit": 27300000,
-      "items_without_cost_count": 4
+      "items_without_cost_count": 4,
+      "total_rounding_adjustment": 0
     },
     "by_payment_method": [
-      { "method": "cash", "transactions": 58, "total_amount": 22100000 },
+      { "method": "cash", "transactions": 58, "total_amount": 22100000, "rounding_adjustment": 0 },
       { "method": "qris", "transactions": 34, "total_amount": 15400000 },
       { "method": "transfer", "transactions": 15, "total_amount": 8500000 },
       { "method": "card", "transactions": 5, "total_amount": 2500000 }
@@ -786,7 +790,9 @@ Semua respons non-2xx menggunakan struktur berikut:
     ],
     "top_parts": [
       { "catalog_item_id": "uuid", "name": "Oli Mesin 10W-40 1L", "quantity_sold": 160, "revenue": 13600000 }
-    ]
+    ],
+    "total_service_revenue": 18500000,
+    "total_part_revenue": 30000000
   }
 }
 ```
@@ -823,6 +829,9 @@ Semua respons non-2xx menggunakan struktur berikut:
     "receipt_header": "Spesialis Servis & Sparepart Mobil",
     "receipt_footer": "Terima kasih atas kepercayaan Anda. Garansi jasa 7 hari.",
     "tax_rate_percent": 0,
+    "cash_rounding_enabled": true,
+    "cash_rounding_unit": 100,
+    "cash_rounding_mode": "nearest",
     "currency": "IDR"
   }
 }
@@ -830,5 +839,5 @@ Semua respons non-2xx menggunakan struktur berikut:
 
 ### `PATCH /api/v1/settings`
 - **Auth:** `owner`
-- **Request (parsial):** `workshop_name`, `workshop_address`, `workshop_phone`, `receipt_header`, `receipt_footer`, `tax_rate_percent` (`0..100`).
+- **Request (parsial):** `workshop_name`, `workshop_address`, `workshop_phone`, `receipt_header`, `receipt_footer`, `tax_rate_percent` (bilangan bulat `0..100`), `cash_rounding_enabled` (`boolean`, default `true`), `cash_rounding_unit` (`100` | `500` | `1000`, default `100`), `cash_rounding_mode` (`nearest` | `down` | `up`, default `nearest`).
 - **Response `200`:** Objek pengaturan terbaru.

@@ -106,8 +106,15 @@ function TransactionsContent() {
       header: "Total",
       align: "right",
       cell: (trx) => (
-        <span className={cn("font-semibold", trx.status === "voided" && "text-[var(--text-muted)] line-through")}>
-          {formatCurrency(trx.total_amount)}
+        <span className="inline-flex flex-col items-end">
+          <span className={cn("font-semibold", trx.status === "voided" && "text-[var(--text-muted)] line-through")}>
+            {formatCurrency(trx.total_amount)}
+          </span>
+          {(trx.rounding_adjustment ?? 0) !== 0 ? (
+            <span className="text-[11px] text-[var(--text-muted)]">
+              Bayar {formatCurrency(trx.total_amount + (trx.rounding_adjustment ?? 0))}
+            </span>
+          ) : null}
         </span>
       ),
     },
@@ -248,6 +255,11 @@ function TransactionsContent() {
                   <p className={cn("text-[14px] font-semibold tabular-nums", trx.status === "voided" && "text-[var(--text-muted)] line-through")}>
                     {formatCurrency(trx.total_amount)}
                   </p>
+                  {(trx.rounding_adjustment ?? 0) !== 0 ? (
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Bayar {formatCurrency(trx.total_amount + (trx.rounding_adjustment ?? 0))}
+                    </p>
+                  ) : null}
                   <div className="mt-1">
                     <TransactionStatusBadge status={trx.status} />
                   </div>

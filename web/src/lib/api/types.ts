@@ -320,6 +320,7 @@ export interface TransactionSummary {
   cashier_name: string;
   item_count: number;
   total_amount: number;
+  rounding_adjustment?: number;
   payment_method: PaymentMethod;
   status: TransactionStatus;
 }
@@ -337,6 +338,7 @@ export interface TransactionDetail {
   discount_amount: number;
   tax_amount: number;
   total_amount: number;
+  rounding_adjustment: number;
   paid_amount: number;
   change_amount: number;
   notes: string | null;
@@ -425,11 +427,14 @@ export interface SalesReport {
     total_recorded_cogs: number;
     estimated_gross_profit: number;
     items_without_cost_count: number;
+    total_rounding_adjustment: number;
   };
-  by_payment_method: Array<{ method: PaymentMethod; transactions: number; total_amount: number }>;
+  by_payment_method: Array<{ method: PaymentMethod; transactions: number; total_amount: number; rounding_adjustment: number }>;
   daily_trend: Array<{ date: string; transactions: number; revenue: number }>;
   top_services: Array<{ catalog_item_id: string; name: string; quantity_sold: number; revenue: number }>;
   top_parts: Array<{ catalog_item_id: string; name: string; quantity_sold: number; revenue: number }>;
+  total_service_revenue: number;
+  total_part_revenue: number;
 }
 
 export type SalesReportExportFormat = "xlsx" | "pdf";
@@ -446,6 +451,9 @@ export interface Settings {
   receipt_header: string;
   receipt_footer: string;
   tax_rate_percent: number;
+  cash_rounding_enabled: boolean;
+  cash_rounding_unit: 100 | 500 | 1000;
+  cash_rounding_mode: "nearest" | "down" | "up";
   currency: string;
 }
 

@@ -37,6 +37,7 @@ import {
   type PosCartLine,
 } from "@/lib/pos-cart";
 import { cn, formatCurrency, formatDateLong, formatNumber } from "@/lib/utils";
+import { calculateRoundingAdjustment, payableAmount } from "@/lib/rounding";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -172,15 +173,23 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
 
   const { data: settings } = useSettings();
   const taxRatePercent = settings?.tax_rate_percent ?? 0;
+  const roundingConfig = {
+    enabled: settings?.cash_rounding_enabled ?? true,
+    unit: settings?.cash_rounding_unit ?? 100,
+    mode: settings?.cash_rounding_mode ?? "nearest",
+  };
 
   const itemCount = cartItemCount(cart);
   const subtotal = cartSubtotal(cart);
   const discountAmount = clampDiscount(discount ?? 0, subtotal);
   const taxAmount = Math.round(((subtotal - discountAmount) * taxRatePercent) / 100);
   const total = subtotal - discountAmount + taxAmount;
+  const roundingAdjustment = calculateRoundingAdjustment(total, paymentMethod, roundingConfig);
+  const payableTotal = payableAmount(total, roundingAdjustment);
+  const showRounding = paymentMethod === "cash" && roundingConfig.enabled && cart.length > 0;
   const paidAmount = paid ?? 0;
-  const changeAmount = paymentMethod === "cash" && paidAmount > total ? paidAmount - total : 0;
-  const cashInsufficient = paymentMethod === "cash" && paidAmount < total;
+  const changeAmount = paymentMethod === "cash" && paidAmount > payableTotal ? paidAmount - payableTotal : 0;
+  const cashInsufficient = paymentMethod === "cash" && paidAmount < payableTotal;
   const showInsufficient = paymentMethod === "cash" && cart.length > 0 && paid !== null && cashInsufficient;
 
   useEffect(() => {
@@ -193,15 +202,15 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
 
   const suggestions = useMemo(() => {
     const values = new Set<number>();
-    if (total > 0) {
-      values.add(total);
-      const rounded50 = Math.ceil(total / 50000) * 50000;
-      const rounded100 = Math.ceil(total / 100000) * 100000;
-      if (rounded50 > total) values.add(rounded50);
-      if (rounded100 > total) values.add(rounded100);
+    if (payableTotal > 0) {
+      values.add(payableTotal);
+      const rounded50 = Math.ceil(payableTotal / 50000) * 50000;
+      const rounded100 = Math.ceil(payableTotal / 100000) * 100000;
+      if (rounded50 > payableTotal) values.add(rounded50);
+      if (rounded100 > payableTotal) values.add(rounded100);
     }
     return Array.from(values).slice(0, 3);
-  }, [total]);
+  }, [payableTotal]);
 
   const canSubmit = cart.length > 0 && !(paymentMethod === "cash" && cashInsufficient) && !catalogQuery.isPending;
 
@@ -276,6 +285,9 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
         throw new Error("Keranjang masih kosong. Tambahkan jasa atau sparepart terlebih dahulu.");
       }
       if (paymentMethod === "cash" && cashInsufficient) {
+        throw new Error("Nominal uang diterima kurang dari total tagihan.");
+      }
+      if (paymentMethod === "cash" && paidAmount < payableTotal) {
         throw new Error("Nominal uang diterima kurang dari total tagihan.");
       }
       const noteParts: string[] = [];
@@ -759,6 +771,21 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                   {formatCurrency(total)}
                 </p>
               </div>
+              {showRounding ? (
+                <>
+                  <div className="flex items-center justify-between gap-2 text-left">
+                    <p className="text-[12px] text-[var(--text-muted)]">Pembulatan Tunai</p>
+                    <p className="text-[13px] font-medium tabular-nums">
+                      {roundingAdjustment > 0 ? "+" : roundingAdjustment < 0 ? "−" : ""}
+                      {formatCurrency(Math.abs(roundingAdjustment))}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-dashed border-[var(--border)] pt-2 text-left">
+                    <p className="text-[13px] font-semibold">Total Bayar</p>
+                    <p className="text-[16px] font-bold tabular-nums">{formatCurrency(payableTotal)}</p>
+                  </div>
+                </>
+              ) : null}
             </div>
 
             <div className="flex-none space-y-3 border-t border-[var(--border)] px-4 py-3">
@@ -809,7 +836,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                     />
                     {showInsufficient ? (
                       <p role="alert" className="text-[12px] text-[var(--danger)]">
-                        Kurang {formatCurrency(total - paidAmount)}
+                        Kurang {formatCurrency(payableTotal - paidAmount)}
                       </p>
                     ) : null}
                   </div>
@@ -939,6 +966,23 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                   <p className="text-[12px] text-[var(--text-muted)]">Metode Pembayaran</p>
                   <p className="font-medium">{paymentLabel(successTrx.payment_method)}</p>
                 </div>
+                {successTrx.payment_method === "cash" && successTrx.rounding_adjustment !== 0 ? (
+                  <>
+                    <div className="space-y-0.5 text-left">
+                      <p className="text-[12px] text-[var(--text-muted)]">Pembulatan Tunai</p>
+                      <p className="font-medium tabular-nums">
+                        {successTrx.rounding_adjustment > 0 ? "+" : "−"}
+                        {formatCurrency(Math.abs(successTrx.rounding_adjustment))}
+                      </p>
+                    </div>
+                    <div className="space-y-0.5 text-left">
+                      <p className="text-[12px] text-[var(--text-muted)]">Total Bayar</p>
+                      <p className="font-semibold tabular-nums">
+                        {formatCurrency(successTrx.total_amount + successTrx.rounding_adjustment)}
+                      </p>
+                    </div>
+                  </>
+                ) : null}
                 <div className="space-y-0.5 text-left">
                   <p className="text-[12px] text-[var(--text-muted)]">Dibayar</p>
                   <p className="font-medium tabular-nums">{formatCurrency(successTrx.paid_amount)}</p>

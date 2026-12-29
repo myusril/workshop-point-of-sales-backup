@@ -46,12 +46,14 @@ export const salesReportResponseSchema = z.object({
     total_recorded_cogs: z.number().int(),
     estimated_gross_profit: z.number().int(),
     items_without_cost_count: z.number().int(),
+    total_rounding_adjustment: z.number().int(),
   }),
   by_payment_method: z.array(
     z.object({
       method: paymentMethodSchema,
       transactions: z.number().int(),
       total_amount: z.number().int(),
+      rounding_adjustment: z.number().int(),
     }),
   ),
   daily_trend: z.array(
@@ -77,4 +79,6 @@ export const salesReportResponseSchema = z.object({
       revenue: z.number().int(),
     }),
   ),
+  total_service_revenue: z.number().int(),
+  total_part_revenue: z.number().int(),
 });

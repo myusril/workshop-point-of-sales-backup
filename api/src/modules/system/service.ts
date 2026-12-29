@@ -20,6 +20,9 @@ function toSettingsDto(row: {
   receiptHeader: string | null;
   receiptFooter: string | null;
   taxRatePercent: number;
+  cashRoundingEnabled: boolean;
+  cashRoundingUnit: number;
+  cashRoundingMode: string;
   currency: string;
 }): SettingsDto {
   return {
@@ -29,6 +32,9 @@ function toSettingsDto(row: {
     receipt_header: row.receiptHeader,
     receipt_footer: row.receiptFooter,
     tax_rate_percent: row.taxRatePercent,
+    cash_rounding_enabled: row.cashRoundingEnabled,
+    cash_rounding_unit: row.cashRoundingUnit as 100 | 500 | 1000,
+    cash_rounding_mode: row.cashRoundingMode as 'nearest' | 'down' | 'up',
     currency: row.currency,
   };
 }
@@ -55,6 +61,11 @@ export class SystemService {
     if (input.receipt_header !== undefined) patch.receiptHeader = input.receipt_header;
     if (input.receipt_footer !== undefined) patch.receiptFooter = input.receipt_footer;
     if (input.tax_rate_percent !== undefined) patch.taxRatePercent = input.tax_rate_percent;
+    if (input.cash_rounding_enabled !== undefined) {
+      patch.cashRoundingEnabled = input.cash_rounding_enabled;
+    }
+    if (input.cash_rounding_unit !== undefined) patch.cashRoundingUnit = input.cash_rounding_unit;
+    if (input.cash_rounding_mode !== undefined) patch.cashRoundingMode = input.cash_rounding_mode;
 
     const updated = await updateSettingsRow(this.db, patch);
     const row = updated[0] ?? (await getOrCreateSettingsRow(this.db));

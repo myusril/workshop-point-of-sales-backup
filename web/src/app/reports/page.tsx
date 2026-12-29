@@ -194,7 +194,7 @@ export default function ReportsPage() {
             <StatCard
               label="Estimasi Laba Kotor"
               value={formatCurrency(data.summary.estimated_gross_profit)}
-              hint={`${data.summary.items_without_cost_count} baris item tanpa harga modal`}
+              hint={`${data.summary.items_without_cost_count} baris item tanpa harga modal dikeluarkan`}
             />
             <StatCard
               label="Jumlah Transaksi"
@@ -232,6 +232,11 @@ export default function ReportsPage() {
                       </span>
                       <span className="font-semibold tabular-nums">{formatCurrency(row.total_amount)}</span>
                     </div>
+                    {row.rounding_adjustment !== 0 ? (
+                      <p className="mb-1.5 text-[11.5px] text-[var(--text-muted)]">
+                        Pembulatan tunai {formatCurrency(row.rounding_adjustment)}
+                      </p>
+                    ) : null}
                     <div className="h-1.5 rounded-full bg-[var(--surface-2)]">
                       <div
                         className="h-1.5 rounded-full bg-[var(--accent)]"
@@ -257,6 +262,10 @@ export default function ReportsPage() {
                     <span className="text-[var(--text-muted)]">Harga modal tercatat</span>
                     <span className="tabular-nums">{formatCurrency(data.summary.total_recorded_cogs)}</span>
                   </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-[var(--text-muted)]">Pembulatan tunai</span>
+                    <span className="tabular-nums">{formatCurrency(data.summary.total_rounding_adjustment)}</span>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -266,6 +275,9 @@ export default function ReportsPage() {
             <Card className="overflow-hidden">
               <CardHeader>
                 <CardTitle>Top 5 Jasa</CardTitle>
+                <span className="text-[12px] text-[var(--text-muted)]">
+                  Total keseluruhan jasa {formatCurrency(data.total_service_revenue)}
+                </span>
               </CardHeader>
               <DataTable
                 columns={topColumns}
@@ -277,6 +289,9 @@ export default function ReportsPage() {
             <Card className="overflow-hidden">
               <CardHeader>
                 <CardTitle>Top 5 Sparepart</CardTitle>
+                <span className="text-[12px] text-[var(--text-muted)]">
+                  Total keseluruhan sparepart {formatCurrency(data.total_part_revenue)}
+                </span>
               </CardHeader>
               <DataTable
                 columns={topColumns}
@@ -288,9 +303,9 @@ export default function ReportsPage() {
           </div>
 
           <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-4 py-3 text-[12px] text-[var(--text-muted)]">
-            Estimasi laba kotor = (subtotal − diskon) − total harga modal tercatat. Pajak tidak dihitung sebagai laba.
-            Item tanpa harga modal (termasuk semua jasa) tidak dihitung dan ditandai pada jumlah baris item tanpa harga
-            modal.
+            Estimasi laba kotor = omzet bersih item yang memiliki harga modal − total harga modal tercatat. Item tanpa
+            harga modal (termasuk semua jasa) dikeluarkan dari perhitungan laba kotor dan ditampilkan jumlahnya. Pajak
+            tidak dihitung sebagai laba. Pembulatan tunai dicatat terpisah dan tidak mengubah omzet.
           </div>
         </>
       )}

@@ -96,11 +96,12 @@ export async function updateTransactionToVoid(
 }
 
 export async function getMaxInvoiceNumberForPrefix(executor: DbExecutor, prefix: string) {
+  const sequenceExpr = sql`CAST(regexp_replace(${transactions.invoiceNumber}, '^[^-]+-[^-]+-', '') AS INTEGER)`;
   const rows = await executor
     .select({ invoiceNumber: transactions.invoiceNumber })
     .from(transactions)
     .where(like(transactions.invoiceNumber, `${prefix}%`))
-    .orderBy(desc(transactions.invoiceNumber))
+    .orderBy(desc(sequenceExpr), desc(transactions.invoiceNumber))
     .limit(1);
   return rows[0]?.invoiceNumber ?? null;
 }
@@ -224,6 +225,7 @@ export async function summarizeCompletedRange(
       discount: sql<string>`coalesce(sum(${transactions.discountAmount}), 0)::bigint`,
       tax: sql<string>`coalesce(sum(${transactions.taxAmount}), 0)::bigint`,
       total: sql<string>`coalesce(sum(${transactions.totalAmount}), 0)::bigint`,
+      rounding: sql<string>`coalesce(sum(${transactions.roundingAdjustment}), 0)::bigint`,
     })
     .from(transactions)
     .where(
@@ -240,6 +242,7 @@ export async function summarizeCompletedRange(
     discount: Number(row?.discount ?? 0),
     tax: Number(row?.tax ?? 0),
     total: Number(row?.total ?? 0),
+    rounding: Number(row?.rounding ?? 0),
   };
 }
 
@@ -264,7 +267,8 @@ export async function aggregateItemsForRange(
 ) {
   const rows = await executor
     .select({
-      cogs: sql<string>`coalesce(sum(coalesce(${transactionItems.unitCost}, 0) * ${transactionItems.quantity}), 0)::bigint`,
+      cogs: sql<string>`coalesce(round(sum(case when ${transactionItems.unitCost} is not null then ${transactionItems.unitCost} * ${transactionItems.quantity} else 0 end)), 0)::bigint`,
+      netRevenue: sql<string>`coalesce(round(sum(case when ${transactionItems.unitCost} is not null and ${transactions.subtotal} > 0 then ${transactionItems.lineTotal}::numeric * (${transactions.subtotal} - ${transactions.discountAmount}) / ${transactions.subtotal} else 0 end)), 0)::bigint`,
       withoutCost: sql<number>`count(*) FILTER (WHERE ${transactionItems.unitCost} IS NULL)::int`,
     })
     .from(transactionItems)
@@ -279,8 +283,31 @@ export async function aggregateItemsForRange(
   const row = rows[0];
   return {
     cogs: Number(row?.cogs ?? 0),
+    netRevenue: Number(row?.netRevenue ?? 0),
     withoutCost: row?.withoutCost ?? 0,
   };
+}
+
+export async function itemRevenueByTypeForRange(
+  executor: DbExecutor,
+  from: Date,
+  toExclusive: Date,
+) {
+  return executor
+    .select({
+      itemType: transactionItems.itemType,
+      revenue: sql<string>`coalesce(sum(${transactionItems.lineTotal}), 0)::bigint`,
+    })
+    .from(transactionItems)
+    .innerJoin(transactions, eq(transactionItems.transactionId, transactions.id))
+    .where(
+      and(
+        eq(transactions.status, 'completed'),
+        gte(transactions.transactedAt, from),
+        lt(transactions.transactedAt, toExclusive),
+      ),
+    )
+    .groupBy(transactionItems.itemType);
 }
 
 export async function byPaymentMethodForRange(
@@ -293,6 +320,7 @@ export async function byPaymentMethodForRange(
       method: transactions.paymentMethod,
       transactions: sql<number>`count(*)::int`,
       total: sql<string>`coalesce(sum(${transactions.totalAmount}), 0)::bigint`,
+      rounding: sql<string>`coalesce(sum(${transactions.roundingAdjustment}), 0)::bigint`,
     })
     .from(transactions)
     .where(

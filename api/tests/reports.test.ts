@@ -62,7 +62,7 @@ describe('reports', () => {
     expect(dashboard.json.data).toMatchObject({
       today_revenue: 1185000,
       today_transactions_count: 4,
-      today_estimated_gross_profit: 632000,
+      today_estimated_gross_profit: 232000,
       low_stock_count: 2,
     });
     expect(dashboard.json.data.low_stock_items.map((item: { name: string }) => item.name).sort()).toEqual([
@@ -126,14 +126,15 @@ describe('reports', () => {
       voided_transactions: 0,
       average_ticket: 296250,
       total_recorded_cogs: 553000,
-      estimated_gross_profit: 632000,
+      estimated_gross_profit: 232000,
       items_without_cost_count: 3,
+      total_rounding_adjustment: 0,
     });
     expect(report.json.data.by_payment_method).toEqual([
-      { method: 'cash', transactions: 3, total_amount: 700000 },
-      { method: 'qris', transactions: 1, total_amount: 485000 },
-      { method: 'transfer', transactions: 0, total_amount: 0 },
-      { method: 'card', transactions: 0, total_amount: 0 },
+      { method: 'cash', transactions: 3, total_amount: 700000, rounding_adjustment: 0 },
+      { method: 'qris', transactions: 1, total_amount: 485000, rounding_adjustment: 0 },
+      { method: 'transfer', transactions: 0, total_amount: 0, rounding_adjustment: 0 },
+      { method: 'card', transactions: 0, total_amount: 0, rounding_adjustment: 0 },
     ]);
     expect(report.json.data.daily_trend).toEqual([
       { date: today, transactions: 4, revenue: 1185000 },
@@ -197,14 +198,15 @@ describe('reports', () => {
       voided_transactions: 1,
       average_ticket: 253000,
       total_recorded_cogs: 553000,
-      estimated_gross_profit: 712000,
+      estimated_gross_profit: 232000,
       items_without_cost_count: 4,
+      total_rounding_adjustment: 0,
     });
     expect(report.json.data.by_payment_method).toEqual([
-      { method: 'cash', transactions: 3, total_amount: 700000 },
-      { method: 'qris', transactions: 2, total_amount: 565000 },
-      { method: 'transfer', transactions: 0, total_amount: 0 },
-      { method: 'card', transactions: 0, total_amount: 0 },
+      { method: 'cash', transactions: 3, total_amount: 700000, rounding_adjustment: 0 },
+      { method: 'qris', transactions: 2, total_amount: 565000, rounding_adjustment: 0 },
+      { method: 'transfer', transactions: 0, total_amount: 0, rounding_adjustment: 0 },
+      { method: 'card', transactions: 0, total_amount: 0, rounding_adjustment: 0 },
     ]);
     expect(report.json.data.daily_trend).toEqual([
       { date: today, transactions: 5, revenue: 1265000 },
@@ -222,7 +224,7 @@ describe('reports', () => {
     expect(dashboard.json.data).toMatchObject({
       today_revenue: 1265000,
       today_transactions_count: 5,
-      today_estimated_gross_profit: 712000,
+      today_estimated_gross_profit: 232000,
     });
   });
 
@@ -273,7 +275,7 @@ describe('reports', () => {
     expect(dashboard22.json.data).toMatchObject({
       today_revenue: 100000,
       today_transactions_count: 1,
-      today_estimated_gross_profit: 100000,
+      today_estimated_gross_profit: 0,
     });
 
     const range = await env.request('GET', '/api/v1/reports/sales?from=2026-12-21&to=2026-12-22', {
@@ -332,8 +334,9 @@ describe('reports', () => {
       });
     });
     expect(texts).toEqual(
-      expect.arrayContaining(['METODE', 'TANGGAL', 'JASA', 'SPAREPART', 'TOTAL']),
+      expect.arrayContaining(['METODE', 'TANGGAL', 'JASA', 'SPAREPART', 'TOTAL', 'SUBTOTAL TOP 5']),
     );
+    expect(texts.some((text) => text.includes('Total keseluruhan omzet jasa periode'))).toBe(true);
     expect(texts.some((text) => text.includes('Periode:'))).toBe(true);
     expect(hasRupiahFormat).toBe(true);
     expect(hasBoldTotal).toBe(true);

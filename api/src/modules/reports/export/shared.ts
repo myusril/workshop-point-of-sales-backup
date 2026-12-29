@@ -89,6 +89,10 @@ export function exportKpiRows(report: SalesReport) {
     { label: 'Total Diskon', value: summary.total_discount, kind: 'currency' as const },
     { label: 'Total Pajak', value: summary.total_tax, kind: 'currency' as const },
     { label: 'HPP Tercatat', value: summary.total_recorded_cogs, kind: 'currency' as const },
+    { label: 'Total Pembulatan Tunai', value: summary.total_rounding_adjustment, kind: 'currency' as const },
     { label: 'Item Tanpa Harga Modal', value: summary.items_without_cost_count, kind: 'count' as const },
   ];
 }
+
+export const REPORT_NOTE = (report: SalesReport): string =>
+  `Catatan: Estimasi laba kotor = (subtotal - diskon) - HPP tercatat dan hanya menghitung item yang memiliki harga modal; item tanpa harga modal (${formatInteger(report.summary.items_without_cost_count)} baris) dikeluarkan dari perhitungan. Pajak tidak dihitung sebagai laba. Pembulatan tunai dicatat terpisah dan tidak mengubah omzet. Hanya transaksi selesai yang dihitung. Total keseluruhan omzet jasa periode: ${formatRupiah(report.total_service_revenue)}; sparepart: ${formatRupiah(report.total_part_revenue)}.`;

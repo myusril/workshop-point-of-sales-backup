@@ -49,6 +49,9 @@ export async function seedDemo(db: Database, services: Services) {
     receipt_header: 'Spesialis Servis & Sparepart Mobil',
     receipt_footer: 'Terima kasih atas kepercayaan Anda. Garansi jasa 7 hari.',
     tax_rate_percent: 0,
+    cash_rounding_enabled: true,
+    cash_rounding_unit: 100 as const,
+    cash_rounding_mode: 'nearest' as const,
   };
   const currentSettings = await services.system.getSettings();
   const settingsDiffer = (Object.keys(desiredSettings) as Array<keyof typeof desiredSettings>).some(

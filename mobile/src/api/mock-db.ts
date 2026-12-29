@@ -72,6 +72,7 @@ export interface MockTransaction {
   discount_amount: number;
   tax_amount: number;
   total_amount: number;
+  rounding_adjustment?: number;
   payment_method: PaymentMethod;
   paid_amount: number;
   change_amount: number;
@@ -150,6 +151,9 @@ export function createMockDatabase(now: () => Date = () => new Date()): MockData
     receipt_header: "Spesialis Servis & Sparepart Mobil",
     receipt_footer: "Terima kasih sudah servis\ndi bengkel kami.\nSimpan nota ini untuk\nriwayat kendaraan Anda.",
     tax_rate_percent: 0,
+    cash_rounding_enabled: true,
+    cash_rounding_unit: 100,
+    cash_rounding_mode: "nearest",
     currency: "IDR",
   };
 

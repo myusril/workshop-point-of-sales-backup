@@ -16,12 +16,17 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { Topbar } from "../components/ui/Topbar";
 import { formatKm, vehicleLabel, errorMessage } from "../lib/format";
 import type { RootStackParamList, MainTab } from "../navigation/types";
+import { useAuth } from "../auth/AuthContext";
+import { userCan } from "../lib/permissions";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export function CustomersScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: MainTab) => void }) {
   void _onOpenTab;
   const { colors } = useTheme();
+  const { user } = useAuth();
+  const canCreate = userCan(user, "customers", "create");
+  const canUpdate = userCan(user, "customers", "update");
   const navigation = useNavigation<Nav>();
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -42,11 +47,13 @@ export function CustomersScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: Ma
         title="Pelanggan & Kendaraan"
         subtitle="Daftar pelanggan, kendaraan & riwayat pengerjaan"
         right={
-          <IconButton
-            accessibilityLabel="Tambah Pelanggan"
-            onPress={() => navigation.navigate("CustomerForm", {})}
-            icon={<UserPlus size={18} color={colors.textMuted} />}
-          />
+          canCreate ? (
+            <IconButton
+              accessibilityLabel="Tambah Pelanggan"
+              onPress={() => navigation.navigate("CustomerForm", {})}
+              icon={<UserPlus size={18} color={colors.textMuted} />}
+            />
+          ) : null
         }
       />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -121,7 +128,7 @@ export function CustomersScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: Ma
                 icon={<Car size={26} color={colors.accent} />}
                 title="Kendaraan tidak ditemukan"
                 description="Ubah kata kunci atau tambahkan pelanggan & kendaraan baru."
-                action={<Button label="Tambah Pelanggan" size="sm" icon={<Plus size={16} color={colors.accentContrast} />} onPress={() => navigation.navigate("CustomerForm", {})} />}
+                action={canCreate ? <Button label="Tambah Pelanggan" size="sm" icon={<Plus size={16} color={colors.accentContrast} />} onPress={() => navigation.navigate("CustomerForm", {})} /> : undefined}
               />
             )}
 
@@ -156,22 +163,28 @@ export function CustomersScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: Ma
                       ))}
                     </View>
                   ) : null}
-                  <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
-                    <Button
-                      label="Tambah Kendaraan"
-                      variant="secondary"
-                      size="sm"
-                      icon={<Plus size={15} color={colors.text} />}
-                      onPress={() => navigation.navigate("VehicleForm", { customerId: customer.id })}
-                    />
-                    <Button
-                      label="Ubah"
-                      variant="secondary"
-                      size="sm"
-                      icon={<Pencil size={14} color={colors.text} />}
-                      onPress={() => navigation.navigate("CustomerForm", { customerId: customer.id })}
-                    />
-                  </View>
+                  {canCreate || canUpdate ? (
+                    <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+                      {canCreate ? (
+                        <Button
+                          label="Tambah Kendaraan"
+                          variant="secondary"
+                          size="sm"
+                          icon={<Plus size={15} color={colors.text} />}
+                          onPress={() => navigation.navigate("VehicleForm", { customerId: customer.id })}
+                        />
+                      ) : null}
+                      {canUpdate ? (
+                        <Button
+                          label="Ubah"
+                          variant="secondary"
+                          size="sm"
+                          icon={<Pencil size={14} color={colors.text} />}
+                          onPress={() => navigation.navigate("CustomerForm", { customerId: customer.id })}
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
                 </Card>
               ))
             ) : (
@@ -179,7 +192,7 @@ export function CustomersScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: Ma
                 icon={<Users size={26} color={colors.accent} />}
                 title="Pelanggan tidak ditemukan"
                 description="Coba kata kunci lain atau daftarkan pelanggan baru."
-                action={<Button label="Tambah Pelanggan" size="sm" icon={<Plus size={16} color={colors.accentContrast} />} onPress={() => navigation.navigate("CustomerForm", {})} />}
+                action={canCreate ? <Button label="Tambah Pelanggan" size="sm" icon={<Plus size={16} color={colors.accentContrast} />} onPress={() => navigation.navigate("CustomerForm", {})} /> : undefined}
               />
             )}
           </>

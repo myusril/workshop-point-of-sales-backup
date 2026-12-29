@@ -26,12 +26,16 @@ import {
 } from "../lib/format";
 import { buildReceiptText } from "../lib/receipt";
 import type { RootStackParamList } from "../navigation/types";
+import { useAuth } from "../auth/AuthContext";
+import { userCan } from "../lib/permissions";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TransactionDetail">;
 
 export function TransactionDetailScreen({ route, navigation }: Props) {
   const { transactionId } = route.params;
   const { colors } = useTheme();
+  const { user } = useAuth();
+  const canVoid = userCan(user, "transactions", "delete");
   const { showToast } = useToast();
   const { state: printerState } = usePrinter();
   const transaction = useTransaction(transactionId);
@@ -246,6 +250,22 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
                   {rupiah(trx.total_amount)}
                 </AppText>
               </View>
+              {trx.payment_method === "cash" && (trx.rounding_adjustment ?? 0) !== 0 ? (
+                <>
+                  <SummaryRow
+                    label="Pembulatan Tunai"
+                    value={`${(trx.rounding_adjustment ?? 0) > 0 ? "+" : "-"}${rupiah(Math.abs(trx.rounding_adjustment ?? 0))}`}
+                  />
+                  <View style={[styles.totalRow, { borderTopColor: colors.borderStrong }]}>
+                    <AppText variant="h2" weight="700">
+                      Total Bayar
+                    </AppText>
+                    <AppText numeric variant="h2" weight="700">
+                      {rupiah(trx.total_amount + (trx.rounding_adjustment ?? 0))}
+                    </AppText>
+                  </View>
+                </>
+              ) : null}
               <SummaryRow label="Metode Pembayaran" value={paymentMethodLabel(trx.payment_method)} />
               <SummaryRow
                 label={trx.payment_method === "cash" ? "Tunai" : "Dibayar"}
@@ -275,7 +295,7 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
               fullWidth
             />
           </View>
-          {trx.status === "completed" ? (
+          {trx.status === "completed" && canVoid ? (
             <Button
               label="Batalkan Transaksi"
               variant="danger"

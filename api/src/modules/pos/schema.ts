@@ -28,6 +28,7 @@ export const transactions = pgTable(
     discountAmount: integer('discount_amount').notNull().default(0),
     taxAmount: integer('tax_amount').notNull().default(0),
     totalAmount: integer('total_amount').notNull(),
+    roundingAdjustment: integer('rounding_adjustment').notNull().default(0),
     paymentMethod: paymentMethodTypeEnum('payment_method').notNull(),
     paidAmount: integer('paid_amount').notNull(),
     changeAmount: integer('change_amount').notNull().default(0),
@@ -51,12 +52,16 @@ export const transactions = pgTable(
     ),
     check('chk_transactions_tax', sql`${t.taxAmount} >= 0`),
     check('chk_transactions_total', sql`${t.totalAmount} >= 0`),
-    check('chk_transactions_paid', sql`${t.paidAmount} >= ${t.totalAmount}`),
+    check('chk_transactions_paid', sql`${t.paidAmount} >= ${t.totalAmount} + ${t.roundingAdjustment}`),
     check('chk_transactions_change', sql`${t.changeAmount} >= 0`),
+    check(
+      'chk_transactions_rounding',
+      sql`${t.roundingAdjustment} = 0 OR ${t.paymentMethod} = 'cash'`,
+    ),
     check('chk_transactions_odometer', sql`${t.odometerKm} IS NULL OR ${t.odometerKm} >= 0`),
     check(
       'chk_transactions_amount_consistency',
-      sql`${t.totalAmount} = ${t.subtotal} - ${t.discountAmount} + ${t.taxAmount} AND ${t.changeAmount} = ${t.paidAmount} - ${t.totalAmount}`,
+      sql`${t.totalAmount} = ${t.subtotal} - ${t.discountAmount} + ${t.taxAmount} AND ${t.paidAmount} >= ${t.totalAmount} + ${t.roundingAdjustment} AND ${t.changeAmount} = ${t.paidAmount} - (${t.totalAmount} + ${t.roundingAdjustment})`,
     ),
     check(
       'chk_transactions_void_consistency',

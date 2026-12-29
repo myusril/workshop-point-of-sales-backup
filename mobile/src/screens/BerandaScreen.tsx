@@ -35,6 +35,7 @@ import { Topbar } from "../components/ui/Topbar";
 import { GreetingCard } from "../components/GreetingCard";
 import { Plate } from "../components/ui/Plate";
 import type { RootStackParamList, MainTab } from "../navigation/types";
+import { userCan } from "../lib/permissions";
 import {
   errorMessage,
   formatTimeWib,
@@ -184,20 +185,26 @@ export function BerandaScreen({ onOpenTab }: { onOpenTab: (tab: MainTab) => void
                   <AppText variant="h2" weight="700" style={{ marginBottom: 10 }}>
                     Aksi Cepat
                   </AppText>
-                  <Button
-                    label="Buka Kasir"
-                    size="lg"
-                    fullWidth
-                    icon={<ShoppingCart size={18} color={colors.accentContrast} />}
-                    iconRight={<ArrowRight size={17} color={colors.accentContrast} />}
-                    onPress={() => navigation.navigate("Kasir")}
-                  />
-                  <QuickAction
-                    icon={UserPlus}
-                    label="Tambah Pelanggan Baru"
-                    onPress={() => navigation.navigate("CustomerForm", {})}
-                  />
-                  <QuickAction icon={Car} label="Cari Kendaraan / Plat Nomor" onPress={() => onOpenTab("pelanggan")} />
+                  {userCan(user, "transactions", "create") ? (
+                    <Button
+                      label="Buka Kasir"
+                      size="lg"
+                      fullWidth
+                      icon={<ShoppingCart size={18} color={colors.accentContrast} />}
+                      iconRight={<ArrowRight size={17} color={colors.accentContrast} />}
+                      onPress={() => navigation.navigate("Kasir")}
+                    />
+                  ) : null}
+                  {userCan(user, "customers", "create") ? (
+                    <QuickAction
+                      icon={UserPlus}
+                      label="Tambah Pelanggan Baru"
+                      onPress={() => navigation.navigate("CustomerForm", {})}
+                    />
+                  ) : null}
+                  {userCan(user, "customers", "view") ? (
+                    <QuickAction icon={Car} label="Cari Kendaraan / Plat Nomor" onPress={() => onOpenTab("pelanggan")} />
+                  ) : null}
                 </Card>
 
                 <Card padded={false}>

@@ -147,6 +147,7 @@ export interface TransactionRecord {
   discount_amount: number;
   tax_amount: number;
   total_amount: number;
+  rounding_adjustment: number;
   paid_amount: number;
   change_amount: number;
   notes: string | null;
@@ -758,6 +759,7 @@ function buildTransactions(): TransactionRecord[] {
       discount_amount: 0,
       tax_amount: 0,
       total_amount: subtotal,
+      rounding_adjustment: 0,
       paid_amount: voided ? seed.paid : seed.paid,
       change_amount: seed.method === "cash" ? seed.paid - subtotal : 0,
       notes: seed.notes,
@@ -790,6 +792,9 @@ export function createSeedDatabase(): Database {
       receipt_header: "Spesialis Servis & Sparepart Mobil",
       receipt_footer: "Terima kasih atas kepercayaan Anda. Garansi jasa 7 hari.",
       tax_rate_percent: 0,
+      cash_rounding_enabled: true,
+      cash_rounding_unit: 100,
+      cash_rounding_mode: "nearest",
       currency: "IDR",
     },
     idempotency: new Map(),

@@ -55,7 +55,7 @@ describe("live adapter pagination", () => {
     });
 
     const dashboard = await createLiveAdapter().getDashboard();
-    expect(dashboard.today_transactions_count).toBe(102);
+    expect(dashboard.today_transactions_count).toBe(100);
     expect(dashboard.today_completed_count).toBe(100);
     expect(dashboard.today_voided_count).toBe(2);
     expect(dashboard.today_revenue).toBe(100 * 100000);

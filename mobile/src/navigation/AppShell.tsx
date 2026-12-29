@@ -9,6 +9,7 @@ import { LogoMark } from "../components/LogoMark";
 import { Avatar } from "../components/ui/Avatar";
 import { AppText } from "../components/ui/Text";
 import { useAuth } from "../auth/AuthContext";
+import { userCan } from "../lib/permissions";
 import { useWindowDimensions } from "../hooks/useWindowDimensions";
 import type { MainTab, RootStackParamList } from "./types";
 import { BerandaScreen } from "../screens/BerandaScreen";
@@ -38,6 +39,17 @@ export function AppShell() {
   const route = useRoute<RouteProp<RootStackParamList, "Main">>();
   const requestedTab = route.params?.tab;
   const isTablet = width >= tabletBreakpoint;
+  const visibleTabs = TABS.filter((item) => {
+    if (item.key === "pelanggan") return userCan(user, "customers", "view");
+    if (item.key === "riwayat") return userCan(user, "transactions", "view");
+    return true;
+  });
+
+  useEffect(() => {
+    if (!visibleTabs.some((item) => item.key === tab)) {
+      setTab(visibleTabs[0]?.key ?? "beranda");
+    }
+  }, [tab, visibleTabs]);
 
   useEffect(() => {
     if (requestedTab) setTab(requestedTab);
@@ -68,7 +80,7 @@ export function AppShell() {
             <LogoMark size={40} />
           </View>
           <View style={styles.railNav}>
-            {TABS.map((item) => {
+            {visibleTabs.map((item) => {
               const active = item.key === tab;
               const Icon = item.icon;
               return (
@@ -110,7 +122,7 @@ export function AppShell() {
           { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Math.max(4, insets.bottom > 0 ? 4 : 6) },
         ]}
       >
-        {TABS.map((item) => {
+        {visibleTabs.map((item) => {
           const active = item.key === tab;
           const Icon = item.icon;
           return (

@@ -100,6 +100,53 @@ describe("mock adapter AutoPOS mobile", () => {
     expect(dashboard.today_revenue).toBe(1505000 + 215000);
   });
 
+  it("RBAC: sesi membawa permissions; dashboard tidak menghitung void; pembulatan tunai eksplisit", async () => {
+    const api = createMockAdapter({ now, settings: { cash_rounding_enabled: true, cash_rounding_unit: 500, cash_rounding_mode: "down" } });
+    const login = await api.login("rina.kasir", "kasir2026", "Jest");
+    expect(login.user.role_code).toBe("cashier");
+    expect(login.user.permissions?.find((entry) => entry.module === "transactions")).toMatchObject({
+      view: true,
+      create: true,
+      delete: true,
+    });
+    expect(login.user.permissions?.find((entry) => entry.module === "reports")?.view).toBe(false);
+
+    const cash = await api.createTransaction(
+      {
+        customer_id: null,
+        vehicle_id: null,
+        discount_amount: 50,
+        payment_method: "cash",
+        paid_amount: 74950,
+        items: [{ catalog_item_id: "svc-oli", quantity: 1 }],
+      },
+      "k-rounding-cash",
+    );
+    expect(cash).toMatchObject({
+      subtotal: 75000,
+      discount_amount: 50,
+      total_amount: 74950,
+      rounding_adjustment: -450,
+      paid_amount: 74950,
+      change_amount: 450,
+    });
+    const nonCash = await api.createTransaction(
+      {
+        customer_id: null,
+        vehicle_id: null,
+        discount_amount: 50,
+        payment_method: "qris",
+        items: [{ catalog_item_id: "svc-oli", quantity: 1 }],
+      },
+      "k-rounding-qris",
+    );
+    expect(nonCash).toMatchObject({ total_amount: 74950, rounding_adjustment: 0, paid_amount: 74950 });
+    await api.voidTransaction(nonCash.id, "Uji void dashboard");
+    const dashboard = await api.getDashboard();
+    expect(dashboard.today_transactions_count).toBe(dashboard.today_completed_count);
+    expect(dashboard.today_voided_count).toBe(1);
+  });
+
   it("menolak uang tunai kurang, stok tidak cukup, dan idempotency conflict", async () => {
     const api = createMockAdapter({ now });
     await expect(

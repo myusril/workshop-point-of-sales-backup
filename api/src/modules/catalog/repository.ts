@@ -449,11 +449,12 @@ export async function listStockInItemsByReceiptIds(
 }
 
 export async function getMaxReceiptNumberForPrefix(executor: DbExecutor, prefix: string) {
+  const sequenceExpr = sql`CAST(regexp_replace(${stockInReceipts.receiptNumber}, '^[^-]+-[^-]+-', '') AS INTEGER)`;
   const rows = await executor
     .select({ receiptNumber: stockInReceipts.receiptNumber })
     .from(stockInReceipts)
     .where(like(stockInReceipts.receiptNumber, `${prefix}%`))
-    .orderBy(desc(stockInReceipts.receiptNumber))
+    .orderBy(desc(sequenceExpr), desc(stockInReceipts.receiptNumber))
     .limit(1);
   return rows[0]?.receiptNumber ?? null;
 }

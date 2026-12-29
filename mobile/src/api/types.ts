@@ -2,11 +2,39 @@ import type { CatalogItemType, PaymentMethod, TransactionStatus } from "../lib/f
 
 export type UserRole = "owner" | "kasir";
 
+export type PermissionModuleKey =
+  | "dashboard"
+  | "customers"
+  | "catalog"
+  | "suppliers"
+  | "stock_in"
+  | "transactions"
+  | "reports"
+  | "users"
+  | "settings"
+  | "access";
+
+export type PermissionAction = "view" | "create" | "update" | "delete";
+
+export interface PermissionEntry {
+  module: PermissionModuleKey;
+  view: boolean;
+  create: boolean;
+  update: boolean;
+  delete: boolean;
+}
+
+export type PermissionMatrix = Record<PermissionModuleKey, Record<PermissionAction, boolean>>;
+
 export interface User {
   id: string;
   name: string;
   username: string;
   role: UserRole;
+  role_id?: string;
+  role_code?: string;
+  role_name?: string;
+  permissions?: PermissionEntry[];
   is_active?: boolean;
 }
 
@@ -36,6 +64,9 @@ export interface WorkshopSettings {
   receipt_header: string;
   receipt_footer: string;
   tax_rate_percent: number;
+  cash_rounding_enabled: boolean;
+  cash_rounding_unit: 100 | 500 | 1000;
+  cash_rounding_mode: "nearest" | "down" | "up";
   currency: string;
 }
 
@@ -162,6 +193,7 @@ export interface TransactionDetail {
   discount_amount: number;
   tax_amount: number;
   total_amount: number;
+  rounding_adjustment: number;
   payment_method: PaymentMethod;
   paid_amount: number;
   change_amount: number;
@@ -201,6 +233,7 @@ export interface TransactionListItem {
   discount_amount: number;
   tax_amount: number;
   total_amount: number;
+  rounding_adjustment?: number;
   paid_amount: number;
   change_amount: number;
   notes: string | null;

@@ -91,6 +91,21 @@ export function Receipt({ transaction }: { transaction: TransactionDetail }) {
         <span>Total</span>
         <span>{formatCurrency(transaction.total_amount)}</span>
       </div>
+      {transaction.payment_method === "cash" && transaction.rounding_adjustment !== 0 ? (
+        <>
+          <div className="flex justify-between gap-2">
+            <span>Pembulatan Tunai</span>
+            <span>
+              {transaction.rounding_adjustment > 0 ? "+" : "−"}
+              {formatCurrency(Math.abs(transaction.rounding_adjustment))}
+            </span>
+          </div>
+          <div className="flex justify-between gap-2 text-[13px] font-semibold">
+            <span>Total Bayar</span>
+            <span>{formatCurrency(transaction.total_amount + transaction.rounding_adjustment)}</span>
+          </div>
+        </>
+      ) : null}
       <div className="flex justify-between gap-2">
         <span>Metode</span>
         <span>{METHOD_LABEL[transaction.payment_method]}</span>

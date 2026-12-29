@@ -27,12 +27,17 @@ import {
 } from "../lib/format";
 import type { RootStackParamList } from "../navigation/types";
 import type { VehicleHistoryTransaction } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { userCan } from "../lib/permissions";
 
 type Props = NativeStackScreenProps<RootStackParamList, "VehicleDetail">;
 
 export function VehicleDetailScreen({ route, navigation }: Props) {
   const { vehicleId } = route.params;
   const { colors, isDark } = useTheme();
+  const { user } = useAuth();
+  const canCreateTransaction = userCan(user, "transactions", "create");
+  const canUpdateCustomer = userCan(user, "customers", "update");
   const inFlightRef = useRef(false);
   const history = useVehicleHistory(vehicleId);
 
@@ -119,14 +124,16 @@ export function VehicleDetailScreen({ route, navigation }: Props) {
                 {data.vehicle.customer.phone ?? "Tanpa no. HP"}
               </AppText>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => navigation.navigate("CustomerForm", { customerId: data.vehicle.customer?.id })}
-            >
-              <AppText variant="caption" weight="600" color={colors.accent}>
-                Ubah
-              </AppText>
-            </Pressable>
+            {canUpdateCustomer ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => navigation.navigate("CustomerForm", { customerId: data.vehicle.customer?.id })}
+              >
+                <AppText variant="caption" weight="600" color={colors.accent}>
+                  Ubah
+                </AppText>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -146,18 +153,20 @@ export function VehicleDetailScreen({ route, navigation }: Props) {
         </Card>
       </View>
 
-      <Button
-        label="Transaksi Baru untuk Kendaraan Ini"
-        fullWidth
-        size="lg"
-        icon={<Plus size={18} color={colors.accentContrast} />}
-        onPress={() =>
-          navigation.navigate("Kasir", {
-            vehicleId: data.vehicle.id,
-            customerId: data.vehicle.customer?.id,
-          })
-        }
-      />
+      {canCreateTransaction ? (
+        <Button
+          label="Transaksi Baru untuk Kendaraan Ini"
+          fullWidth
+          size="lg"
+          icon={<Plus size={18} color={colors.accentContrast} />}
+          onPress={() =>
+            navigation.navigate("Kasir", {
+              vehicleId: data.vehicle.id,
+              customerId: data.vehicle.customer?.id,
+            })
+          }
+        />
+      ) : null}
 
       <View style={styles.sectionHead}>
         <AppText variant="bodyMedium" weight="700">
@@ -205,7 +214,7 @@ export function VehicleDetailScreen({ route, navigation }: Props) {
           />
         }
         right={
-          data ? (
+          data && canUpdateCustomer ? (
             <IconButton
               accessibilityLabel="Ubah data kendaraan"
               onPress={() =>

@@ -101,7 +101,7 @@ export function ReceiptScreen({ route, navigation }: Props) {
               </AppText>
             </View>
             <AppText numeric weight="700" color={trx.status === "voided" ? colors.danger : colors.success} style={{ fontSize: 16 }}>
-              {rupiah(trx.total_amount)}
+              {rupiah(trx.total_amount + (trx.payment_method === "cash" ? trx.rounding_adjustment ?? 0 : 0))}
             </AppText>
           </View>
 

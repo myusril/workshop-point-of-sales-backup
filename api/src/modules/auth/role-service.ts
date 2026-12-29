@@ -290,6 +290,23 @@ export class RoleService {
         delete: entry.delete,
       };
     }
+    const reportsProvided = entries.some((entry) => entry.module === 'reports');
+    const dashboardProvided = entries.some((entry) => entry.module === 'dashboard');
+    if (reportsProvided) {
+      merged.dashboard = { ...merged.reports };
+    } else if (dashboardProvided) {
+      merged.reports = { ...merged.dashboard };
+    }
+    const permissionModulesTouched = reportsProvided || dashboardProvided;
+    const normalizedEntries: PermissionEntry[] = entries
+      .filter((entry) => entry.module !== 'reports' && entry.module !== 'dashboard')
+      .map((entry) => ({ ...entry }));
+    if (permissionModulesTouched) {
+      normalizedEntries.push(
+        { module: 'dashboard', ...merged.dashboard },
+        { module: 'reports', ...merged.reports },
+      );
+    }
 
     if (!permissionMatrixAllowsOnlyAdminAccess(target.code, merged)) {
       throw appError.validation('Modul Hak Akses hanya dapat diberikan kepada peran Admin.', [
@@ -301,7 +318,7 @@ export class RoleService {
     }
 
     if (actor.roleCode !== 'owner') {
-      for (const entry of entries) {
+      for (const entry of normalizedEntries) {
         for (const action of PERMISSION_ACTIONS) {
           if (entry[action] && !hasPermission(actor.permissions, entry.module, action)) {
             throw appError.forbidden('Anda tidak dapat memberikan izin yang tidak Anda miliki.', [
@@ -315,8 +332,14 @@ export class RoleService {
       }
     }
 
+    const seenNormalized = new Set<string>();
+    const entriesToSave = normalizedEntries.filter((entry) => {
+      if (seenNormalized.has(entry.module)) return false;
+      seenNormalized.add(entry.module);
+      return true;
+    });
     await this.db.transaction(async (tx) => {
-      for (const entry of entries) {
+      for (const entry of entriesToSave) {
         await upsertRolePermission(tx, roleId, entry);
       }
       await this.systemService.recordAudit(

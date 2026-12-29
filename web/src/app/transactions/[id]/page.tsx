@@ -231,6 +231,23 @@ function TransactionDetailContent() {
                 <span>Total</span>
                 <span className="tabular-nums">{formatCurrency(transaction.total_amount)}</span>
               </div>
+              {transaction.payment_method === "cash" && transaction.rounding_adjustment !== 0 ? (
+                <>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-[var(--text-muted)]">Pembulatan Tunai</span>
+                    <span className="tabular-nums">
+                      {transaction.rounding_adjustment > 0 ? "+" : "−"}
+                      {formatCurrency(Math.abs(transaction.rounding_adjustment))}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3 text-[15px] font-semibold">
+                    <span>Total Bayar</span>
+                    <span className="tabular-nums">
+                      {formatCurrency(transaction.total_amount + transaction.rounding_adjustment)}
+                    </span>
+                  </div>
+                </>
+              ) : null}
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[var(--text-muted)]">Metode</span>
                 <PaymentMethodBadge method={transaction.payment_method} />

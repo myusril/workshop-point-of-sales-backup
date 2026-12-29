@@ -4,6 +4,7 @@ import { canonicalJson, sha256Hex } from '../../lib/canonical-json';
 import { isPgUniqueViolation } from '../../lib/http';
 import { INT4_MAX } from '../../lib/validation';
 import { wibInvoiceDate } from '../../lib/time';
+import { calculateRoundingAdjustment, payableAmount } from '../../lib/rounding';
 import type { AuthUser } from '../../types';
 import type { AuthService } from '../auth/service';
 import type { CatalogService } from '../catalog/service';
@@ -25,6 +26,7 @@ import {
   getMaxInvoiceNumberForPrefix,
   getVehicleHistorySummary,
   insertTransaction,
+  itemRevenueByTypeForRange,
   insertTransactionItems,
   itemCountsByTransactionIds,
   listTransactionItemsByTransactionIds,
@@ -169,6 +171,7 @@ export class PosService {
       discount_amount: row.discountAmount,
       tax_amount: row.taxAmount,
       total_amount: row.totalAmount,
+      rounding_adjustment: row.roundingAdjustment,
       payment_method: row.paymentMethod,
       paid_amount: row.paidAmount,
       change_amount: row.changeAmount,
@@ -226,6 +229,7 @@ export class PosService {
       discount_amount: row.discountAmount,
       tax_amount: row.taxAmount,
       total_amount: row.totalAmount,
+      rounding_adjustment: row.roundingAdjustment,
       paid_amount: row.paidAmount,
       change_amount: row.changeAmount,
       notes: row.notes,
@@ -425,11 +429,19 @@ export class PosService {
           ((subtotal - discountAmount) * settingsRow.taxRatePercent) / 100,
         );
         const totalAmount = subtotal - discountAmount + taxAmount;
+        const roundingAdjustment = calculateRoundingAdjustment(totalAmount, input.payment_method, {
+          enabled: settingsRow.cashRoundingEnabled,
+          unit: settingsRow.cashRoundingUnit,
+          mode: settingsRow.cashRoundingMode as 'nearest' | 'down' | 'up',
+        });
+        const payable = payableAmount(totalAmount, roundingAdjustment);
         if (
           lineItems.some((item) => item.lineTotal > INT4_MAX) ||
           subtotal > INT4_MAX ||
           taxAmount > INT4_MAX ||
-          totalAmount > INT4_MAX
+          totalAmount > INT4_MAX ||
+          payable > INT4_MAX ||
+          payable < 0
         ) {
           throw appError.validation('Total transaksi melebihi batas maksimum.', [
             { field: 'items' },
@@ -442,11 +454,11 @@ export class PosService {
           if (input.paid_amount === undefined || input.paid_amount === null) {
             throw appError.invalidPaymentAmount('Nominal bayar tunai wajib diisi.');
           }
-          if (input.paid_amount < totalAmount) {
+          if (input.paid_amount < payable) {
             throw appError.invalidPaymentAmount();
           }
           paidAmount = input.paid_amount;
-          changeAmount = paidAmount - totalAmount;
+          changeAmount = paidAmount - payable;
         } else {
           paidAmount = totalAmount;
           changeAmount = 0;
@@ -483,6 +495,7 @@ export class PosService {
           discountAmount,
           taxAmount,
           totalAmount,
+          roundingAdjustment,
           paymentMethod: input.payment_method,
           paidAmount,
           changeAmount,
@@ -522,6 +535,7 @@ export class PosService {
             metadata: {
               invoice_number: invoiceNumber,
               total_amount: totalAmount,
+              rounding_adjustment: roundingAdjustment,
               payment_method: input.payment_method,
               item_count: input.items.length,
             },
@@ -614,7 +628,7 @@ export class PosService {
     return {
       revenue: completed.total,
       transactionsCount: completed.count,
-      estimatedGrossProfit: completed.subtotal - completed.discount - items.cogs,
+      estimatedGrossProfit: items.netRevenue - items.cogs,
     };
   }
 
@@ -641,7 +655,7 @@ export class PosService {
   }
 
   async getReportAggregates(start: Date, endExclusive: Date) {
-    const [completed, voidedCount, items, methods, trend, topServices, topParts] =
+    const [completed, voidedCount, items, methods, trend, topServices, topParts, itemTypeRevenue] =
       await Promise.all([
         summarizeCompletedRange(this.db, start, endExclusive),
         countVoidedInRange(this.db, start, endExclusive),
@@ -650,7 +664,9 @@ export class PosService {
         dailyTrendForRange(this.db, start, endExclusive),
         topItemsForRange(this.db, start, endExclusive, 'service'),
         topItemsForRange(this.db, start, endExclusive, 'part'),
+        itemRevenueByTypeForRange(this.db, start, endExclusive),
       ]);
+    const itemTypeRevenueMap = new Map(itemTypeRevenue.map((row) => [row.itemType, Number(row.revenue)]));
 
     const methodMap = new Map(methods.map((row) => [row.method, row]));
     const byPaymentMethod = PAYMENT_METHOD_ORDER.map((method) => {
@@ -659,6 +675,7 @@ export class PosService {
         method,
         transactions: row?.transactions ?? 0,
         total_amount: Number(row?.total ?? 0),
+        rounding_adjustment: Number(row?.rounding ?? 0),
       };
     });
 
@@ -672,8 +689,9 @@ export class PosService {
         voided_transactions: voidedCount,
         average_ticket: completed.count > 0 ? Math.floor(completed.total / completed.count) : 0,
         total_recorded_cogs: items.cogs,
-        estimated_gross_profit: completed.subtotal - completed.discount - items.cogs,
+        estimated_gross_profit: items.netRevenue - items.cogs,
         items_without_cost_count: items.withoutCost,
+        total_rounding_adjustment: completed.rounding,
       },
       by_payment_method: byPaymentMethod,
       daily_trend: trend.map((row) => ({
@@ -693,6 +711,8 @@ export class PosService {
         quantity_sold: row.quantitySold,
         revenue: Number(row.revenue),
       })),
+      total_service_revenue: itemTypeRevenueMap.get('service') ?? 0,
+      total_part_revenue: itemTypeRevenueMap.get('part') ?? 0,
     };
   }
 }

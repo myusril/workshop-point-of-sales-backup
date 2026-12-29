@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   jsonb,
@@ -22,6 +23,9 @@ export const settings = pgTable(
     receiptHeader: text('receipt_header'),
     receiptFooter: text('receipt_footer').default('Terima kasih atas kepercayaan Anda.'),
     taxRatePercent: smallint('tax_rate_percent').notNull().default(0),
+    cashRoundingEnabled: boolean('cash_rounding_enabled').notNull().default(true),
+    cashRoundingUnit: smallint('cash_rounding_unit').notNull().default(100),
+    cashRoundingMode: varchar('cash_rounding_mode', { length: 10 }).notNull().default('nearest'),
     currency: varchar('currency', { length: 10 }).notNull().default('IDR'),
     updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -31,6 +35,11 @@ export const settings = pgTable(
     check(
       'chk_settings_tax_rate',
       sql`${t.taxRatePercent} >= 0 AND ${t.taxRatePercent} <= 100`,
+    ),
+    check('chk_settings_rounding_unit', sql`${t.cashRoundingUnit} IN (100, 500, 1000)`),
+    check(
+      'chk_settings_rounding_mode',
+      sql`${t.cashRoundingMode} IN ('nearest', 'down', 'up')`,
     ),
   ],
 );

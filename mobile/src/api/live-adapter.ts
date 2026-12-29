@@ -148,7 +148,7 @@ export function createLiveAdapter(): ApiAdapter {
       return {
         date,
         today_revenue: completed.reduce((sum, item) => sum + item.total_amount, 0),
-        today_transactions_count: list.length,
+        today_transactions_count: completed.length,
         today_completed_count: completed.length,
         today_voided_count: voided.length,
         low_stock_count: lowItems.length,

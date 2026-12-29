@@ -7,6 +7,7 @@ import {
   formatWibDateTime,
   paymentMethodLabel,
   periodLabel,
+  REPORT_NOTE,
   type ReportExportContext,
   type SalesReport,
 } from './shared';
@@ -45,6 +46,7 @@ type PdfTableRow = {
 
 type PdfSection = {
   title: string;
+  totalLabel: string;
   columns: PdfTableColumn[];
   rows: PdfTableRow[];
 };
@@ -68,6 +70,7 @@ function buildSections(report: SalesReport): PdfSection[] {
   return [
     {
       title: 'Penjualan per Metode Pembayaran',
+      totalLabel: 'TOTAL',
       columns: columnsFor('METODE', 'TRANSAKSI', 'TOTAL'),
       rows: report.by_payment_method.map((row) => ({
         label: paymentMethodLabel(row.method),
@@ -77,6 +80,7 @@ function buildSections(report: SalesReport): PdfSection[] {
     },
     {
       title: 'Tren Penjualan Harian',
+      totalLabel: 'TOTAL',
       columns: columnsFor('TANGGAL', 'TRANSAKSI', 'OMZET'),
       rows: report.daily_trend.map((row) => ({
         label: formatDateId(row.date),
@@ -85,7 +89,8 @@ function buildSections(report: SalesReport): PdfSection[] {
       })),
     },
     {
-      title: 'Jasa Terlaris',
+      title: 'Jasa Terlaris (Top 5)',
+      totalLabel: 'SUBTOTAL TOP 5',
       columns: columnsFor('JASA', 'QTY TERJUAL', 'OMZET'),
       rows: report.top_services.map((row) => ({
         label: row.name,
@@ -94,7 +99,8 @@ function buildSections(report: SalesReport): PdfSection[] {
       })),
     },
     {
-      title: 'Sparepart Terlaris',
+      title: 'Sparepart Terlaris (Top 5)',
+      totalLabel: 'SUBTOTAL TOP 5',
       columns: columnsFor('SPAREPART', 'QTY TERJUAL', 'OMZET'),
       rows: report.top_parts.map((row) => ({
         label: row.name,
@@ -214,7 +220,7 @@ function drawKpiGrid(state: RenderState, context: ReportExportContext) {
     .fontSize(8)
     .fillColor(COLORS.muted)
     .text(
-      `Transaksi void: ${formatInteger(summary.voided_transactions)} | Item tanpa harga modal: ${formatInteger(summary.items_without_cost_count)}`,
+      `Transaksi void: ${formatInteger(summary.voided_transactions)} | Item tanpa harga modal: ${formatInteger(summary.items_without_cost_count)} | Pembulatan tunai: ${formatRupiah(summary.total_rounding_adjustment)}`,
       MARGIN,
       y,
       { width: CONTENT_WIDTH },
@@ -417,13 +423,13 @@ export async function buildSalesPdf(context: ReportExportContext): Promise<Buffe
         count: report.daily_trend.reduce((sum, row) => sum + row.transactions, 0),
         amount: report.daily_trend.reduce((sum, row) => sum + row.revenue, 0),
       },
-      'Jasa Terlaris': {
-        label: 'TOTAL',
+      'Jasa Terlaris (Top 5)': {
+        label: 'SUBTOTAL TOP 5',
         count: report.top_services.reduce((sum, row) => sum + row.quantity_sold, 0),
         amount: report.top_services.reduce((sum, row) => sum + row.revenue, 0),
       },
-      'Sparepart Terlaris': {
-        label: 'TOTAL',
+      'Sparepart Terlaris (Top 5)': {
+        label: 'SUBTOTAL TOP 5',
         count: report.top_parts.reduce((sum, row) => sum + row.quantity_sold, 0),
         amount: report.top_parts.reduce((sum, row) => sum + row.revenue, 0),
       },
@@ -435,17 +441,12 @@ export async function buildSalesPdf(context: ReportExportContext): Promise<Buffe
       y = drawTableSection(state, y, section.title, section.columns, section.rows, totals);
     }
 
-    const noteY = ensureSpace(state, y, 30);
+    const noteY = ensureSpace(state, y, 46);
     doc
       .font('Helvetica-Oblique')
       .fontSize(7.5)
       .fillColor(COLORS.muted)
-      .text(
-        'Catatan: Estimasi laba kotor = (subtotal - diskon) - HPP tercatat. Pajak tidak dihitung sebagai laba. Hanya transaksi selesai yang dihitung.',
-        MARGIN,
-        noteY,
-        { width: CONTENT_WIDTH },
-      );
+      .text(REPORT_NOTE(report), MARGIN, noteY, { width: CONTENT_WIDTH });
 
     drawFooters(state);
     doc.end();

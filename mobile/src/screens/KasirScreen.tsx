@@ -74,6 +74,8 @@ import {
   type PaymentMethod,
 } from "../lib/format";
 import type { RootStackParamList } from "../navigation/types";
+import { userCan } from "../lib/permissions";
+import { calculateRoundingAdjustment, payableAmount } from "../lib/rounding";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Kasir">;
 type CatalogTypeFilter = "all" | "service" | "part";
@@ -88,6 +90,8 @@ export function KasirScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const { user } = useAuth();
+  const canCreateTransaction = userCan(user, "transactions", "create");
+  const canCreateCustomer = userCan(user, "customers", "create");
   const { showToast } = useToast();
   const { state: printerState } = usePrinter();
   const queryClient = useQueryClient();
@@ -144,15 +148,23 @@ export function KasirScreen({ route, navigation }: Props) {
 
   const settingsQuery = useSettings();
   const taxRatePercent = settingsQuery.data?.tax_rate_percent ?? 0;
+  const roundingConfig = {
+    enabled: settingsQuery.data?.cash_rounding_enabled ?? true,
+    unit: settingsQuery.data?.cash_rounding_unit ?? 100,
+    mode: settingsQuery.data?.cash_rounding_mode ?? "nearest",
+  };
   const subtotal = cartSubtotal(cart);
   const discount = clampDiscount(parseIntSafe(discountInput), subtotal);
   const taxAmount = cartTax(cart, discount, taxRatePercent);
   const total = cartTotal(cart, discount, taxRatePercent);
+  const roundingAdjustment = calculateRoundingAdjustment(total, paymentMethod, roundingConfig);
+  const payableTotal = payableAmount(total, roundingAdjustment);
+  const showRounding = paymentMethod === "cash" && roundingConfig.enabled && cart.length > 0;
   const itemCount = cartItemCount(cart);
   const paidAmount = parseIntSafe(paidInput);
-  const cashInsufficient = paymentMethod === "cash" && paidAmount < total;
-  const changeAmount = paymentMethod === "cash" && paidAmount > total ? paidAmount - total : 0;
-  const canSubmit = cart.length > 0 && !cashInsufficient && !createTransaction.isPending;
+  const cashInsufficient = paymentMethod === "cash" && paidAmount < payableTotal;
+  const changeAmount = paymentMethod === "cash" && paidAmount > payableTotal ? paidAmount - payableTotal : 0;
+  const canSubmit = cart.length > 0 && !cashInsufficient && !createTransaction.isPending && canCreateTransaction;
 
   const catalogCounts = useMemo(() => {
     const items = allCatalogQuery.data ?? [];
@@ -203,6 +215,10 @@ export function KasirScreen({ route, navigation }: Props) {
   };
 
   const handleSubmit = async () => {
+    if (!canCreateTransaction) {
+      setSubmitError("Anda tidak memiliki izin membuat transaksi.");
+      return;
+    }
     if (!cart.length) {
       setSubmitError("Keranjang masih kosong. Tambahkan jasa atau sparepart terlebih dahulu.");
       return;
@@ -248,6 +264,8 @@ export function KasirScreen({ route, navigation }: Props) {
   };
 
   const openQuickAdd = (mode: "customer" | "vehicle") => {
+    if (mode === "customer" && !canCreateCustomer) return;
+    if (mode === "vehicle" && !canCreateCustomer) return;
     setQuickAdd(mode);
     setQError(null);
     setQName("");
@@ -387,6 +405,8 @@ export function KasirScreen({ route, navigation }: Props) {
                 onSelectVehicle={setSelectedVehicle}
                 onAddCustomer={() => openQuickAdd("customer")}
                 onAddVehicle={() => openQuickAdd("vehicle")}
+                allowAddCustomer={canCreateCustomer}
+                allowAddVehicle={canCreateCustomer}
                 catalogSearch={catalogSearch}
                 onCatalogSearch={setCatalogSearch}
                 catalogType={catalogType}
@@ -409,6 +429,9 @@ export function KasirScreen({ route, navigation }: Props) {
                   itemCount={itemCount}
                   subtotal={subtotal}
                   taxAmount={taxAmount}
+                  roundingAdjustment={roundingAdjustment}
+                  payableTotal={payableTotal}
+                  showRounding={showRounding}
                   discountInput={discountInput}
                   onDiscountChange={(text) => {
                     const value = clampDiscount(parseRupiahInput(text), subtotal);
@@ -456,6 +479,8 @@ export function KasirScreen({ route, navigation }: Props) {
                 onSelectVehicle={setSelectedVehicle}
                 onAddCustomer={() => openQuickAdd("customer")}
                 onAddVehicle={() => openQuickAdd("vehicle")}
+                allowAddCustomer={canCreateCustomer}
+                allowAddVehicle={canCreateCustomer}
                 catalogSearch={catalogSearch}
                 onCatalogSearch={setCatalogSearch}
                 catalogType={catalogType}
@@ -475,6 +500,9 @@ export function KasirScreen({ route, navigation }: Props) {
                 itemCount={itemCount}
                 subtotal={subtotal}
                 taxAmount={taxAmount}
+                roundingAdjustment={roundingAdjustment}
+                payableTotal={payableTotal}
+                showRounding={showRounding}
                 discountInput={discountInput}
                 onDiscountChange={(text) => {
                   const value = clampDiscount(parseRupiahInput(text), subtotal);
@@ -599,6 +627,8 @@ function CatalogArea({
   onSelectVehicle,
   onAddCustomer,
   onAddVehicle,
+  allowAddCustomer,
+  allowAddVehicle,
   catalogSearch,
   onCatalogSearch,
   catalogType,
@@ -621,6 +651,8 @@ function CatalogArea({
   onSelectVehicle: (vehicle: Vehicle | null) => void;
   onAddCustomer: () => void;
   onAddVehicle: () => void;
+  allowAddCustomer: boolean;
+  allowAddVehicle: boolean;
   catalogSearch: string;
   onCatalogSearch: (value: string) => void;
   catalogType: CatalogTypeFilter;
@@ -647,6 +679,8 @@ function CatalogArea({
         onSelectVehicle={onSelectVehicle}
         onAddCustomer={onAddCustomer}
         onAddVehicle={onAddVehicle}
+        allowAddCustomer={allowAddCustomer}
+        allowAddVehicle={allowAddVehicle}
       />
 
       <View style={{ gap: 10 }}>
@@ -784,6 +818,9 @@ function CartPanel({
   itemCount,
   subtotal,
   taxAmount,
+  roundingAdjustment,
+  payableTotal,
+  showRounding,
   discountInput,
   onDiscountChange,
   total,
@@ -814,6 +851,9 @@ function CartPanel({
   itemCount: number;
   subtotal: number;
   taxAmount: number;
+  roundingAdjustment: number;
+  payableTotal: number;
+  showRounding: boolean;
   discountInput: string;
   onDiscountChange: (text: string) => void;
   total: number;
@@ -844,13 +884,15 @@ function CartPanel({
   const methods: PaymentMethod[] = ["cash", "qris", "transfer", "card"];
   const suggestions = useMemo(() => {
     const set = new Set<number>();
-    set.add(total);
-    const rounded50 = Math.ceil(total / 50000) * 50000;
-    const rounded100 = Math.ceil(total / 100000) * 100000;
-    if (rounded50 > total) set.add(rounded50);
-    if (rounded100 > total) set.add(rounded100);
+    if (payableTotal > 0) {
+      set.add(payableTotal);
+      const rounded50 = Math.ceil(payableTotal / 50000) * 50000;
+      const rounded100 = Math.ceil(payableTotal / 100000) * 100000;
+      if (rounded50 > payableTotal) set.add(rounded50);
+      if (rounded100 > payableTotal) set.add(rounded100);
+    }
     return Array.from(set).slice(0, 3);
-  }, [total]);
+  }, [payableTotal]);
 
   return (
     <Card padded={false} style={{ overflow: "hidden" }}>
@@ -1007,6 +1049,26 @@ function CartPanel({
             {rupiah(total)}
           </AppText>
         </View>
+        {showRounding ? (
+          <>
+            <View style={styles.sumRow}>
+              <AppText variant="bodyMedium" color={colors.textMuted}>
+                Pembulatan Tunai
+              </AppText>
+              <AppText variant="bodyMedium" weight="600" numeric>
+                {`${roundingAdjustment > 0 ? "+" : roundingAdjustment < 0 ? "-" : ""}${rupiah(Math.abs(roundingAdjustment))}`}
+              </AppText>
+            </View>
+            <View style={styles.sumRow}>
+              <AppText variant="bodyMedium" weight="700">
+                Total Bayar
+              </AppText>
+              <AppText variant="bodyMedium" weight="700" numeric>
+                {rupiah(payableTotal)}
+              </AppText>
+            </View>
+          </>
+        ) : null}
       </View>
 
       <View style={{ paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border, gap: 8 }}>
@@ -1042,7 +1104,7 @@ function CartPanel({
               placeholder="0"
               keyboardType="number-pad"
               icon={<AppText style={{ fontSize: 13, fontWeight: "600", color: colors.textMuted }}>Rp</AppText>}
-              error={paidInput.length > 0 && cashInsufficient ? `Kurang ${rupiah(total - paidAmount)}` : null}
+              error={paidInput.length > 0 && cashInsufficient ? `Kurang ${rupiah(payableTotal - paidAmount)}` : null}
               testID="paid-input"
             />
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>

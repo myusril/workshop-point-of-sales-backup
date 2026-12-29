@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Box, HStack } from "@gluestack-ui/themed";
 import { CheckCircle2, CircleAlert, Info } from "lucide-react-native";
@@ -21,7 +21,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const showToast = useCallback((message: string, tone: ToastTone = "success") => {
     setToast({ message, tone });
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setToast(null), 2600);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      setToast(null);
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
   }, []);
 
   const value = useMemo(() => ({ showToast }), [showToast]);

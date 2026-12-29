@@ -54,6 +54,8 @@ export class ReportsService {
       daily_trend: aggregates.daily_trend,
       top_services: aggregates.top_services,
       top_parts: aggregates.top_parts,
+      total_service_revenue: aggregates.total_service_revenue,
+      total_part_revenue: aggregates.total_part_revenue,
     };
   }
 }

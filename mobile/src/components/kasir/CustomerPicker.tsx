@@ -20,6 +20,8 @@ interface CustomerPickerProps {
   onSelectVehicle: (vehicle: Vehicle | null) => void;
   onAddCustomer: () => void;
   onAddVehicle: () => void;
+  allowAddCustomer?: boolean;
+  allowAddVehicle?: boolean;
 }
 
 export function CustomerPicker({
@@ -31,6 +33,8 @@ export function CustomerPicker({
   onSelectVehicle,
   onAddCustomer,
   onAddVehicle,
+  allowAddCustomer = true,
+  allowAddVehicle = true,
 }: CustomerPickerProps) {
   const { colors, isDark } = useTheme();
   const [open, setOpen] = useState(false);
@@ -189,15 +193,19 @@ export function CustomerPicker({
           )}
 
           <View style={[styles.panelFoot, { borderTopColor: colors.border }]}>
-            <Button label="Tambah Pelanggan Baru" variant="secondary" size="sm" icon={<Plus size={14} color={colors.text} />} onPress={onAddCustomer} />
-            <Button
-              label="Tambah Kendaraan Baru"
-              variant="secondary"
-              size="sm"
-              icon={<Plus size={14} color={colors.text} />}
-              onPress={onAddVehicle}
-              disabled={!selectedVehicle}
-            />
+            {allowAddCustomer ? (
+              <Button label="Tambah Pelanggan Baru" variant="secondary" size="sm" icon={<Plus size={14} color={colors.text} />} onPress={onAddCustomer} />
+            ) : null}
+            {allowAddVehicle ? (
+              <Button
+                label="Tambah Kendaraan Baru"
+                variant="secondary"
+                size="sm"
+                icon={<Plus size={14} color={colors.text} />}
+                onPress={onAddVehicle}
+                disabled={!selectedVehicle}
+              />
+            ) : null}
           </View>
           {!selectedVehicle ? (
             <AppText style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 6 }}>

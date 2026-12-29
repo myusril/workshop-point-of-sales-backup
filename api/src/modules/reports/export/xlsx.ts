@@ -5,6 +5,7 @@ import {
   formatWibDateTime,
   paymentMethodLabel,
   periodLabel,
+  REPORT_NOTE,
   type ReportExportContext,
   type SalesReport,
 } from './shared';
@@ -34,6 +35,7 @@ type TableSection = {
   labelHeader: string;
   countHeader: string;
   amountHeader: string;
+  totalLabel: string;
   rows: TableRow[];
 };
 
@@ -45,6 +47,7 @@ function buildSections(report: SalesReport): TableSection[] {
       labelHeader: 'METODE',
       countHeader: 'TRANSAKSI',
       amountHeader: 'TOTAL',
+      totalLabel: 'TOTAL',
       rows: by_payment_method.map((row) => ({
         label: paymentMethodLabel(row.method),
         count: row.transactions,
@@ -56,6 +59,7 @@ function buildSections(report: SalesReport): TableSection[] {
       labelHeader: 'TANGGAL',
       countHeader: 'TRANSAKSI',
       amountHeader: 'OMZET',
+      totalLabel: 'TOTAL',
       rows: daily_trend.map((row) => ({
         label: formatDateId(row.date),
         count: row.transactions,
@@ -63,10 +67,11 @@ function buildSections(report: SalesReport): TableSection[] {
       })),
     },
     {
-      title: 'Jasa Terlaris',
+      title: 'Jasa Terlaris (Top 5)',
       labelHeader: 'JASA',
       countHeader: 'QTY TERJUAL',
       amountHeader: 'OMZET',
+      totalLabel: 'SUBTOTAL TOP 5',
       rows: top_services.map((row) => ({
         label: row.name,
         count: row.quantity_sold,
@@ -74,10 +79,11 @@ function buildSections(report: SalesReport): TableSection[] {
       })),
     },
     {
-      title: 'Sparepart Terlaris',
+      title: 'Sparepart Terlaris (Top 5)',
       labelHeader: 'SPAREPART',
       countHeader: 'QTY TERJUAL',
       amountHeader: 'OMZET',
+      totalLabel: 'SUBTOTAL TOP 5',
       rows: top_parts.map((row) => ({
         label: row.name,
         count: row.quantity_sold,
@@ -131,7 +137,7 @@ function writeTable(
   });
 
   const totalRow = ws.getRow(rowNumber);
-  totalRow.values = ['TOTAL', totals.count, totals.amount];
+  totalRow.values = [section.totalLabel, totals.count, totals.amount];
   for (const col of [1, 2, 3]) {
     const cell = totalRow.getCell(col);
     cell.font = { bold: true };
@@ -217,8 +223,8 @@ export async function buildSalesWorkbook(context: ReportExportContext): Promise<
       0,
     ),
     'Tren Penjualan Harian': report.daily_trend.reduce((sum, row) => sum + row.transactions, 0),
-    'Jasa Terlaris': report.top_services.reduce((sum, row) => sum + row.quantity_sold, 0),
-    'Sparepart Terlaris': report.top_parts.reduce((sum, row) => sum + row.quantity_sold, 0),
+    'Jasa Terlaris (Top 5)': report.top_services.reduce((sum, row) => sum + row.quantity_sold, 0),
+    'Sparepart Terlaris (Top 5)': report.top_parts.reduce((sum, row) => sum + row.quantity_sold, 0),
   };
   const totalAmountBySection: Record<string, number> = {
     'Penjualan per Metode Pembayaran': report.by_payment_method.reduce(
@@ -226,8 +232,8 @@ export async function buildSalesWorkbook(context: ReportExportContext): Promise<
       0,
     ),
     'Tren Penjualan Harian': report.daily_trend.reduce((sum, row) => sum + row.revenue, 0),
-    'Jasa Terlaris': report.top_services.reduce((sum, row) => sum + row.revenue, 0),
-    'Sparepart Terlaris': report.top_parts.reduce((sum, row) => sum + row.revenue, 0),
+    'Jasa Terlaris (Top 5)': report.top_services.reduce((sum, row) => sum + row.revenue, 0),
+    'Sparepart Terlaris (Top 5)': report.top_parts.reduce((sum, row) => sum + row.revenue, 0),
   };
 
   for (const section of sections) {
@@ -238,12 +244,11 @@ export async function buildSalesWorkbook(context: ReportExportContext): Promise<
   }
 
   const noteRow = ws.getRow(rowNumber);
-  noteRow.getCell(1).value =
-    'Catatan: Estimasi laba kotor = (subtotal - diskon) - HPP tercatat. Pajak tidak dihitung sebagai laba. Hanya transaksi selesai yang dihitung.';
+  noteRow.getCell(1).value = REPORT_NOTE(report);
   noteRow.getCell(1).font = { italic: true, size: 9, color: { argb: 'FF6B7280' } };
   noteRow.getCell(1).alignment = { wrapText: true };
   ws.mergeCells(rowNumber, 1, rowNumber, 3);
-  ws.getRow(rowNumber).height = 30;
+  ws.getRow(rowNumber).height = 46;
 
   const buffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(buffer as ArrayBuffer);

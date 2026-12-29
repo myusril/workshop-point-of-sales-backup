@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { users } from '../src/modules/auth/schema';
+import { hasPermission, permissionMatrixFromRows } from '../src/modules/auth/permissions';
 import { startTestEnv, type TestEnv } from './helpers';
 
 let env: TestEnv;
@@ -640,5 +641,75 @@ describe('roles & permissions RBAC', () => {
     expect(activeOwnerIds).toHaveLength(1);
 
     await env.database.db.update(users).set({ isActive: true }).where(eq(users.roleId, ownerRoleId));
+  });
+
+  it('keeps dashboard permission aliased to reports (save/read and hasPermission)', () => {
+    const aliased = permissionMatrixFromRows([
+      { module: 'reports', canView: true, canCreate: false, canUpdate: false, canDelete: false },
+    ]);
+    expect(hasPermission(aliased, 'reports', 'view')).toBe(true);
+    expect(hasPermission(aliased, 'dashboard', 'view')).toBe(true);
+    expect(hasPermission(aliased, 'dashboard', 'create')).toBe(false);
+  });
+
+  it('syncs dashboard and reports permissions on save, including dashboard-only payloads', async () => {
+    const custom = await createCustomRole('Supervisor Laporan');
+    const reportsGrant = await env.request('PUT', `/api/v1/roles/${custom.id}/permissions`, {
+      token: ownerToken,
+      body: { permissions: [{ module: 'reports', view: true }] },
+    });
+    expect(reportsGrant.status).toBe(200);
+    const matrixAfterReports = await getPermissions(custom.id);
+    const dashboardAfterReports = matrixAfterReports.modules.find((item) => item.module === 'dashboard');
+    const reportsAfterReports = matrixAfterReports.modules.find((item) => item.module === 'reports');
+    expect(dashboardAfterReports?.permissions).toEqual({
+      view: true,
+      create: false,
+      update: false,
+      delete: false,
+    });
+    expect(reportsAfterReports?.permissions).toEqual(dashboardAfterReports?.permissions);
+
+    const createdUser = await env.request('POST', '/api/v1/users', {
+      token: ownerToken,
+      body: {
+        name: 'Supervisor Laporan',
+        username: `supervisor_laporan_${Date.now()}`,
+        password: 'password123',
+        role_id: custom.id,
+      },
+    });
+    expect(createdUser.status).toBe(201);
+    const session = await env.login(createdUser.json.data.username, 'password123');
+    const dashboardResponse = await env.request('GET', '/api/v1/reports/dashboard', {
+      token: session.token,
+    });
+    expect(dashboardResponse.status).toBe(200);
+
+    const dashboardOnly = await env.request('PUT', `/api/v1/roles/${custom.id}/permissions`, {
+      token: ownerToken,
+      body: {
+        permissions: [
+          { module: 'dashboard', view: false, create: false, update: false, delete: false },
+        ],
+      },
+    });
+    expect(dashboardOnly.status).toBe(200);
+    const matrixAfterDashboardOnly = await getPermissions(custom.id);
+    for (const moduleKey of ['dashboard', 'reports']) {
+      const entry = matrixAfterDashboardOnly.modules.find((item) => item.module === moduleKey);
+      expect(entry?.permissions).toEqual({
+        view: false,
+        create: false,
+        update: false,
+        delete: false,
+      });
+    }
+    const me = await env.request('GET', '/api/v1/auth/me', { token: session.token });
+    expect(me.status).toBe(200);
+    for (const moduleKey of ['dashboard', 'reports']) {
+      const entry = me.json.data.permissions.find((item: { module: string }) => item.module === moduleKey);
+      expect(entry).toMatchObject({ view: false, create: false, update: false, delete: false });
+    }
   });
 });

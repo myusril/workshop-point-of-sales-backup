@@ -73,13 +73,14 @@ export function permissionEntriesFromMatrix(matrix: PermissionMatrix): Permissio
 
 export function permissionMatrixForRoleCode(code: string, matrix: PermissionMatrix): PermissionMatrix {
   if (code === "owner") return fullPermissionMatrix();
+  const normalized = { ...matrix, dashboard: { ...matrix.reports } };
   if (code !== "admin") {
     return {
-      ...matrix,
+      ...normalized,
       access: { view: false, create: false, update: false, delete: false },
     };
   }
-  return matrix;
+  return normalized;
 }
 
 export function hasPermission(

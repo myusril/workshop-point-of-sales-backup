@@ -9,10 +9,11 @@ import { AuthProvider } from "../auth/AuthContext";
 import { setApiForTests } from "../api/adapter";
 import { createMockAdapter } from "../api/mock-adapter";
 import { KasirScreen } from "../screens/KasirScreen";
-import { resetMemoryStorage } from "../lib/storage";
+import { resetMemoryStorage, storageSet } from "../lib/storage";
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
+const clients: QueryClient[] = [];
 
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
@@ -20,6 +21,7 @@ jest.mock("@react-navigation/native", () => ({
 
 function renderKasir() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  clients.push(client);
   const navigation = { navigate: mockNavigate, goBack: mockGoBack } as never;
   const route = { key: "Kasir", name: "Kasir", params: undefined } as never;
   return render(
@@ -38,8 +40,22 @@ function renderKasir() {
 }
 
 describe("Kasir fullscreen", () => {
+  afterEach(() => {
+    while (clients.length > 0) {
+      clients.pop()?.clear();
+    }
+  });
+
   beforeEach(() => {
     resetMemoryStorage();
+    void storageSet(
+      "autopos.mobile.session",
+      JSON.stringify({
+        user: { id: "usr-kasir", name: "Rina Marlina", username: "rina.kasir", role: "kasir" },
+        access_token: "mock-access-usr-kasir",
+        refresh_token: "mock-refresh-usr-kasir",
+      }),
+    );
     setApiForTests(createMockAdapter({ now: () => new Date("2026-12-27T07:55:00.000Z") }));
     mockNavigate.mockClear();
     mockGoBack.mockClear();
@@ -89,6 +105,36 @@ describe("Kasir fullscreen", () => {
       paid_amount: 82500,
       discount_amount: 0,
     });
+  });
+
+  it("quick-add kendaraan di Kasir memakai izin customers.create (bukan update)", async () => {
+    resetMemoryStorage();
+    void storageSet(
+      "autopos.mobile.session",
+      JSON.stringify({
+        user: {
+          id: "usr-custom",
+          name: "Kasir Custom",
+          username: "kasir.custom",
+          role: "kasir",
+          role_code: "custom",
+          permissions: [
+            { module: "transactions", view: true, create: true, update: false, delete: false },
+            { module: "customers", view: true, create: true, update: false, delete: false },
+            { module: "catalog", view: true, create: false, update: false, delete: false },
+            { module: "settings", view: true, create: false, update: false, delete: false },
+          ],
+        },
+        access_token: "mock-access-usr-custom",
+        refresh_token: "mock-refresh-usr-custom",
+      }),
+    );
+
+    const screen = renderKasir();
+    await waitFor(() => expect(screen.getByText("Ganti Oli Mesin")).toBeTruthy());
+    fireEvent.press(screen.getByLabelText("Pilih Pelanggan & Kendaraan"));
+    await waitFor(() => expect(screen.getByText("Tambah Kendaraan Baru")).toBeTruthy());
+    expect(screen.getByText("Tambah Pelanggan Baru")).toBeTruthy();
   });
 
   it("menampilkan tepat 4 metode pembayaran: Tunai, QRIS, Transfer, Kartu", async () => {

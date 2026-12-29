@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import type { Settings } from "@/lib/api/types";
@@ -23,6 +24,9 @@ interface SettingsForm {
   receipt_header: string;
   receipt_footer: string;
   tax_rate_percent: string;
+  cash_rounding_enabled: boolean;
+  cash_rounding_unit: "100" | "500" | "1000";
+  cash_rounding_mode: "nearest" | "down" | "up";
 }
 
 function toForm(settings: Settings): SettingsForm {
@@ -33,6 +37,9 @@ function toForm(settings: Settings): SettingsForm {
     receipt_header: settings.receipt_header,
     receipt_footer: settings.receipt_footer,
     tax_rate_percent: String(settings.tax_rate_percent),
+    cash_rounding_enabled: settings.cash_rounding_enabled,
+    cash_rounding_unit: String(settings.cash_rounding_unit) as "100" | "500" | "1000",
+    cash_rounding_mode: settings.cash_rounding_mode,
   };
 }
 
@@ -57,7 +64,9 @@ export default function SettingsPage() {
       if (!form) throw new Error("Pengaturan belum dimuat.");
       if (!form.workshop_name.trim()) throw new Error("Nama bengkel wajib diisi.");
       const tax = Number(form.tax_rate_percent);
-      if (!Number.isFinite(tax) || tax < 0 || tax > 100) throw new Error("Tarif pajak harus 0–100%.");
+      if (!Number.isFinite(tax) || !Number.isInteger(tax) || tax < 0 || tax > 100) {
+        throw new Error("Tarif pajak harus bilangan bulat 0–100%.");
+      }
       return api.updateSettings({
         workshop_name: form.workshop_name,
         workshop_address: form.workshop_address,
@@ -65,6 +74,9 @@ export default function SettingsPage() {
         receipt_header: form.receipt_header,
         receipt_footer: form.receipt_footer,
         tax_rate_percent: tax,
+        cash_rounding_enabled: form.cash_rounding_enabled,
+        cash_rounding_unit: Number(form.cash_rounding_unit) as 100 | 500 | 1000,
+        cash_rounding_mode: form.cash_rounding_mode,
       });
     },
     onSuccess: (updated) => {
@@ -160,16 +172,67 @@ export default function SettingsPage() {
                     type="number"
                     min={0}
                     max={100}
-                    step="0.01"
+                    step={1}
                     value={form.tax_rate_percent}
-                    onChange={(event) => update("tax_rate_percent", event.target.value)}
+                    onChange={(event) => update("tax_rate_percent", event.target.value.replace(/[^0-9]/g, ""))}
                     className="tabular-nums"
                   />
-                  <p className="text-[12px] text-[var(--text-muted)]">Default 0%. Pajak dihitung dari subtotal setelah diskon.</p>
+                  <p className="text-[12px] text-[var(--text-muted)]">Default 0%. Bilangan bulat 0–100. Pajak dihitung dari subtotal setelah diskon.</p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="set-currency">Mata Uang</Label>
                   <Input id="set-currency" value="IDR — Rupiah Indonesia" disabled />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-rounding">Pembulatan Tunai</Label>
+                  <Select
+                    value={form.cash_rounding_enabled ? form.cash_rounding_unit : "off"}
+                    onValueChange={(value) => {
+                      if (value === "off") {
+                        update("cash_rounding_enabled", false);
+                      } else {
+                        setForm((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                cash_rounding_enabled: true,
+                                cash_rounding_unit: value as "100" | "500" | "1000",
+                              }
+                            : prev,
+                        );
+                      }
+                    }}
+                  >
+                    <SelectTrigger id="set-rounding" aria-label="Pembulatan Tunai">
+                      <SelectValue placeholder="Pilih pembulatan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="off">Nonaktif</SelectItem>
+                      <SelectItem value="100">Rp100</SelectItem>
+                      <SelectItem value="500">Rp500</SelectItem>
+                      <SelectItem value="1000">Rp1.000</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[12px] text-[var(--text-muted)]">Hanya berlaku untuk pembayaran tunai. Non-tunai tetap eksak Rp1.</p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-rounding-mode">Mode Pembulatan</Label>
+                  <Select
+                    value={form.cash_rounding_mode}
+                    onValueChange={(value) =>
+                      update("cash_rounding_mode", value as "nearest" | "down" | "up")
+                    }
+                  >
+                    <SelectTrigger id="set-rounding-mode" aria-label="Mode Pembulatan" disabled={!form.cash_rounding_enabled}>
+                      <SelectValue placeholder="Pilih mode" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="nearest">Terdekat</SelectItem>
+                      <SelectItem value="down">Ke Bawah</SelectItem>
+                      <SelectItem value="up">Ke Atas</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[12px] text-[var(--text-muted)]">Terdekat memakai pembulatan setengah ke atas (half-up).</p>
                 </div>
               </div>
 

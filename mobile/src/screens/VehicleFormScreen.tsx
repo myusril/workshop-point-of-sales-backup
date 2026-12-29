@@ -13,14 +13,20 @@ import { Topbar } from "../components/ui/Topbar";
 import { useToast } from "../components/ui/Toast";
 import { errorMessage, formatPlate, parseRupiahInput } from "../lib/format";
 import type { RootStackParamList } from "../navigation/types";
+import { useAuth } from "../auth/AuthContext";
+import { userCan } from "../lib/permissions";
 
 type Props = NativeStackScreenProps<RootStackParamList, "VehicleForm">;
 
 export function VehicleFormScreen({ route, navigation }: Props) {
   const { customerId: paramCustomerId, vehicleId, presetPlate } = route.params ?? {};
   const { colors } = useTheme();
+  const { user } = useAuth();
   const { showToast } = useToast();
   const isEdit = Boolean(vehicleId);
+  const allowed = isEdit
+    ? userCan(user, "customers", "update")
+    : userCan(user, "customers", "create");
 
   const vehicles = useVehicles("");
   const customers = useCustomers("");
@@ -94,6 +100,30 @@ export function VehicleFormScreen({ route, navigation }: Props) {
   };
 
   const loadingInitial = (isEdit && vehicles.isLoading) || (Boolean(customerId) && customers.isLoading);
+
+  if (!allowed) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <Topbar
+          title={isEdit ? "Ubah" : "Tambah"}
+          left={
+            <IconButton
+              accessibilityLabel="Kembali"
+              onPress={() => navigation.goBack()}
+              icon={<ArrowLeft size={19} color={colors.text} />}
+            />
+          }
+        />
+        <View style={{ padding: 16 }}>
+          <Card style={{ borderColor: colors.danger, backgroundColor: colors.dangerSoft }}>
+            <AppText color={colors.danger} weight="600">
+              Anda tidak memiliki izin untuk mengubah data pelanggan atau kendaraan.
+            </AppText>
+          </Card>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

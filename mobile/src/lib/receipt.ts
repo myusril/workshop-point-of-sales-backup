@@ -104,12 +104,28 @@ export function buildReceiptSections(transaction: TransactionDetail, size: Paper
   if (transaction.tax_amount > 0) {
     summaryLines.push(receiptRow("Pajak", rupiah(transaction.tax_amount), width));
   }
+  if (transaction.payment_method === "cash" && transaction.rounding_adjustment !== 0) {
+    const signed = `${transaction.rounding_adjustment > 0 ? "+" : "-"}${rupiah(Math.abs(transaction.rounding_adjustment))}`;
+    summaryLines.push(receiptRow("Pembulatan Tunai", signed, width));
+  }
   sections.push({ align: "left", lines: summaryLines });
-  sections.push({
-    align: "left",
-    bold: true,
-    lines: [receiptRow("Total", rupiah(transaction.total_amount), width)],
-  });
+  const payable = transaction.total_amount + transaction.rounding_adjustment;
+  if (transaction.payment_method === "cash" && transaction.rounding_adjustment !== 0) {
+    sections.push({
+      align: "left",
+      bold: true,
+      lines: [
+        receiptRow("Total", rupiah(transaction.total_amount), width),
+        receiptRow("Total Bayar", rupiah(payable), width),
+      ],
+    });
+  } else {
+    sections.push({
+      align: "left",
+      bold: true,
+      lines: [receiptRow("Total", rupiah(transaction.total_amount), width)],
+    });
+  }
 
   const paymentLines: string[] = [];
   const methodLabel = paymentMethodLabel(transaction.payment_method);

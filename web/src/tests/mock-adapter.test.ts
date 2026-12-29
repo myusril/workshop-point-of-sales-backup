@@ -72,9 +72,9 @@ describe("mock adapter — paritas kontrak AutoPOS", () => {
     expect(summary.average_ticket).toBe(Math.floor(summary.total_revenue / summary.completed_transactions));
     expect(summary.average_ticket).toBe(249_285);
     expect(summary.total_recorded_cogs).toBeGreaterThan(0);
-    expect(summary.estimated_gross_profit).toBe(
-      summary.total_subtotal - summary.total_discount - summary.total_recorded_cogs,
-    );
+    expect(summary.estimated_gross_profit).toBe(488_000);
+    expect(summary.total_rounding_adjustment).toBe(0);
+    expect(report.total_service_revenue + report.total_part_revenue).toBe(summary.total_subtotal);
     expect(summary.items_without_cost_count).toBeGreaterThan(0);
 
     const methodTotal = report.by_payment_method.reduce((sum, row) => sum + row.total_amount, 0);
@@ -128,6 +128,49 @@ describe("mock adapter — paritas kontrak AutoPOS", () => {
       code: "ALREADY_VOIDED",
     });
     expect((await mockAdapter.getCatalogItem("part-busi")).stock_qty).toBe(5);
+  });
+
+  it("pembulatan tunai default Rp100, non-tunai eksak, serta validasi pengaturan pajak integer & pembulatan", async () => {
+    await loginOwner();
+    await expect(mockAdapter.updateSettings({ tax_rate_percent: 10.5 })).rejects.toMatchObject({
+      status: 400,
+      code: "VALIDATION_ERROR",
+    });
+    const updated = await mockAdapter.updateSettings({
+      cash_rounding_enabled: true,
+      cash_rounding_unit: 500,
+      cash_rounding_mode: "up",
+    });
+    expect(updated).toMatchObject({
+      cash_rounding_enabled: true,
+      cash_rounding_unit: 500,
+      cash_rounding_mode: "up",
+    });
+    const cash = await mockAdapter.createTransaction({
+      customer_id: null,
+      vehicle_id: null,
+      discount_amount: 50,
+      payment_method: "cash",
+      paid_amount: 100000,
+      items: [{ catalog_item_id: "svc-oli", quantity: 1 }],
+    });
+    expect(cash).toMatchObject({
+      total_amount: 74950,
+      rounding_adjustment: 50,
+      paid_amount: 100000,
+      change_amount: 25000,
+    });
+    const nonCash = await mockAdapter.createTransaction({
+      customer_id: null,
+      vehicle_id: null,
+      discount_amount: 50,
+      payment_method: "qris",
+      items: [{ catalog_item_id: "svc-oli", quantity: 1 }],
+    });
+    expect(nonCash).toMatchObject({ total_amount: 74950, rounding_adjustment: 0, paid_amount: 74950 });
+    await expect(
+      mockAdapter.updateSettings({ cash_rounding_unit: 250 as unknown as 100 }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
   });
 
   it("stok masuk multi-item: nota, snapshot, moving weighted average, dan pembaruan katalog", async () => {

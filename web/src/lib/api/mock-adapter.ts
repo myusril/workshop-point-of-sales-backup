@@ -53,6 +53,7 @@ import type {
   VehicleInput,
   VehicleListParams,
 } from "./types";
+import { calculateRoundingAdjustment, payableAmount } from "../rounding";
 import {
   createSeedDatabase,
   DEMO_TODAY,
@@ -449,6 +450,7 @@ function transactionDetail(trx: TransactionRecord): TransactionDetail {
     discount_amount: trx.discount_amount,
     tax_amount: trx.tax_amount,
     total_amount: trx.total_amount,
+    rounding_adjustment: trx.rounding_adjustment ?? 0,
     paid_amount: trx.paid_amount,
     change_amount: trx.change_amount,
     notes: trx.notes,
@@ -587,6 +589,23 @@ function nowWibIso(): string {
   return `${todayWib(now)}T${new Date(now.getTime() + 7 * 3600 * 1000).toISOString().slice(11, 16)}:00+07:00`;
 }
 
+function estimateGrossProfit(rows: TransactionRecord[]): number {
+  let netRevenue = 0;
+  let cogs = 0;
+  for (const trx of rows) {
+    const costedLineTotal = trx.items
+      .filter((item) => item.unit_cost !== null)
+      .reduce((sum, item) => sum + item.line_total, 0);
+    if (trx.subtotal > 0) {
+      netRevenue += Math.round(((trx.subtotal - trx.discount_amount) * costedLineTotal) / trx.subtotal);
+    }
+    cogs += trx.items
+      .filter((item) => item.unit_cost !== null)
+      .reduce((sum, item) => sum + (item.unit_cost ?? 0) * item.quantity, 0);
+  }
+  return netRevenue - cogs;
+}
+
 function computeSalesReport(from: string, to: string): SalesReport {
   const inRange = (trx: TransactionRecord) => {
     const key = wibDateKey(trx.transacted_at);
@@ -604,6 +623,20 @@ function computeSalesReport(from: string, to: string): SalesReport {
       sum + trx.items.reduce((itemSum, item) => itemSum + (item.unit_cost ?? 0) * item.quantity, 0),
     0,
   );
+  const total_rounding_adjustment = completed.reduce(
+    (sum, trx) => sum + (trx.rounding_adjustment ?? 0),
+    0,
+  );
+  const total_service_revenue = completed.reduce(
+    (sum, trx) =>
+      sum + trx.items.filter((item) => item.item_type === "service").reduce((itemSum, item) => itemSum + item.line_total, 0),
+    0,
+  );
+  const total_part_revenue = completed.reduce(
+    (sum, trx) =>
+      sum + trx.items.filter((item) => item.item_type === "part").reduce((itemSum, item) => itemSum + item.line_total, 0),
+    0,
+  );
   const items_without_cost_count = completed.reduce(
     (sum, trx) => sum + trx.items.filter((item) => item.unit_cost === null).length,
     0,
@@ -617,6 +650,7 @@ function computeSalesReport(from: string, to: string): SalesReport {
       method,
       transactions: rows.length,
       total_amount: rows.reduce((sum, trx) => sum + trx.total_amount, 0),
+      rounding_adjustment: rows.reduce((sum, trx) => sum + (trx.rounding_adjustment ?? 0), 0),
     };
   });
 
@@ -670,13 +704,16 @@ function computeSalesReport(from: string, to: string): SalesReport {
       voided_transactions: voided.length,
       average_ticket,
       total_recorded_cogs,
-      estimated_gross_profit: total_subtotal - total_discount - total_recorded_cogs,
+      estimated_gross_profit: estimateGrossProfit(completed),
       items_without_cost_count,
+      total_rounding_adjustment,
     },
     by_payment_method,
     daily_trend,
     top_services: topItems("service"),
     top_parts: topItems("part"),
+    total_service_revenue,
+    total_part_revenue,
   };
 }
 
@@ -1777,6 +1814,7 @@ export const mockAdapter = {
           cashier_name: userById(trx.cashier_id)?.name ?? "—",
           item_count: trx.items.reduce((sum, item) => sum + item.quantity, 0),
           total_amount: trx.total_amount,
+          rounding_adjustment: trx.rounding_adjustment ?? 0,
           payment_method: trx.payment_method,
           status: trx.status,
         };
@@ -1894,16 +1932,22 @@ export const mockAdapter = {
     }
     const taxAmount = Math.round(((subtotal - discount) * (db.settings.tax_rate_percent ?? 0)) / 100);
     const totalAmount = subtotal - discount + taxAmount;
+    const roundingAdjustment = calculateRoundingAdjustment(totalAmount, input.payment_method, {
+      enabled: db.settings.cash_rounding_enabled ?? true,
+      unit: db.settings.cash_rounding_unit ?? 100,
+      mode: db.settings.cash_rounding_mode ?? "nearest",
+    });
+    const payable = payableAmount(totalAmount, roundingAdjustment);
     let paidAmount: number;
     let changeAmount: number;
     if (input.payment_method === "cash") {
       paidAmount = input.paid_amount ?? 0;
-      if (paidAmount < totalAmount) {
+      if (paidAmount < payable) {
         throw new ApiError(422, "INVALID_PAYMENT_AMOUNT", "Nominal bayar tunai kurang dari total.", [
-          { field: "paid_amount", total_amount: totalAmount, paid_amount: paidAmount },
+          { field: "paid_amount", total_amount: payable, paid_amount: paidAmount },
         ]);
       }
-      changeAmount = paidAmount - totalAmount;
+      changeAmount = paidAmount - payable;
     } else {
       paidAmount = totalAmount;
       changeAmount = 0;
@@ -1934,6 +1978,7 @@ export const mockAdapter = {
       discount_amount: discount,
       tax_amount: taxAmount,
       total_amount: totalAmount,
+      rounding_adjustment: roundingAdjustment,
       paid_amount: paidAmount,
       change_amount: changeAmount,
       notes: input.notes?.trim() || null,
@@ -1996,12 +2041,6 @@ export const mockAdapter = {
       (trx) => trx.status === "completed" && wibDateKey(trx.transacted_at) === targetDate,
     );
     const today_revenue = todaysCompleted.reduce((sum, trx) => sum + trx.total_amount, 0);
-    const totalCogs = todaysCompleted.reduce(
-      (sum, trx) => sum + trx.items.reduce((itemSum, item) => itemSum + (item.unit_cost ?? 0) * item.quantity, 0),
-      0,
-    );
-    const totalSubtotal = todaysCompleted.reduce((sum, trx) => sum + trx.subtotal, 0);
-    const totalDiscount = todaysCompleted.reduce((sum, trx) => sum + trx.discount_amount, 0);
     const lowStockItems = db.catalogItems
       .filter((item) => item.is_active && isLowStock(item))
       .map((item) => ({
@@ -2032,7 +2071,7 @@ export const mockAdapter = {
     return {
       today_revenue,
       today_transactions_count: todaysCompleted.length,
-      today_estimated_gross_profit: totalSubtotal - totalDiscount - totalCogs,
+      today_estimated_gross_profit: estimateGrossProfit(todaysCompleted),
       low_stock_count: lowStockItems.length,
       low_stock_items: lowStockItems,
       recent_transactions: recent,
@@ -2080,10 +2119,25 @@ export const mockAdapter = {
     await wait();
     requirePermission("settings", "update");
     if (patch.tax_rate_percent !== undefined) {
-      if (patch.tax_rate_percent < 0 || patch.tax_rate_percent > 100) {
-        throw new ApiError(400, "VALIDATION_ERROR", "Tarif pajak harus 0–100%.", [{ field: "tax_rate_percent" }]);
+      if (!Number.isInteger(patch.tax_rate_percent) || patch.tax_rate_percent < 0 || patch.tax_rate_percent > 100) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Tarif pajak harus bilangan bulat 0–100%.", [{ field: "tax_rate_percent" }]);
       }
       db.settings.tax_rate_percent = patch.tax_rate_percent;
+    }
+    if (patch.cash_rounding_enabled !== undefined) {
+      db.settings.cash_rounding_enabled = patch.cash_rounding_enabled;
+    }
+    if (patch.cash_rounding_unit !== undefined) {
+      if (![100, 500, 1000].includes(patch.cash_rounding_unit)) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Unit pembulatan harus Rp100, Rp500, atau Rp1.000.", [{ field: "cash_rounding_unit" }]);
+      }
+      db.settings.cash_rounding_unit = patch.cash_rounding_unit;
+    }
+    if (patch.cash_rounding_mode !== undefined) {
+      if (!["nearest", "down", "up"].includes(patch.cash_rounding_mode)) {
+        throw new ApiError(400, "VALIDATION_ERROR", "Mode pembulatan tidak dikenal.", [{ field: "cash_rounding_mode" }]);
+      }
+      db.settings.cash_rounding_mode = patch.cash_rounding_mode;
     }
     const textFields: Array<keyof Settings> = [
       "workshop_name",
