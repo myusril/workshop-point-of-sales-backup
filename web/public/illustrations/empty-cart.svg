@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-labelledby="title desc" class="ill">
+  <title id="title">Keranjang kosong</title>
+  <desc id="desc">Ilustrasi keranjang belanja kosong bergaya unDraw dengan aksen hijau AutoPOS.</desc>
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)}
+    .sa{stroke:var(--ill-accent)} .sas{stroke:var(--ill-accent-soft)} .s2s{stroke:var(--ill-surface-2)} .ss{stroke:var(--ill-surface)} .sd{stroke:var(--ill-border)}
+  </style>
+  <ellipse class="s2" cx="120" cy="150" rx="86" ry="9"/>
+  <circle class="as" cx="44" cy="62" r="12"/>
+  <circle class="bd" cx="204" cy="112" r="6" opacity=".7"/>
+  <circle class="as" cx="200" cy="30" r="16"/>
+  <path class="sa" d="M194 30h12M200 24v12" fill="none" stroke-width="3.6" stroke-linecap="round"/>
+
+  <path class="sa" d="M68 56 L58 34 Q55 28 48 28 L36 28" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <path class="s sa" d="M66 54 H178 L162 118 Q160 127 151 127 H93 Q84 127 82 118 Z" stroke-width="5" stroke-linejoin="round"/>
+  <path class="sd" d="M96 70 H150 Q156 70 155 77 L148 106 Q146 113 139 113 H107 Q100 113 98 106 L91 77 Q90 70 96 70 Z" fill="none" stroke-width="3" stroke-dasharray="7 7" stroke-linecap="round"/>
+  <path class="sa" d="M120 84v14M113 91h14" fill="none" stroke-width="3.6" stroke-linecap="round" opacity=".55"/>
+
+  <rect class="sa" x="98" y="124" width="6" height="10" rx="3"/>
+  <rect class="sa" x="142" y="124" width="6" height="10" rx="3"/>
+  <circle class="a" cx="101" cy="140" r="10"/>
+  <circle class="s" cx="101" cy="140" r="3.6"/>
+  <circle class="a" cx="145" cy="140" r="10"/>
+  <circle class="s" cx="145" cy="140" r="3.6"/>
+
+  <path class="sa" d="M38 102l6 3M36 114l7-1M42 90l5 4" fill="none" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+</svg>

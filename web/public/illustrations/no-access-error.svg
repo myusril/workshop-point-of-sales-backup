@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-labelledby="title desc" class="ill">
+  <title id="title">Tidak punya akses</title>
+  <desc id="desc">Ilustrasi kartu akses terkunci dengan lencana larangan bergaya unDraw dan aksen hijau AutoPOS.</desc>
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-on-accent:var(--accent-contrast,var(--d-on-accent));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--ill-danger:var(--danger,var(--d-danger));--ill-danger-soft:var(--danger-soft,var(--d-danger-soft));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-on-accent:#ffffff;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;--d-danger:#b91c1c;--d-danger-soft:#fdecec;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-on-accent:#04241f;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;--d-danger:#f87171;--d-danger-soft:#2b1515;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .oa{fill:var(--ill-on-accent)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)} .dgs{fill:var(--ill-danger-soft)}
+    .sa{stroke:var(--ill-accent)} .sd{stroke:var(--ill-border)} .sdg{stroke:var(--ill-danger)} .ss{stroke:var(--ill-surface)}
+  </style>
+  <ellipse class="s2" cx="120" cy="154" rx="76" ry="9"/>
+  <circle class="as" cx="44" cy="70" r="14"/>
+  <circle class="bd" cx="206" cy="104" r="6" opacity=".7"/>
+
+  <rect class="s sd" x="68" y="40" width="104" height="106" rx="15" stroke-width="2.5"/>
+  <rect class="bd" x="84" y="56" width="34" height="7" rx="3.5"/>
+  <rect class="bd" x="84" y="68" width="22" height="7" rx="3.5"/>
+
+  <path class="sa" d="M108 100 V88 A12 12 0 0 1 132 88 V100" fill="none" stroke-width="7" stroke-linecap="round"/>
+  <rect class="a" x="96" y="98" width="48" height="38" rx="10"/>
+  <circle class="oa" cx="120" cy="112" r="5"/>
+  <rect class="oa" x="117.4" y="114" width="5.2" height="12" rx="2.6"/>
+
+  <circle class="s" cx="172" cy="56" r="26"/>
+  <circle class="dgs" cx="172" cy="56" r="21"/>
+  <circle class="sdg" cx="172" cy="56" r="10.5" fill="none" stroke-width="3.6"/>
+  <path class="sdg" d="M164.5 48.5 L179.5 63.5" fill="none" stroke-width="3.6" stroke-linecap="round"/>
+
+  <path class="sa" d="M40 120l7 4M42 134l7-2" fill="none" stroke-width="3.2" stroke-linecap="round" opacity=".45"/>
+</svg>

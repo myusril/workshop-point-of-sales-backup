@@ -117,8 +117,35 @@
 - Padding kartu: 20 px; padding sel tabel: 12 px × 16 px; tinggi baris tabel 48 px.
 - Gap form: 16 px antar field, 20 px antar grup.
 - Radius: `--radius-sm: 6px` (badge, input kecil), `--radius: 10px` (tombol, input, item nav), `--radius-lg: 14px` (kartu, dialog, sheet), `--radius-full: 999px` (avatar, pill).
-- Elevasi: light memakai border 1 px + bayangan sangat tipis `0 1px 2px rgba(15,23,42,.04)`; dark memakai border 1 px tanpa bayangan. Dialog/sheet: `0 16px 40px rgba(15,23,42,.18)`.
+- Elevasi (refresh POSA-219): light memakai border 1 px + `--shadow-card: 0 1px 2px rgba(14,21,19,.05), 0 1px 3px rgba(14,21,19,.04)`; hover kartu (KPI & card produk POS) memakai `--shadow-card-hover: 0 6px 16px rgba(14,21,19,.09)`; dark memakai border 1 px + `--shadow-card: 0 1px 2px rgba(0,0,0,.35)` dan `--shadow-card-hover: 0 8px 20px rgba(0,0,0,.45)` (tanpa bayangan lebar). Dialog/dropdown/toast: `--shadow-pop: 0 16px 40px rgba(10,18,16,.18)` light / `0 16px 40px rgba(0,0,0,.45)` dark.
+- Surface depth: `--bg` canvas → `--surface` kartu → `--surface-2` aside/hover → `--surface-3` hover kuat. Kartu POS terpilih memakai `--tint-accent` (light `rgba(15,118,110,.10)`) atau ring 1 px `--accent`, bukan gradient.
 - Kontrol form seragam: tinggi **40 px** web, **48 px** mobile; font 14 px; radius 10 px; border 1 px `--border`; focus ring 2 px `--accent` offset 1 px.
+
+## 5a. Paket Ilustrasi Lokal (`web/public/illustrations/`)
+
+Ilustrasi SVG gaya **unDraw** dibuat orisinal (flat, geometris, sedikit bayangan), disimpan **lokal** (tanpa hotlink), dan di-tint ke aksen hijau AutoPOS.
+
+| File | Pemakaian | Ukuran tampil |
+|---|---|---|
+| `login-workshop.svg` | Hero panel kanan halaman Login (rasio 3:2) | lebar maks. 420 px, tinggi ±210–280 px |
+| `empty-cart.svg` | Keranjang POS kosong (Langkah 1 panel kanan) | 96–120 px (default 112 px) |
+| `empty-data.svg` | Empty state tabel/halaman (Pelanggan, Katalog, Riwayat, Stok Masuk, Supplier, Laporan) | 96–120 px (default 112 px) |
+| `no-access-error.svg` | State tanpa akses / error halaman | 96–120 px (default 112 px) |
+
+- **Tint & tema:** setiap SVG memakai variabel `--accent`, `--accent-soft`, `--surface`, `--surface-2`, `--border`, `--text`, `--text-muted` (fallback hex light + override `prefers-color-scheme: dark`). Saat di-inline di React, token aplikasi (`.dark`) otomatis dipakai; saat dimuat lewat `<img>`, fallback gelap mengikuti preferensi sistem.
+- **Aksesibilitas:** ilustrasi dekoratif `aria-hidden="true" focusable="false"`; jika bermakna, sediakan `alt` deskriptif. Jangan menaruh teks penting di dalam SVG.
+- **Riset referensi (SSOT 68ae57a9):** Dribbble *BrightPOS — Point of Sale Dashboard UI* (aksen hijau, hierarki data jelas), Behance *Garage Management Dashboard* & *Modern Garage Management Dashboard* (navigasi bengkel, beban kognitif rendah), unDraw (gaya ilustrasi flat dengan satu warna aksen) dan Figma Community *Empty States: Perfect SVG Illustrations*. Tidak menyalin layout atau signature visual Posafecto SaaS v2.
+
+## 5b. Visual Refresh (POSA-219, CP1 Mini)
+
+Proposal yang menaikkan kedalaman visual tanpa mengubah struktur informasi. Lihat preview interaktif `docs/design-preview/visual-refresh.html`.
+
+- **KPI StatCard:** ikon Lucide 16 px di dalam chip 34 px (`--radius: 10px`). Chip `--accent-soft`/`--accent` hanya untuk metrik utama (Penjualan Hari Ini); metrik pendukung memakai `--surface-2`/`--text-muted`; metrik peringatan memakai `--warn-soft`/`--warn`. Label 12.5 px medium muted; nilai 26–28 px bold `-0.02em` tabular; hint 12 px dengan dot semantik. Hover: border `--border-strong` + `--shadow-card-hover`. Tanpa border kiri berwarna dan tanpa gradient.
+- **Card produk POS:** min-height 132 px, padding 14 px, radius 14 px, `--shadow-card`. Hover: border `--accent` + `--shadow-card-hover` + `translateY(-1px)`. Active: `scale(.995)`. Terpilih (qty > 0): border `--accent` + ring 1 px inset. Stok habis: opacity 62% + tombol `+` disabled. Badge stok menempel kanan atas (Menipis = amber, Habis = danger). Tombol tambah 36 px `--accent-soft` → hover `--accent` dengan ikon `--accent-contrast`; stepper qty 36 px. Harga 13.5 px bold tabular.
+- **Badge/pill:** tinggi 22 px, radius penuh, teks 11.5 px SemiBold, latar soft + teks semantik; `warn` & `muted` memakai border tipis. Status selalu berteks.
+- **Spacing:** padding kartu 20 px (KPI/POS 20 px, panel POS 16 px), gap grid 16 px, section gap 16–20 px; header tabel `UPPERCASE` 11 px.
+- **Panel POS 2 langkah (selaras POSA-218):** header & footer `shrink-0`, hanya area tengah yang scroll; Langkah 1 `Keranjang` (Pelanggan & Kendaraan → daftar item → ringkasan + `Lanjut Bayar`), Langkah 2 `Pembayaran` (tombol `Kembali` → ringkasan → metode → uang diterima + kembalian → `Bayar & Simpan`). Empty cart memakai `empty-cart.svg` 112 px.
+- **Login (selaras POSA-217):** form `w-full` (tanpa `max-w-[380px]`), tiga kotak ikon seragam `--accent-soft`/`--accent`, ilustrasi `login-workshop.svg` di atas panel kanan.
 
 ## 6. Komponen & State
 
@@ -142,7 +169,7 @@ Setiap komponen wajib punya state: **default, hover, active, focus-visible, disa
 - Label 13 px medium di atas field; helper 12 px muted; error 12 px `--danger` + ikon `circle-alert`.
 - Select memakai chevron Lucide; date picker memakai ikon kalender; input nominal Rupiah memakai prefix `Rp` di dalam field.
 - Checkbox dan radio memakai komponen shadcn/ui (web) dan gluestack-ui (mobile); tidak ada switch ganda di tabel.
-- State loading: skeleton shimmer netral (`--surface-2`) dengan radius sama; state error: banner `--danger-soft` + tombol "Coba lagi"; state empty: ilustrasi unDraw kecil (60–80 px) + satu kalimat + CTA bila relevan.
+- State loading: skeleton shimmer netral (`--surface-2`) dengan radius sama; state error: banner `--danger-soft` + tombol "Coba lagi"; state empty: ilustrasi lokal gaya unDraw **96–120 px** (default 112 px, lihat §5a) + satu kalimat + CTA bila relevan.
 - **Tidak ada tombol "Simpan draft"** di form mana pun.
 
 ### Tabel
@@ -170,7 +197,7 @@ Setiap komponen wajib punya state: **default, hover, active, focus-visible, disa
 
 - Sidebar: Dashboard, Pelanggan & Kendaraan, Katalog, Stok Masuk, Riwayat Transaksi, Laporan, Akun, Pengaturan.
 - Konten: judul halaman H1 + deskripsi singkat + aksi primer di kanan (satu aksi primer per halaman).
-- Dashboard: 3 kartu KPI (Penjualan hari ini, Jumlah transaksi hari ini, Sparepart stok menipis) → tabel Transaksi Terbaru → panel Stok Menipis. Kartu KPI tanpa border aksen kiri; ikon Lucide dalam kotak netral; konteks pembanding berupa teks kecil (mis. "sejak 00:00").
+- Dashboard: 4 kartu KPI (Penjualan hari ini, Transaksi selesai, Estimasi laba kotor, Sparepart stok menipis) → tabel Transaksi Terbaru → panel Stok Menipis. Kartu KPI tanpa border aksen kiri; ikon Lucide dalam chip (aksen untuk metrik utama, netral untuk pendukung, amber untuk peringatan); konteks pembanding berupa teks kecil (mis. "sejak 00:00").
 - Pelanggan & Kendaraan: daftar dengan pencarian tunggal cepat placeholder "Cari plat nomor, nama, atau no. HP…" (debounce 250 ms, hasil ≤ 250 ms), filter jumlah kendaraan tidak diperlukan. Detail pelanggan: header identitas + tombol Edit; kartu Kendaraan (plat mono, merk/model, tahun, warna, km); tab per kendaraan menampilkan **Riwayat Belanja & Pengerjaan** lengkap (tanggal, nota, km, daftar jasa + sparepart, total, metode, catatan).
 - Katalog Jasa & Sparepart: tab `Semua`, `Jasa`, `Sparepart`; pencarian; tombol "Tambah Item". Tabel: Nama, Jenis badge, Harga Jual, Harga Modal (opsional, tampil "—" untuk Jasa), Stok (khusus sparepart; badge menipis/habis), Status, Aksi. Status aktif/nonaktif hanya badge + aksi teks, tanpa toggle switch ganda. Form item: nama, jenis, harga jual, harga modal opsional, stok awal (hanya sparepart), status.
 - Stok Masuk: halaman form khusus (bukan dialog), tombol kembali ikon panah kotak di kiri H1 "Stok Masuk". Field: Sparepart, Jumlah, Harga modal satuan (opsional), Tanggal, Supplier (opsional), Catatan (opsional). Aksi: Batal + "Simpan Stok Masuk". Tanpa draft. Tabel riwayat stok masuk ringkas di bawah form.
@@ -229,13 +256,14 @@ Setiap komponen wajib punya state: **default, hover, active, focus-visible, disa
 
 ## 12. Preview Interaktif
 
-- File: `docs/design-preview/index.html` (HTML + Tailwind, satu file mandiri).
+- File: `docs/design-preview/index.html` (HTML + Tailwind, satu file mandiri) untuk seluruh layar Web Back-Office dan Mobile POS.
+- **Visual Refresh CP1 Mini (POSA-219):** `docs/design-preview/visual-refresh.html` — preview mandiri (tanpa Tailwind CDN) berisi Login, Dashboard, POS 2 langkah interaktif, Empty State, dan Token & State; mendukung toggle Light/Dark, serta mode screenshot bersih via `?shot=1&screen=login|dashboard|pos|empty&theme=light|dark`.
 - Navigasi kiri: seluruh layar Web Back-Office dan Mobile POS dalam frame ponsel.
 - Header preview: toggle **Light / Dark**, petunjuk interaksi (tab Katalog, pencarian plat mobile, metode pembayaran + kembalian, tab kendaraan di detail pelanggan).
 - Preview bukan kode produksi; implementasi memakai shadcn/ui (web) dan gluestack-ui (mobile) dengan token yang sama.
 
 ## 13. Handoff Implementasi
 
-- Web: Next.js App Router + shadcn/ui; pindahkan token ke `globals.css` sebagai CSS vars dan `tailwind.config.ts`; ikon `lucide-react`; empty state SVG small dari unDraw yang di-tint ke `--accent`.
+- Web: Next.js App Router + shadcn/ui; pindahkan token ke `globals.css` sebagai CSS vars dan `tailwind.config.ts`; ikon `lucide-react`; empty state memakai ilustrasi lokal di `web/public/illustrations/` (`empty-data.svg`, `empty-cart.svg`, `no-access-error.svg`, `login-workshop.svg`) — bisa via `<img>` atau komponen inline yang mewarisi token tema.
 - Mobile: Expo + gluestack-ui; token yang sama dalam theme gluestack; `lucide-react-native`; cetak thermal via modul Bluetooth yang disepakati di spec.
 - Nama file/route mengikuti `docs/app-flow.md` dan kontrak API mengikuti `docs/api-contract.md` (POSA-120).

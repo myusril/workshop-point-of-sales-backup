@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-labelledby="title desc" class="ill">
+  <title id="title">Belum ada data</title>
+  <desc id="desc">Ilustrasi dokumen daftar kosong dengan kaca pembesar bergaya unDraw dan aksen hijau AutoPOS.</desc>
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)}
+    .sa{stroke:var(--ill-accent)} .sd{stroke:var(--ill-border)}
+  </style>
+  <ellipse class="s2" cx="120" cy="154" rx="78" ry="9"/>
+  <circle class="as" cx="42" cy="52" r="13"/>
+  <circle class="bd" cx="206" cy="74" r="6" opacity=".7"/>
+  <path class="sa" d="M194 40h14M201 33v14" fill="none" stroke-width="3.6" stroke-linecap="round" opacity=".7"/>
+
+  <rect class="s sd" x="60" y="28" width="112" height="122" rx="15" stroke-width="2.5"/>
+  <path class="as" d="M60 43 C60 34.7 66.7 28 75 28 H157 C165.3 28 172 34.7 172 43 V62 H60 Z"/>
+  <circle class="a" cx="80" cy="45" r="4"/>
+  <circle class="a" cx="96" cy="45" r="3" opacity=".45"/>
+  <circle class="a" cx="108" cy="45" r="3" opacity=".45"/>
+
+  <rect class="bd" x="78" y="78" width="56" height="8" rx="4"/>
+  <rect class="bd" x="78" y="96" width="38" height="8" rx="4"/>
+  <rect class="bd" x="78" y="114" width="48" height="8" rx="4"/>
+
+  <circle class="as sa" cx="162" cy="110" r="26" stroke-width="5"/>
+  <rect class="a" x="150" y="106" width="18" height="7" rx="3.5" opacity=".55"/>
+  <path class="sa" d="M181 129 L200 148" fill="none" stroke-width="8" stroke-linecap="round"/>
+</svg>

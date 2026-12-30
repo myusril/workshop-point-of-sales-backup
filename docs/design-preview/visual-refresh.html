@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoPOS — Visual Refresh Preview (CP1 Mini, POSA-219)</title>
+<meta name="description" content="Preview interaktif proposal visual refresh AutoPOS: Login, Dashboard, POS 2 langkah, dan empty state dengan ilustrasi lokal unDraw-style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root {
+    --bg: #f3f5f4; --surface: #ffffff; --surface-2: #ecf0ee; --surface-3: #e2e8e5;
+    --border: #dce3e0; --border-strong: #bcc9c4;
+    --text: #0e1513; --text-muted: #5b6b65;
+    --accent: #0f766e; --accent-hover: #115e59; --accent-soft: #e3f3f0; --accent-contrast: #ffffff;
+    --accent-ring: rgba(15, 118, 110, 0.26);
+    --success: #166534; --success-soft: #e7f5eb;
+    --warn: #b45309; --warn-soft: #fdf3e1; --warn-border: #f1d7a4;
+    --danger: #b91c1c; --danger-hover: #991b1b; --danger-soft: #fdecec; --danger-contrast: #ffffff;
+    --overlay: rgba(10, 18, 16, 0.48);
+    --plate-bg: #0f1614; --plate-text: #f2f6f4; --plate-border: #2c3a35;
+    /* Refresh tokens (proposal) */
+    --shadow-card: 0 1px 2px rgba(14, 21, 19, .05), 0 1px 3px rgba(14, 21, 19, .04);
+    --shadow-card-hover: 0 6px 16px rgba(14, 21, 19, .09);
+    --shadow-pop: 0 16px 40px rgba(10, 18, 16, .18);
+    --tint-accent: rgba(15, 118, 110, .10);
+    --radius-sm: 6px; --radius: 10px; --radius-lg: 14px;
+  }
+  [data-theme="dark"] {
+    --bg: #0b1110; --surface: #111a18; --surface-2: #172320; --surface-3: #1d2d29;
+    --border: #22312d; --border-strong: #334742;
+    --text: #e7eeeb; --text-muted: #8ea39c;
+    --accent: #2dd4bf; --accent-hover: #5eead4; --accent-soft: #0d2b27; --accent-contrast: #04241f;
+    --accent-ring: rgba(45, 212, 191, 0.32);
+    --success: #4ade80; --success-soft: #0e2819;
+    --warn: #fbbf24; --warn-soft: #2a2110; --warn-border: #4a3a16;
+    --danger: #f87171; --danger-hover: #fca5a5; --danger-soft: #2b1515; --danger-contrast: #2a0808;
+    --overlay: rgba(0, 0, 0, 0.62);
+    --plate-bg: #1b2a26; --plate-text: #f2f6f4; --plate-border: #3b504a;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, .35);
+    --shadow-card-hover: 0 8px 20px rgba(0, 0, 0, .45);
+    --shadow-pop: 0 16px 40px rgba(0, 0, 0, .45);
+    --tint-accent: rgba(45, 212, 191, .12);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+    font-size: 14px; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font-family: inherit; }
+  .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-muted); }
+  .hidden { display: none !important; }
+  .ico { width: 16px; height: 16px; flex: none; }
+  .ico-sm { width: 14px; height: 14px; flex: none; }
+  .ico-lg { width: 20px; height: 20px; flex: none; }
+
+  /* Preview chrome */
+  .chrome { height: 52px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 16px; padding: 0 20px; position: sticky; top: 0; z-index: 60; }
+  .chrome-brand { display: flex; align-items: center; gap: 9px; font-weight: 600; letter-spacing: -.02em; }
+  .chrome-brand .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--accent); color: var(--accent-contrast); display: inline-flex; align-items: center; justify-content: center; }
+  .chrome-tag { font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px; }
+  .chrome-tabs { display: flex; gap: 4px; margin-left: 12px; }
+  .chrome-tab { height: 34px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+  .chrome-tab:hover { background: var(--surface-2); color: var(--text); }
+  .chrome-tab.active { background: var(--accent-soft); color: var(--accent); }
+  .chrome-spacer { flex: 1; }
+  .chrome-hint { font-size: 12px; color: var(--text-muted); }
+  .chrome .iconbtn { width: 36px; height: 36px; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+  body.shot .chrome { display: none; }
+  body.shot .screen { min-height: 100vh; }
+
+  /* Buttons / inputs */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 14px; border-radius: var(--radius); font-size: 13px; font-weight: 500; border: 1px solid transparent; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .08s ease; white-space: nowrap; }
+  .btn:active { transform: scale(.99); }
+  .btn:focus-visible, .input:focus-visible, .nav-item:focus-visible, .tab:focus-visible, .act:focus-visible, .iconbtn:focus-visible, .seg:focus-visible, .quick:focus-visible, .pcard:focus-within, .pcard:focus-visible, .chrome-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn-primary { background: var(--accent); color: var(--accent-contrast); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface); border-color: var(--border); color: var(--text); }
+  .btn-secondary:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .btn-ghost { background: transparent; color: var(--text-muted); }
+  .btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+  .btn-danger { background: var(--danger); color: var(--danger-contrast); }
+  .btn-danger:hover { background: var(--danger-hover); }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .btn-sm { height: 34px; padding: 0 10px; font-size: 12.5px; border-radius: 9px; }
+  .btn-lg { height: 44px; font-size: 14px; }
+  .iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); cursor: pointer; transition: background .15s ease, color .15s ease; }
+  .iconbtn:hover { background: var(--surface-2); color: var(--text); }
+  .act { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background .15s ease, color .15s ease; }
+  .act:hover { background: var(--surface-2); color: var(--text); }
+  .act-danger { color: var(--danger); }
+  .act-danger:hover { background: var(--danger-soft); color: var(--danger); }
+  .act[disabled] { opacity: .4; cursor: not-allowed; }
+  .input { width: 100%; height: 40px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); padding: 0 12px; font-size: 14px; transition: border-color .15s ease, box-shadow .15s ease; }
+  .input::placeholder { color: var(--text-muted); }
+  .input:hover { border-color: var(--border-strong); }
+  .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+  textarea.input { height: auto; padding: 9px 12px; resize: none; line-height: 1.4; }
+  .input-wrap { position: relative; }
+  .input-wrap .lead-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+  .input-wrap .with-lead { padding-left: 36px; }
+  .input-wrap .trail-icon { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .input-wrap .trail-icon:hover { background: var(--surface-2); color: var(--text); }
+  .label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  .helper { font-size: 12px; color: var(--text-muted); }
+  select.input { appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235b6b65' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+
+  /* Card / badge */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .badge-success { background: var(--success-soft); color: var(--success); }
+  .badge-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); }
+  .badge-danger { background: var(--danger-soft); color: var(--danger); }
+  .badge-info { background: var(--accent-soft); color: var(--accent); }
+  .badge-muted { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+  .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+
+  /* App shell */
+  .app-shell { display: flex; height: calc(100vh - 52px); background: var(--bg); }
+  body.shot .app-shell { height: 100vh; }
+  .sidebar { width: 236px; flex: none; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .sidebar-head { height: 56px; display: flex; align-items: center; gap: 9px; padding: 0 16px; }
+  .sidebar-head .mark { width: 32px; height: 32px; border-radius: 10px; background: var(--accent); color: var(--accent-contrast); display: inline-flex; align-items: center; justify-content: center; }
+  .sidebar-head .name { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+  .sidebar-nav { flex: 1; overflow-y: auto; padding: 8px 10px 12px; }
+  .nav-label { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding: 10px 10px 6px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: var(--radius); color: var(--text-muted); font-size: 13.5px; font-weight: 500; cursor: pointer; border: 0; background: transparent; width: 100%; text-align: left; transition: background .12s ease, color .12s ease; }
+  .nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .sidebar-foot { border-top: 1px solid var(--border); padding: 8px; }
+  .user-menu { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 8px; border-radius: 10px; border: 0; background: transparent; cursor: pointer; text-align: left; color: var(--text); transition: background .12s ease; }
+  .user-menu:hover { background: var(--surface-2); }
+  .avatar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 700; flex: none; }
+  .avatar-sm { width: 26px; height: 26px; font-size: 10.5px; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar { height: 56px; flex: none; border-bottom: 1px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px; }
+  .crumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
+  .crumb strong { color: var(--text); font-weight: 600; }
+  .page { flex: 1; overflow-y: auto; padding: 24px; }
+  .page-inner { max-width: 1320px; margin: 0 auto; }
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .page-head h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 650; letter-spacing: -.02em; }
+  .page-head p { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+
+  /* KPI */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .kpi { padding: 20px; display: flex; flex-direction: column; gap: 0; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+  .kpi:hover { border-color: var(--border-strong); box-shadow: var(--shadow-card-hover); }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .kpi-label { font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
+  .kpi-chip { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; background: var(--surface-2); color: var(--text-muted); flex: none; }
+  .kpi-chip.accent { background: var(--accent-soft); color: var(--accent); }
+  .kpi-chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .kpi-value { margin: 14px 0 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .kpi-hint { margin: 6px 0 0; font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+  .kpi-hint .dot { color: var(--accent); }
+  .kpi-hint.warn .dot { color: var(--warn); }
+  .kpi-value.warn { color: var(--text); }
+
+  .grid-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 20px; }
+  .card-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+
+  .table { width: 100%; border-collapse: collapse; }
+  .table th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); padding: 10px 20px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--surface); }
+  .table td { padding: 12px 20px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 13.5px; }
+  .table tr:last-child td { border-bottom: 0; }
+  .table tbody tr { transition: background .12s ease; }
+  .table tbody tr:hover { background: var(--surface-2); }
+  .table .right { text-align: right; }
+  .plate { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--plate-bg); color: var(--plate-text); border: 1px solid var(--plate-border); font-size: 11.5px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
+  .stock-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 20px; border-bottom: 1px solid var(--border); }
+  .stock-row:last-of-type { border-bottom: 0; }
+  .stock-row .nm { font-size: 13.5px; font-weight: 500; }
+  .stock-row .sub { font-size: 11.5px; color: var(--text-muted); margin-top: 1px; }
+  .stock-foot { padding: 12px 20px 16px; border-top: 1px solid var(--border); }
+
+  /* Login */
+  .login-screen { min-height: calc(100vh - 52px); display: flex; align-items: center; justify-content: center; padding: 32px 24px; }
+  body.shot .login-screen { min-height: 100vh; }
+  .login-grid { width: 100%; max-width: 1080px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
+  .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: 40px; display: flex; flex-direction: column; justify-content: center; }
+  .login-aside { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 32px 40px; display: flex; flex-direction: column; justify-content: center; }
+  .login-logo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 32px; }
+  .login-logo .mark { width: 36px; height: 36px; border-radius: 11px; background: var(--accent); color: var(--accent-contrast); display: inline-flex; align-items: center; justify-content: center; }
+  .login-hero { width: 100%; max-width: 420px; height: auto; margin: 0 auto 20px; display: block; }
+  .feature-list { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 16px; }
+  .feature-list li { display: flex; align-items: flex-start; gap: 12px; font-size: 13.5px; }
+  .feature-icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); flex: none; }
+  .feature-list .ft { display: block; font-weight: 500; }
+  .feature-list .fs { display: block; font-size: 12.5px; color: var(--text-muted); }
+
+  /* POS */
+  .pos-page { padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; height: 100%; overflow: hidden; }
+  .pos-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none; }
+  .pos-head h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.02em; }
+  .pos-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-muted); }
+  .pos-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; }
+  .catalog-col { min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  .catalog-tools { flex: none; display: flex; align-items: center; gap: 10px; }
+  .catalog-tools .input-wrap { flex: 1; max-width: 420px; }
+  .tabbar { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border); gap: 2px; }
+  .tab { height: 32px; padding: 0 12px; border-radius: 8px; border: 0; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: background .12s ease, color .12s ease; }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+  .count { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); }
+  .tab.active .count { background: var(--accent-soft); color: var(--accent); }
+  .catalog-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 2px; }
+  .product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .pcard { display: flex; flex-direction: column; min-height: 132px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease, background .15s ease; cursor: pointer; }
+  .pcard:hover { border-color: var(--accent); box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
+  .pcard:active { transform: scale(.995); }
+  .pcard.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), var(--shadow-card); }
+  .pcard.out { cursor: not-allowed; background: var(--surface); }
+  .pcard.out .pname, .pcard.out .price { color: var(--text-muted); }
+  .pcard.out .add-btn { background: var(--surface-2); color: var(--text-muted); }
+  .pcard.out:hover { border-color: var(--border); box-shadow: var(--shadow-card); transform: none; }
+  .pcard-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+  .ptype { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+  .ptype.service { color: var(--accent); }
+  .pname { margin: 8px 0 0; font-size: 13.5px; font-weight: 600; line-height: 1.35; flex: 1; }
+  .pfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+  .price { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .add-btn { width: 36px; height: 36px; border-radius: 10px; border: 0; background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s ease, color .15s ease; flex: none; }
+  .add-btn:hover { background: var(--accent); color: var(--accent-contrast); }
+  .add-btn[disabled] { opacity: .45; cursor: not-allowed; background: var(--surface-2); color: var(--text-muted); }
+  .stepper { display: inline-flex; align-items: center; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); overflow: hidden; }
+  .stepper button { width: 30px; height: 36px; border: 0; background: transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .stepper button:hover { background: var(--surface-2); color: var(--text); }
+  .stepper button[disabled] { opacity: .35; cursor: not-allowed; }
+  .stepper span { min-width: 26px; text-align: center; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .pos-panel { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .pos-panel-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .pos-panel-head .title { display: flex; align-items: center; gap: 8px; }
+  .pos-panel-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .pos-panel-body { flex: 1; min-height: 0; overflow-y: auto; }
+  .pos-panel-foot { flex: none; border-top: 1px solid var(--border); padding: 12px 16px 14px; background: var(--surface); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+  .pos-block { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .pos-block-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+  .pos-field { display: grid; gap: 4px; margin-top: 8px; }
+  .pos-field:first-of-type { margin-top: 0; }
+  .pos-field label { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+  .cart-lines { padding: 12px 16px; display: grid; gap: 10px; }
+  .cart-line { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); transition: border-color .15s ease; }
+  .cart-line:hover { border-color: var(--border-strong); }
+  .cart-line-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .cart-line .nm { font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .cart-line .sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+  .cart-line .amt { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cart-line-bot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .cart-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 26px 16px 30px; }
+  .cart-empty > svg.ill { width: 112px; height: auto; display: block; }
+  .cart-empty p { margin: 10px 0 0; font-size: 13px; font-weight: 500; }
+  .cart-empty span { margin-top: 3px; font-size: 12px; color: var(--text-muted); max-width: 250px; }
+  .tot-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--text-muted); }
+  .tot-row strong { font-size: 13px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .tot-grand { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; margin-top: 8px; border-top: 1px solid var(--border); }
+  .tot-grand span { font-size: 13px; font-weight: 600; }
+  .tot-grand strong { font-size: 22px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .segbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 3px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border); }
+  .seg { height: 38px; border-radius: 8px; border: 0; background: transparent; color: var(--text-muted); font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .seg:hover { color: var(--text); }
+  .seg.active { background: var(--surface); color: var(--accent); box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
+  .quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .quick { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; transition: border-color .12s ease, color .12s ease, background .12s ease; }
+  .quick:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .change-box { margin-top: 10px; border-radius: 10px; background: var(--accent-soft); padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .change-box .lbl { font-size: 12px; font-weight: 600; color: var(--accent); }
+  .change-box .val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: var(--accent); }
+  .change-box.err { background: var(--danger-soft); }
+  .change-box.err .lbl, .change-box.err .val { color: var(--danger); }
+  .summary-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+  .summary-box .who { font-size: 12.5px; font-weight: 600; }
+  .summary-box .meta { font-size: 11.5px; color: var(--text-muted); margin-top: 1px; }
+  .summary-box .amt { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* Empty states */
+  .empty-screen { padding: 32px 24px 40px; }
+  .empty-wrap { max-width: 1200px; margin: 0 auto; }
+  .empty-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+  .empty-head h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
+  .empty-head p { margin: 5px 0 0; font-size: 13px; color: var(--text-muted); max-width: 640px; }
+  .empty-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .empty-card { padding: 26px 20px 22px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .empty-card > svg.ill { height: 84px; width: auto; display: block; }
+  .empty-card h2 { margin: 12px 0 0; font-size: 14px; font-weight: 600; }
+  .empty-card p { margin: 4px 0 0; font-size: 12.5px; color: var(--text-muted); max-width: 280px; }
+  .empty-card .cta { margin-top: 14px; }
+  .empty-meta { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .empty-meta code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10.5px; color: var(--text-muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
+  .spec-card { margin-top: 16px; padding: 20px; }
+  .spec-card h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+  .spec-row { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; }
+  .spec-item { text-align: center; }
+  .spec-item > svg.ill { display: block; margin: 0 auto 8px; height: auto; }
+  .spec-item span { font-size: 11px; color: var(--text-muted); font-family: "JetBrains Mono", ui-monospace, monospace; }
+  .size-96 { width: 96px; } .size-112 { width: 112px; } .size-120 { width: 120px; }
+  .mini-ill { height: 72px; width: auto; display: block; margin: 0 auto; }
+  .spec-note { margin: 14px 0 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.6; }
+  .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+  .mini-card { padding: 16px; }
+  .mini-card h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+
+  /* Tokens / spec screen */
+  .spec-screen { padding: 32px 24px 48px; }
+  .spec-wrap { max-width: 1200px; margin: 0 auto; display: grid; gap: 16px; }
+  .tok-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .tok-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .tok-table td { padding: 9px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .tok-table tr:last-child td { border-bottom: 0; }
+  .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--border); vertical-align: -2px; margin-right: 6px; }
+  .state-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0 20px 20px; }
+  .state-demo { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--surface); box-shadow: var(--shadow-card); }
+  .state-demo .cap { margin-top: 10px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+
+  .toast { position: fixed; right: 24px; bottom: 24px; z-index: 90; display: none; align-items: center; gap: 9px; padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-pop); font-size: 13px; font-weight: 500; }
+  .toast.show { display: flex; }
+  .toast .ok { width: 22px; height: 22px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; }
+
+  @media (max-width: 1100px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pos-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+    .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="chrome">
+  <div class="chrome-brand">
+    <span class="mark" aria-hidden="true"><i data-lucide="wrench" class="ico"></i></span>
+    AutoPOS
+    <span class="chrome-tag">Visual Refresh · CP1 Mini</span>
+  </div>
+  <nav class="chrome-tabs" aria-label="Pilih layar preview">
+    <button type="button" class="chrome-tab" data-screen="login"><i data-lucide="log-in" class="ico-sm"></i>Login</button>
+    <button type="button" class="chrome-tab active" data-screen="dashboard"><i data-lucide="layout-dashboard" class="ico-sm"></i>Dashboard</button>
+    <button type="button" class="chrome-tab" data-screen="pos"><i data-lucide="shopping-cart" class="ico-sm"></i>POS</button>
+    <button type="button" class="chrome-tab" data-screen="empty"><i data-lucide="package" class="ico-sm"></i>Empty State</button>
+    <button type="button" class="chrome-tab" data-screen="spec"><i data-lucide="palette" class="ico-sm"></i>Token &amp; State</button>
+  </nav>
+  <span class="chrome-spacer"></span>
+  <span class="chrome-hint">Toggle tema &amp; coba interaksi POS 2 langkah</span>
+  <button type="button" class="iconbtn" id="theme-toggle" aria-label="Ganti mode terang atau gelap"><i data-lucide="moon" class="ico"></i></button>
+</header>
+
+<!-- ============ LOGIN ============ -->
+<section class="screen" data-screen-id="login" aria-label="Login Web">
+  <div class="login-screen">
+    <div class="login-grid">
+      <div class="login-card">
+        <div class="login-logo">
+          <div class="flex items-center gap-2.5" style="display:flex;align-items:center;gap:10px">
+            <span class="mark" aria-hidden="true"><i data-lucide="wrench" class="ico-lg"></i></span>
+            <span style="font-size:20px;font-weight:600;letter-spacing:-.02em">AutoPOS</span>
+          </div>
+          <button type="button" class="iconbtn" aria-label="Ganti mode terang atau gelap" data-theme-toggle><i data-lucide="moon" class="ico"></i></button>
+        </div>
+        <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.02em">Masuk ke Back-Office</h1>
+        <p class="muted" style="margin:6px 0 0;font-size:13.5px">Kelola pelanggan, katalog, stok, transaksi, dan laporan bengkel.</p>
+        <form style="margin-top:26px;display:grid;gap:16px" id="login-form">
+          <div>
+            <label class="label" for="login-user">Username</label>
+            <input class="input" id="login-user" type="text" value="andi.owner" autocomplete="username">
+          </div>
+          <div>
+            <label class="label" for="login-pass">Kata Sandi</label>
+            <div class="input-wrap">
+              <input class="input" id="login-pass" type="password" value="owner2026" autocomplete="current-password" style="padding-right:44px">
+              <button type="button" class="trail-icon" aria-label="Tampilkan kata sandi"><i data-lucide="eye" class="ico"></i></button>
+            </div>
+          </div>
+          <p class="helper" style="margin:-4px 0 0">Lupa kata sandi? Hubungi Owner/Admin bengkel.</p>
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%"><i data-lucide="log-in" class="ico"></i>Masuk</button>
+        </form>
+        <p class="helper" style="margin:22px 0 0">Akses dibatasi berdasarkan peran. Kasir dapat mengakses Pelanggan &amp; Kendaraan serta Riwayat Transaksi; Owner/Admin mengelola seluruh Back-Office dan pengguna.</p>
+      </div>
+
+      <div class="login-aside">
+        <svg class="ill login-hero" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320" role="img" aria-labelledby="ill-t3 ill-d3" >
+  <title id="ill-t3">Operasional bengkel mobil AutoPOS</title>
+  <desc id="ill-d3">Ilustrasi mobil di bengkel dengan lemari peralatan dan kartu pemeriksaan, bergaya unDraw dan beraksen hijau AutoPOS.</desc>
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-accent-mid:var(--d-accent-mid);--ill-on-accent:var(--accent-contrast,var(--d-on-accent));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--ill-text:var(--text,var(--d-text));--ill-muted:var(--text-muted,var(--d-muted));--ill-tire:var(--d-tire);--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-accent-mid:#7cc4bb;--d-on-accent:#ffffff;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;--d-text:#0e1513;--d-muted:#5b6b65;--d-tire:#1f2d2a;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-accent-mid:#1f7a70;--d-on-accent:#04241f;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;--d-text:#e7eeeb;--d-muted:#8ea39c;--d-tire:#3a4d48;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .am{fill:var(--ill-accent-mid)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)} .tire{fill:var(--ill-tire)} .oa{fill:var(--ill-on-accent)}
+    .sa{stroke:var(--ill-accent)} .sb{stroke:var(--ill-border)} .s2s{stroke:var(--ill-surface-2)} .st{stroke:var(--ill-tire)}
+  </style>
+  <circle class="as" cx="304" cy="150" r="116" opacity=".85"/>
+  <circle class="s2" cx="86" cy="74" r="34"/>
+  <circle class="as" cx="442" cy="96" r="10"/>
+  <circle class="am" cx="34" cy="200" r="7" opacity=".6"/>
+  <circle class="as" cx="450" cy="236" r="14"/>
+
+  <rect class="s2" x="28" y="252" width="424" height="12" rx="6"/>
+
+  <g>
+    <rect class="s sb" x="42" y="150" width="66" height="102" rx="11" stroke-width="2.5"/>
+    <path class="sb" d="M42 186h66M42 218h66" fill="none" stroke-width="2.5"/>
+    <rect class="as" x="62" y="164" width="26" height="6" rx="3"/>
+    <rect class="as" x="62" y="196" width="26" height="6" rx="3"/>
+    <rect class="as" x="62" y="228" width="26" height="6" rx="3"/>
+  </g>
+
+  <g>
+    <ellipse class="bd" cx="250" cy="252" rx="160" ry="9" opacity=".55"/>
+    <path class="a" d="M100 214 L100 188 C100 176 108 170 120 168 L164 160 L192 126 C198 117 207 113 218 113 L280 113 C291 113 300 117 307 126 L334 160 L376 168 C390 171 398 181 398 194 L398 208 C398 216 392 220 384 220 L114 220 C106 220 100 218 100 214 Z"/>
+    <path class="s" d="M206 160 L225 129 C228 123 233 121 239 121 L276 121 C282 121 286 123 289 129 L308 160 Z"/>
+    <rect class="a" x="255" y="121" width="9" height="39"/>
+    <path class="s2s" d="M214 156 L230 128" fill="none" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+    <path class="st" d="M252 162 L252 214" fill="none" stroke-width="2.5" opacity=".35"/>
+    <rect class="s" x="268" y="176" width="24" height="6" rx="3" opacity=".9"/>
+    <rect class="s" x="380" y="178" width="16" height="12" rx="5"/>
+    <rect class="as" x="101" y="176" width="11" height="12" rx="4"/>
+    <circle class="s2" cx="152" cy="220" r="38"/>
+    <circle class="s2" cx="342" cy="220" r="38"/>
+    <circle class="tire" cx="152" cy="220" r="30"/>
+    <circle class="s" cx="152" cy="220" r="14"/>
+    <circle class="a" cx="152" cy="220" r="5"/>
+    <circle class="tire" cx="342" cy="220" r="30"/>
+    <circle class="s" cx="342" cy="220" r="14"/>
+    <circle class="a" cx="342" cy="220" r="5"/>
+  </g>
+
+  <g>
+    <circle class="s sb" cx="62" cy="104" r="28" stroke-width="2.5"/>
+    <g transform="translate(62 106) rotate(-38)">
+      <rect class="a" x="-4.5" y="0" width="9" height="31" rx="4.5"/>
+      <circle class="a" cx="0" cy="-4" r="9"/>
+      <circle class="s" cx="0" cy="-4" r="4"/>
+    </g>
+  </g>
+
+  <g>
+    <rect class="s sb" x="334" y="50" width="102" height="78" rx="14" stroke-width="2.5"/>
+    <rect class="as" x="350" y="66" width="46" height="8" rx="4"/>
+    <rect class="bd" x="350" y="82" width="30" height="6" rx="3"/>
+    <rect class="bd" x="350" y="98" width="54" height="6" rx="3"/>
+    <rect class="bd" x="350" y="110" width="38" height="6" rx="3"/>
+    <circle class="a" cx="416" cy="76" r="11"/>
+    <path class="oa" d="M411 76l4 4 7-8" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
+        <span class="badge badge-info" style="align-self:flex-start">AutoPOS Bengkel Mobil</span>
+        <h2 style="margin:14px 0 0;font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em">Satu tempat untuk operasional bengkel harian.</h2>
+        <ul class="feature-list">
+          <li>
+            <span class="feature-icon" aria-hidden="true"><i data-lucide="users" class="ico"></i></span>
+            <span><span class="ft">Pelanggan &amp; Kendaraan</span><span class="fs">Cari cepat lewat plat nomor, nama, atau no. HP dan lihat riwayat per kendaraan.</span></span>
+          </li>
+          <li>
+            <span class="feature-icon" aria-hidden="true"><i data-lucide="package" class="ico"></i></span>
+            <span><span class="ft">Katalog &amp; Stok</span><span class="fs">Jasa tanpa stok, sparepart dengan stok otomatis dan peringatan menipis.</span></span>
+          </li>
+          <li>
+            <span class="feature-icon" aria-hidden="true"><i data-lucide="chart-column" class="ico"></i></span>
+            <span><span class="ft">Laporan Sederhana</span><span class="fs">Penjualan harian dan estimasi laba kotor dari harga modal opsional.</span></span>
+          </li>
+        </ul>
+        <p class="helper" style="margin:22px 0 0">Butuh akun? Hubungi Owner/Admin bengkel Anda.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DASHBOARD ============ -->
+<section class="screen active" data-screen-id="dashboard" aria-label="Dashboard">
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navigasi samping Dashboard">
+      <div class="sidebar-head">
+        <span class="mark" aria-hidden="true"><i data-lucide="wrench" class="ico"></i></span>
+        <span class="name">AutoPOS</span>
+      </div>
+      <nav class="sidebar-nav" aria-label="Menu utama Dashboard">
+        <p class="nav-label">Operasional</p>
+        <button type="button" class="nav-item active"><i data-lucide="layout-dashboard" class="ico"></i>Dashboard</button>
+        <button type="button" class="nav-item"><i data-lucide="users" class="ico"></i>Pelanggan &amp; Kendaraan</button>
+        <button type="button" class="nav-item"><i data-lucide="package" class="ico"></i>Katalog</button>
+        <button type="button" class="nav-item"><i data-lucide="package-plus" class="ico"></i>Stok Masuk</button>
+        <button type="button" class="nav-item"><i data-lucide="receipt-text" class="ico"></i>Riwayat Transaksi</button>
+        <button type="button" class="nav-item"><i data-lucide="chart-column" class="ico"></i>Laporan</button>
+        <p class="nav-label">Admin</p>
+        <button type="button" class="nav-item"><i data-lucide="user-cog" class="ico"></i>Akun</button>
+        <button type="button" class="nav-item"><i data-lucide="settings" class="ico"></i>Pengaturan</button>
+      </nav>
+      <div class="sidebar-foot">
+        <button type="button" class="user-menu">
+          <span class="avatar" aria-hidden="true">AP</span>
+          <span style="min-width:0;flex:1">
+            <span style="display:block;font-size:13px;font-weight:600;line-height:1.3">Andi Pratama</span>
+            <span style="display:block;font-size:11.5px;color:var(--text-muted);line-height:1.3">@andi.owner</span>
+          </span>
+          <i data-lucide="chevrons-up-down" class="ico-sm muted"></i>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <nav class="crumb" aria-label="Breadcrumb Dashboard"><span>Back-Office</span><i data-lucide="chevron-right" class="ico-sm"></i><strong>Dashboard</strong></nav>
+        <button type="button" class="iconbtn" aria-label="Ganti mode terang atau gelap" data-theme-toggle><i data-lucide="moon" class="ico"></i></button>
+      </div>
+      <div class="page">
+        <div class="page-inner">
+          <div class="page-head">
+            <div>
+              <h1>Dashboard</h1>
+              <p>Ringkasan operasional Bengkel Maju Jaya · Rabu, 30 Desember 2026</p>
+            </div>
+            <button type="button" class="btn btn-primary"><i data-lucide="plus" class="ico"></i>Transaksi Baru</button>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi">
+              <div class="kpi-top">
+                <span class="kpi-label">Penjualan Hari Ini</span>
+                <span class="kpi-chip accent" aria-hidden="true"><i data-lucide="wallet" class="ico"></i></span>
+              </div>
+              <p class="kpi-value">Rp 3.490.000</p>
+              <p class="kpi-hint"><span class="dot"></span>14 transaksi lunas · sejak 00:00</p>
+            </div>
+            <div class="card kpi">
+              <div class="kpi-top">
+                <span class="kpi-label">Transaksi Selesai</span>
+                <span class="kpi-chip" aria-hidden="true"><i data-lucide="receipt-text" class="ico"></i></span>
+              </div>
+              <p class="kpi-value">14</p>
+              <p class="kpi-hint">Hanya transaksi berstatus lunas</p>
+            </div>
+            <div class="card kpi">
+              <div class="kpi-top">
+                <span class="kpi-label">Estimasi Laba Kotor</span>
+                <span class="kpi-chip" aria-hidden="true"><i data-lucide="trending-up" class="ico"></i></span>
+              </div>
+              <p class="kpi-value">Rp 1.240.000</p>
+              <p class="kpi-hint">Dari item yang memiliki harga modal</p>
+            </div>
+            <div class="card kpi">
+              <div class="kpi-top">
+                <span class="kpi-label">Sparepart Stok Menipis</span>
+                <span class="kpi-chip warn" aria-hidden="true"><i data-lucide="triangle-alert" class="ico"></i></span>
+              </div>
+              <p class="kpi-value">3</p>
+              <p class="kpi-hint warn"><span class="dot"></span>Stok sparepart ≤ batas minimum item</p>
+            </div>
+          </div>
+
+          <div class="grid-main">
+            <div class="card" style="overflow:hidden">
+              <div class="card-head">
+                <h2>Transaksi Terbaru</h2>
+                <button type="button" class="act">Lihat semua<i data-lucide="arrow-right" class="ico-sm"></i></button>
+              </div>
+              <div style="overflow-x:auto">
+                <table class="table">
+                  <thead>
+                    <tr><th>Nota</th><th>Pelanggan</th><th>Kendaraan</th><th>Metode</th><th class="right">Total</th><th>Status</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="mono" style="font-size:12px;color:var(--text-muted)">INV-20261230-014</td>
+                      <td style="font-weight:500">Budi Santoso</td>
+                      <td><span class="plate mono">B 1234 KJT</span></td>
+                      <td>Tunai</td>
+                      <td class="right num" style="font-weight:600">Rp 295.000</td>
+                      <td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                    </tr>
+                    <tr>
+                      <td class="mono" style="font-size:12px;color:var(--text-muted)">INV-20261230-013</td>
+                      <td style="font-weight:500">Siti Rahma</td>
+                      <td><span class="plate mono">D 8890 XYZ</span></td>
+                      <td>QRIS</td>
+                      <td class="right num" style="font-weight:600">Rp 420.000</td>
+                      <td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                    </tr>
+                    <tr>
+                      <td class="mono" style="font-size:12px;color:var(--text-muted)">INV-20261230-012</td>
+                      <td style="font-weight:500">Agus Pratama</td>
+                      <td><span class="plate mono">B 4521 FGH</span></td>
+                      <td>Tunai</td>
+                      <td class="right num" style="font-weight:600">Rp 1.245.000</td>
+                      <td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                    </tr>
+                    <tr>
+                      <td class="mono" style="font-size:12px;color:var(--text-muted)">INV-20261230-011</td>
+                      <td style="font-weight:500">Dewi Lestari</td>
+                      <td><span class="plate mono">B 7766 TYU</span></td>
+                      <td>Transfer</td>
+                      <td class="right num" style="font-weight:600">Rp 310.000</td>
+                      <td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                    </tr>
+                    <tr>
+                      <td class="mono" style="font-size:12px;color:var(--text-muted)">INV-20261230-010</td>
+                      <td style="font-weight:500">Rudi Hartono</td>
+                      <td><span class="plate mono">F 2109 KL</span></td>
+                      <td>Kartu</td>
+                      <td class="right num" style="font-weight:600">Rp 620.000</td>
+                      <td><span class="badge badge-success"><span class="dot"></span>Lunas</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card" style="overflow:hidden">
+              <div class="card-head">
+                <h2>Stok Menipis</h2>
+                <span class="badge badge-warn">3 item</span>
+              </div>
+              <div>
+                <div class="stock-row">
+                  <div><div class="nm">Kampas Rem Depan</div><div class="sub">Sparepart · Rp 145.000</div></div>
+                  <span class="badge badge-warn">Sisa 4</span>
+                </div>
+                <div class="stock-row">
+                  <div><div class="nm">Busi Iridium</div><div class="sub">Sparepart · Rp 85.000</div></div>
+                  <span class="badge badge-warn">Sisa 3</span>
+                </div>
+                <div class="stock-row">
+                  <div><div class="nm">Aki 12V 45Ah</div><div class="sub">Sparepart · Rp 620.000</div></div>
+                  <span class="badge badge-danger">Habis</span>
+                </div>
+              </div>
+              <div class="stock-foot">
+                <button type="button" class="btn btn-secondary" style="width:100%"><i data-lucide="package-plus" class="ico"></i>Catat Stok Masuk</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ POS ============ -->
+<section class="screen" data-screen-id="pos" aria-label="Kasir POS 2 langkah">
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navigasi samping POS">
+      <div class="sidebar-head">
+        <span class="mark" aria-hidden="true"><i data-lucide="wrench" class="ico"></i></span>
+        <span class="name">AutoPOS</span>
+      </div>
+      <nav class="sidebar-nav" aria-label="Menu utama POS">
+        <p class="nav-label">Operasional</p>
+        <button type="button" class="nav-item active"><i data-lucide="shopping-cart" class="ico"></i>Kasir (POS)</button>
+        <button type="button" class="nav-item"><i data-lucide="layout-dashboard" class="ico"></i>Dashboard</button>
+        <button type="button" class="nav-item"><i data-lucide="users" class="ico"></i>Pelanggan &amp; Kendaraan</button>
+        <button type="button" class="nav-item"><i data-lucide="package" class="ico"></i>Katalog</button>
+        <button type="button" class="nav-item"><i data-lucide="receipt-text" class="ico"></i>Riwayat Transaksi</button>
+      </nav>
+      <div class="sidebar-foot">
+        <button type="button" class="user-menu">
+          <span class="avatar" aria-hidden="true">RM</span>
+          <span style="min-width:0;flex:1">
+            <span style="display:block;font-size:13px;font-weight:600;line-height:1.3">Rina Marlina</span>
+            <span style="display:block;font-size:11.5px;color:var(--text-muted);line-height:1.3">@rina.kasir</span>
+          </span>
+          <i data-lucide="chevrons-up-down" class="ico-sm muted"></i>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <nav class="crumb" aria-label="Breadcrumb Kasir"><span>Back-Office</span><i data-lucide="chevron-right" class="ico-sm"></i><strong>Kasir (POS)</strong></nav>
+        <button type="button" class="iconbtn" aria-label="Ganti mode terang atau gelap" data-theme-toggle><i data-lucide="moon" class="ico"></i></button>
+      </div>
+      <div class="pos-page">
+        <div class="pos-head">
+          <div>
+            <h1>Kasir (POS)</h1>
+            <p>Bengkel Maju Jaya · Rabu, 30 Desember 2026 · Kasir: Rina Marlina</p>
+          </div>
+          <span class="badge badge-muted"><i data-lucide="banknote" class="ico-sm"></i>Shift Pagi</span>
+        </div>
+
+        <div class="pos-grid">
+          <div class="catalog-col">
+            <div class="catalog-tools">
+              <div class="input-wrap">
+                <i data-lucide="search" class="ico lead-icon" aria-hidden="true"></i>
+                <input class="input with-lead" id="pos-search" type="search" placeholder="Cari jasa atau sparepart…" aria-label="Cari jasa atau sparepart">
+              </div>
+              <div class="tabbar" role="tablist" aria-label="Filter jenis item">
+                <button type="button" class="tab active" role="tab" aria-selected="true" data-pos-filter="all">Semua<span class="count">9</span></button>
+                <button type="button" class="tab" role="tab" aria-selected="false" data-pos-filter="service">Jasa<span class="count">4</span></button>
+                <button type="button" class="tab" role="tab" aria-selected="false" data-pos-filter="part">Sparepart<span class="count">5</span></button>
+              </div>
+            </div>
+            <div class="catalog-scroll">
+              <div class="product-grid" id="pos-grid"></div>
+              <div class="helper" style="text-align:center;margin:12px 0 4px" id="pos-count">Menampilkan 9 dari 9 item</div>
+            </div>
+          </div>
+
+          <aside class="card pos-panel" aria-label="Panel transaksi">
+            <!-- Step 1: Keranjang -->
+            <div id="step-cart" style="display:flex;flex-direction:column;min-height:0;flex:1">
+              <div class="pos-panel-head">
+                <div class="title">
+                  <h2>Keranjang</h2>
+                  <span class="badge badge-muted" id="cart-count-badge">4 item</span>
+                </div>
+                <button type="button" class="act act-danger" id="cart-clear" aria-label="Kosongkan keranjang"><i data-lucide="trash-2" class="ico-sm"></i>Kosongkan</button>
+              </div>
+              <div class="pos-panel-body">
+                <div class="pos-block">
+                  <div class="pos-block-title">
+                    <span>Pelanggan &amp; Kendaraan</span>
+                    <button type="button" class="btn btn-secondary btn-sm"><i data-lucide="plus" class="ico-sm"></i>Pelanggan / Kendaraan</button>
+                  </div>
+                  <div class="pos-field">
+                    <label for="pos-customer">Pelanggan</label>
+                    <input class="input" id="pos-customer" type="text" value="Budi Santoso" style="height:36px;font-size:13px">
+                  </div>
+                  <div class="pos-field">
+                    <label for="pos-vehicle">Kendaraan (Plat Nomor)</label>
+                    <input class="input mono" id="pos-vehicle" type="text" value="B 1234 KJT" style="height:36px;font-size:13px">
+                  </div>
+                </div>
+                <div class="cart-lines" id="cart-lines"></div>
+                <div class="pos-block" style="border-bottom:0">
+                  <div class="pos-field">
+                    <label for="pos-odometer">KM Saat Servis <span class="muted" style="font-weight:400">(opsional)</span></label>
+                    <input class="input num" id="pos-odometer" type="text" placeholder="mis. 68400" style="height:36px;font-size:13px">
+                  </div>
+                  <div class="pos-field">
+                    <label for="pos-notes">Catatan Pengerjaan <span class="muted" style="font-weight:400">(opsional)</span></label>
+                    <textarea class="input" id="pos-notes" rows="2" placeholder="Mis. servis rutin 10.000 km…" style="font-size:13px"></textarea>
+                  </div>
+                </div>
+              </div>
+              <div class="pos-panel-foot">
+                <div class="tot-row"><span>Subtotal</span><strong id="cart-subtotal">Rp 295.000</strong></div>
+                <div class="tot-grand" style="border-top:0;padding-top:4px;margin-top:2px">
+                  <span>Total Tagihan</span><strong id="cart-total">Rp 295.000</strong>
+                </div>
+                <button type="button" class="btn btn-primary btn-lg" id="btn-next" style="width:100%;margin-top:10px">Lanjut Bayar<i data-lucide="arrow-right" class="ico"></i></button>
+              </div>
+            </div>
+
+            <!-- Step 2: Pembayaran -->
+            <div id="step-pay" class="hidden" style="display:flex;flex-direction:column;min-height:0;flex:1">
+              <div class="pos-panel-head">
+                <div class="title">
+                  <button type="button" class="act" id="btn-back" aria-label="Kembali ke keranjang"><i data-lucide="arrow-left" class="ico-sm"></i>Kembali</button>
+                  <h2>Pembayaran</h2>
+                  <span class="badge badge-muted" id="pay-count-badge">4 item</span>
+                </div>
+              </div>
+              <div class="pos-panel-body">
+                <div class="pos-block">
+                  <div class="summary-box">
+                    <div>
+                      <div class="who">Budi Santoso</div>
+                      <div class="meta"><span class="mono">B 1234 KJT</span> · Toyota Avanza 2019</div>
+                    </div>
+                    <div style="text-align:right">
+                      <div class="meta">Total Tagihan</div>
+                      <div class="amt" id="pay-total">Rp 295.000</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="pos-block">
+                  <div class="pos-field">
+                    <label for="pay-discount">Diskon <span class="muted" style="font-weight:400">(opsional)</span></label>
+                    <div class="input-wrap">
+                      <span class="lead" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-muted);pointer-events:none">Rp</span>
+                      <input class="input num" id="pay-discount" type="text" value="0" style="height:36px;font-size:13px;padding-left:34px">
+                    </div>
+                  </div>
+                  <div class="pos-field">
+                    <label for="pay-notes">Catatan Pengerjaan <span class="muted" style="font-weight:400">(opsional)</span></label>
+                    <textarea class="input" id="pay-notes" rows="2" placeholder="Mis. servis rutin 10.000 km…" style="font-size:13px"></textarea>
+                  </div>
+                </div>
+                <div class="pos-block">
+                  <div class="pos-block-title" style="margin-bottom:8px"><span>Metode Pembayaran</span></div>
+                  <div class="segbar" role="tablist" aria-label="Metode pembayaran">
+                    <button type="button" class="seg active" role="tab" aria-selected="true" data-pay="cash">Tunai</button>
+                    <button type="button" class="seg" role="tab" aria-selected="false" data-pay="qris">QRIS</button>
+                    <button type="button" class="seg" role="tab" aria-selected="false" data-pay="transfer">Transfer</button>
+                    <button type="button" class="seg" role="tab" aria-selected="false" data-pay="card">Kartu</button>
+                  </div>
+                </div>
+                <div class="pos-block" id="cash-panel">
+                  <div class="pos-field">
+                    <label for="cash-received">Uang Diterima</label>
+                    <div class="input-wrap">
+                      <span class="lead" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-muted);pointer-events:none">Rp</span>
+                      <input class="input num" id="cash-received" type="text" inputmode="numeric" value="300.000" style="height:38px;padding-left:34px;font-weight:600">
+                    </div>
+                    <div class="quick-row">
+                      <button type="button" class="quick" data-cash="295000">Uang Pas</button>
+                      <button type="button" class="quick" data-cash="300000">300.000</button>
+                      <button type="button" class="quick" data-cash="350000">350.000</button>
+                      <button type="button" class="quick" data-cash="400000">400.000</button>
+                    </div>
+                  </div>
+                  <div class="tot-row" style="margin-top:10px"><span>Pembulatan Tunai</span><strong id="pay-rounding">Rp 0</strong></div>
+                  <div class="tot-row" style="margin-top:6px"><span>Total Bayar Tunai</span><strong id="pay-cash-total">Rp 295.000</strong></div>
+                  <div class="change-box" id="change-box">
+                    <span class="lbl">Kembalian</span>
+                    <span class="val" id="change-val">Rp 5.000</span>
+                  </div>
+                </div>
+                <div class="pos-block hidden" id="ref-panel">
+                  <div class="pos-field">
+                    <label for="pay-ref" id="ref-label">Referensi Pembayaran <span class="muted" style="font-weight:400">(opsional)</span></label>
+                    <input class="input" id="pay-ref" type="text" placeholder="4 digit terakhir kartu / nomor referensi">
+                  </div>
+                </div>
+              </div>
+              <div class="pos-panel-foot">
+                <button type="button" class="btn btn-primary btn-lg" id="btn-pay" style="width:100%"><i data-lucide="check" class="ico"></i>Bayar &amp; Simpan</button>
+                <p class="helper" style="margin:8px 0 0;text-align:center">Nota dicetak setelah pembayaran tersimpan.</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ EMPTY STATES ============ -->
+<section class="screen" data-screen-id="empty" aria-label="Empty State dan Ilustrasi">
+  <div class="empty-screen">
+    <div class="empty-wrap">
+      <div class="empty-head">
+        <div>
+          <h1>Empty State &amp; Paket Ilustrasi Lokal</h1>
+          <p>Ilustrasi SVG gaya unDraw disimpan lokal di <span class="mono" style="font-size:12px">web/public/illustrations/</span>, di-tint ke aksen hijau AutoPOS, ukuran empty state 96–120 px (Rule o), aman untuk light &amp; dark mode.</p>
+        </div>
+        <span class="badge badge-info"><i data-lucide="palette" class="ico-sm"></i>4 aset SVG</span>
+      </div>
+
+      <div class="empty-grid">
+        <div class="card empty-card">
+          <svg class="ill empty-card-ill" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-labelledby="ill-t4 ill-d4" >
+  <title id="ill-t4">Belum ada data</title>
+  <desc id="ill-d4">Ilustrasi dokumen daftar kosong dengan kaca pembesar bergaya unDraw dan aksen hijau AutoPOS.</desc>
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)}
+    .sa{stroke:var(--ill-accent)} .sd{stroke:var(--ill-border)}
+  </style>
+  <ellipse class="s2" cx="120" cy="154" rx="78" ry="9"/>
+  <circle class="as" cx="42" cy="52" r="13"/>
+  <circle class="bd" cx="206" cy="74" r="6" opacity=".7"/>
+  <path class="sa" d="M194 40h14M201 33v14" fill="none" stroke-width="3.6" stroke-linecap="round" opacity=".7"/>
+
+  <rect class="s sd" x="60" y="28" width="112" height="122" rx="15" stroke-width="2.5"/>
+  <path class="as" d="M60 43 C60 34.7 66.7 28 75 28 H157 C165.3 28 172 34.7 172 43 V62 H60 Z"/>
+  <circle class="a" cx="80" cy="45" r="4"/>
+  <circle class="a" cx="96" cy="45" r="3" opacity=".45"/>
+  <circle class="a" cx="108" cy="45" r="3" opacity=".45"/>
+
+  <rect class="bd" x="78" y="78" width="56" height="8" rx="4"/>
+  <rect class="bd" x="78" y="96" width="38" height="8" rx="4"/>
+  <rect class="bd" x="78" y="114" width="48" height="8" rx="4"/>
+
+  <circle class="as sa" cx="162" cy="110" r="26" stroke-width="5"/>
+  <rect class="a" x="150" y="106" width="18" height="7" rx="3.5" opacity=".55"/>
+  <path class="sa" d="M181 129 L200 148" fill="none" stroke-width="8" stroke-linecap="round"/>
+</svg>
+          <h2>Belum ada pelanggan</h2>
+          <p>Pelanggan dan kendaraan yang Anda tambahkan akan tampil di sini.</p>
+          <div class="cta"><button type="button" class="btn btn-primary btn-sm"><i data-lucide="plus" class="ico-sm"></i>Tambah Pelanggan</button></div>
+          <div class="empty-meta"><code>empty-data.svg</code><code>width 112px</code></div>
+        </div>
+        <div class="card empty-card">
+          <svg class="ill empty-card-ill" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-labelledby="ill-t5 ill-d5" >
+  <title id="ill-t5">Keranjang kosong</title>
+  <desc id="ill-d5">Ilustrasi keranjang belanja kosong bergaya unDraw dengan aksen hijau AutoPOS.</desc>
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)}
+    .sa{stroke:var(--ill-accent)} .sas{stroke:var(--ill-accent-soft)} .s2s{stroke:var(--ill-surface-2)} .ss{stroke:var(--ill-surface)} .sd{stroke:var(--ill-border)}
+  </style>
+  <ellipse class="s2" cx="120" cy="150" rx="86" ry="9"/>
+  <circle class="as" cx="44" cy="62" r="12"/>
+  <circle class="bd" cx="204" cy="112" r="6" opacity=".7"/>
+  <circle class="as" cx="200" cy="30" r="16"/>
+  <path class="sa" d="M194 30h12M200 24v12" fill="none" stroke-width="3.6" stroke-linecap="round"/>
+
+  <path class="sa" d="M68 56 L58 34 Q55 28 48 28 L36 28" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <path class="s sa" d="M66 54 H178 L162 118 Q160 127 151 127 H93 Q84 127 82 118 Z" stroke-width="5" stroke-linejoin="round"/>
+  <path class="sd" d="M96 70 H150 Q156 70 155 77 L148 106 Q146 113 139 113 H107 Q100 113 98 106 L91 77 Q90 70 96 70 Z" fill="none" stroke-width="3" stroke-dasharray="7 7" stroke-linecap="round"/>
+  <path class="sa" d="M120 84v14M113 91h14" fill="none" stroke-width="3.6" stroke-linecap="round" opacity=".55"/>
+
+  <rect class="sa" x="98" y="124" width="6" height="10" rx="3"/>
+  <rect class="sa" x="142" y="124" width="6" height="10" rx="3"/>
+  <circle class="a" cx="101" cy="140" r="10"/>
+  <circle class="s" cx="101" cy="140" r="3.6"/>
+  <circle class="a" cx="145" cy="140" r="10"/>
+  <circle class="s" cx="145" cy="140" r="3.6"/>
+
+  <path class="sa" d="M38 102l6 3M36 114l7-1M42 90l5 4" fill="none" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+</svg>
+          <h2>Keranjang masih kosong</h2>
+          <p>Pilih jasa atau sparepart dari katalog untuk mulai transaksi.</p>
+          <div class="cta"><span class="badge badge-muted"><i data-lucide="shopping-cart" class="ico-sm"></i>Langkah 1 · Keranjang</span></div>
+          <div class="empty-meta"><code>empty-cart.svg</code><code>width 112px</code></div>
+        </div>
+        <div class="card empty-card">
+          <svg class="ill empty-card-ill" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-labelledby="ill-t6 ill-d6" >
+  <title id="ill-t6">Tidak punya akses</title>
+  <desc id="ill-d6">Ilustrasi kartu akses terkunci dengan lencana larangan bergaya unDraw dan aksen hijau AutoPOS.</desc>
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-on-accent:var(--accent-contrast,var(--d-on-accent));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--ill-danger:var(--danger,var(--d-danger));--ill-danger-soft:var(--danger-soft,var(--d-danger-soft));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-on-accent:#ffffff;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;--d-danger:#b91c1c;--d-danger-soft:#fdecec;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-on-accent:#04241f;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;--d-danger:#f87171;--d-danger-soft:#2b1515;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .oa{fill:var(--ill-on-accent)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)} .dgs{fill:var(--ill-danger-soft)}
+    .sa{stroke:var(--ill-accent)} .sd{stroke:var(--ill-border)} .sdg{stroke:var(--ill-danger)} .ss{stroke:var(--ill-surface)}
+  </style>
+  <ellipse class="s2" cx="120" cy="154" rx="76" ry="9"/>
+  <circle class="as" cx="44" cy="70" r="14"/>
+  <circle class="bd" cx="206" cy="104" r="6" opacity=".7"/>
+
+  <rect class="s sd" x="68" y="40" width="104" height="106" rx="15" stroke-width="2.5"/>
+  <rect class="bd" x="84" y="56" width="34" height="7" rx="3.5"/>
+  <rect class="bd" x="84" y="68" width="22" height="7" rx="3.5"/>
+
+  <path class="sa" d="M108 100 V88 A12 12 0 0 1 132 88 V100" fill="none" stroke-width="7" stroke-linecap="round"/>
+  <rect class="a" x="96" y="98" width="48" height="38" rx="10"/>
+  <circle class="oa" cx="120" cy="112" r="5"/>
+  <rect class="oa" x="117.4" y="114" width="5.2" height="12" rx="2.6"/>
+
+  <circle class="s" cx="172" cy="56" r="26"/>
+  <circle class="dgs" cx="172" cy="56" r="21"/>
+  <circle class="sdg" cx="172" cy="56" r="10.5" fill="none" stroke-width="3.6"/>
+  <path class="sdg" d="M164.5 48.5 L179.5 63.5" fill="none" stroke-width="3.6" stroke-linecap="round"/>
+
+  <path class="sa" d="M40 120l7 4M42 134l7-2" fill="none" stroke-width="3.2" stroke-linecap="round" opacity=".45"/>
+</svg>
+          <h2>Anda tidak memiliki akses</h2>
+          <p>Halaman ini hanya tersedia untuk Owner/Admin bengkel.</p>
+          <div class="cta"><button type="button" class="btn btn-secondary btn-sm">Kembali ke Beranda</button></div>
+          <div class="empty-meta"><code>no-access-error.svg</code><code>width 112px</code></div>
+        </div>
+      </div>
+
+      <div class="card spec-card">
+        <h3>Skala tampilan empty state (Rule o: 96–120 px)</h3>
+        <div class="spec-row">
+          <div class="spec-item"><svg class="ill size-96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-labelledby="ill-t7 ill-d7" >
+  <title id="ill-t7">Keranjang kosong</title>
+  <desc id="ill-d7">Ilustrasi keranjang belanja kosong bergaya unDraw dengan aksen hijau AutoPOS.</desc>
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)}
+    .sa{stroke:var(--ill-accent)} .sas{stroke:var(--ill-accent-soft)} .s2s{stroke:var(--ill-surface-2)} .ss{stroke:var(--ill-surface)} .sd{stroke:var(--ill-border)}
+  </style>
+  <ellipse class="s2" cx="120" cy="150" rx="86" ry="9"/>
+  <circle class="as" cx="44" cy="62" r="12"/>
+  <circle class="bd" cx="204" cy="112" r="6" opacity=".7"/>
+  <circle class="as" cx="200" cy="30" r="16"/>
+  <path class="sa" d="M194 30h12M200 24v12" fill="none" stroke-width="3.6" stroke-linecap="round"/>
+
+  <path class="sa" d="M68 56 L58 34 Q55 28 48 28 L36 28" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <path class="s sa" d="M66 54 H178 L162 118 Q160 127 151 127 H93 Q84 127 82 118 Z" stroke-width="5" stroke-linejoin="round"/>
+  <path class="sd" d="M96 70 H150 Q156 70 155 77 L148 106 Q146 113 139 113 H107 Q100 113 98 106 L91 77 Q90 70 96 70 Z" fill="none" stroke-width="3" stroke-dasharray="7 7" stroke-linecap="round"/>
+  <path class="sa" d="M120 84v14M113 91h14" fill="none" stroke-width="3.6" stroke-linecap="round" opacity=".55"/>
+
+  <rect class="sa" x="98" y="124" width="6" height="10" rx="3"/>
+  <rect class="sa" x="142" y="124" width="6" height="10" rx="3"/>
+  <circle class="a" cx="101" cy="140" r="10"/>
+  <circle class="s" cx="101" cy="140" r="3.6"/>
+  <circle class="a" cx="145" cy="140" r="10"/>
+  <circle class="s" cx="145" cy="140" r="3.6"/>
+
+  <path class="sa" d="M38 102l6 3M36 114l7-1M42 90l5 4" fill="none" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+</svg><span>96 px · kompak</span></div>
+          <div class="spec-item"><svg class="ill size-112" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-labelledby="ill-t8 ill-d8" >
+  <title id="ill-t8">Belum ada data</title>
+  <desc id="ill-d8">Ilustrasi dokumen daftar kosong dengan kaca pembesar bergaya unDraw dan aksen hijau AutoPOS.</desc>
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)}
+    .sa{stroke:var(--ill-accent)} .sd{stroke:var(--ill-border)}
+  </style>
+  <ellipse class="s2" cx="120" cy="154" rx="78" ry="9"/>
+  <circle class="as" cx="42" cy="52" r="13"/>
+  <circle class="bd" cx="206" cy="74" r="6" opacity=".7"/>
+  <path class="sa" d="M194 40h14M201 33v14" fill="none" stroke-width="3.6" stroke-linecap="round" opacity=".7"/>
+
+  <rect class="s sd" x="60" y="28" width="112" height="122" rx="15" stroke-width="2.5"/>
+  <path class="as" d="M60 43 C60 34.7 66.7 28 75 28 H157 C165.3 28 172 34.7 172 43 V62 H60 Z"/>
+  <circle class="a" cx="80" cy="45" r="4"/>
+  <circle class="a" cx="96" cy="45" r="3" opacity=".45"/>
+  <circle class="a" cx="108" cy="45" r="3" opacity=".45"/>
+
+  <rect class="bd" x="78" y="78" width="56" height="8" rx="4"/>
+  <rect class="bd" x="78" y="96" width="38" height="8" rx="4"/>
+  <rect class="bd" x="78" y="114" width="48" height="8" rx="4"/>
+
+  <circle class="as sa" cx="162" cy="110" r="26" stroke-width="5"/>
+  <rect class="a" x="150" y="106" width="18" height="7" rx="3.5" opacity=".55"/>
+  <path class="sa" d="M181 129 L200 148" fill="none" stroke-width="8" stroke-linecap="round"/>
+</svg><span>112 px · default</span></div>
+          <div class="spec-item"><svg class="ill size-120" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-labelledby="ill-t9 ill-d9" >
+  <title id="ill-t9">Tidak punya akses</title>
+  <desc id="ill-d9">Ilustrasi kartu akses terkunci dengan lencana larangan bergaya unDraw dan aksen hijau AutoPOS.</desc>
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-on-accent:var(--accent-contrast,var(--d-on-accent));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--ill-danger:var(--danger,var(--d-danger));--ill-danger-soft:var(--danger-soft,var(--d-danger-soft));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-on-accent:#ffffff;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;--d-danger:#b91c1c;--d-danger-soft:#fdecec;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-on-accent:#04241f;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;--d-danger:#f87171;--d-danger-soft:#2b1515;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .oa{fill:var(--ill-on-accent)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)} .dgs{fill:var(--ill-danger-soft)}
+    .sa{stroke:var(--ill-accent)} .sd{stroke:var(--ill-border)} .sdg{stroke:var(--ill-danger)} .ss{stroke:var(--ill-surface)}
+  </style>
+  <ellipse class="s2" cx="120" cy="154" rx="76" ry="9"/>
+  <circle class="as" cx="44" cy="70" r="14"/>
+  <circle class="bd" cx="206" cy="104" r="6" opacity=".7"/>
+
+  <rect class="s sd" x="68" y="40" width="104" height="106" rx="15" stroke-width="2.5"/>
+  <rect class="bd" x="84" y="56" width="34" height="7" rx="3.5"/>
+  <rect class="bd" x="84" y="68" width="22" height="7" rx="3.5"/>
+
+  <path class="sa" d="M108 100 V88 A12 12 0 0 1 132 88 V100" fill="none" stroke-width="7" stroke-linecap="round"/>
+  <rect class="a" x="96" y="98" width="48" height="38" rx="10"/>
+  <circle class="oa" cx="120" cy="112" r="5"/>
+  <rect class="oa" x="117.4" y="114" width="5.2" height="12" rx="2.6"/>
+
+  <circle class="s" cx="172" cy="56" r="26"/>
+  <circle class="dgs" cx="172" cy="56" r="21"/>
+  <circle class="sdg" cx="172" cy="56" r="10.5" fill="none" stroke-width="3.6"/>
+  <path class="sdg" d="M164.5 48.5 L179.5 63.5" fill="none" stroke-width="3.6" stroke-linecap="round"/>
+
+  <path class="sa" d="M40 120l7 4M42 134l7-2" fill="none" stroke-width="3.2" stroke-linecap="round" opacity=".45"/>
+</svg><span>120 px · halaman penuh</span></div>
+        </div>
+        <p class="spec-note">Hero Login memakai <code class="mono" style="font-size:11px">login-workshop.svg</code> (rasio 3:2, lebar maks. 420 px) di bagian atas panel kanan. Semua ilustrasi dekoratif memakai <code class="mono" style="font-size:11px">aria-hidden</code>; saat dipakai sebagai <code class="mono" style="font-size:11px">&lt;img&gt;</code>, sediakan teks alternatif yang bermakna. Token warna di dalam SVG: <code class="mono" style="font-size:11px">--accent</code>, <code class="mono" style="font-size:11px">--accent-soft</code>, <code class="mono" style="font-size:11px">--surface</code>, <code class="mono" style="font-size:11px">--border</code>, <code class="mono" style="font-size:11px">--text-muted</code> — otomatis mengikuti tema aplikasi saat inline, dan beralih ke palet gelap via <code class="mono" style="font-size:11px">prefers-color-scheme</code> saat dimuat sebagai <code class="mono" style="font-size:11px">&lt;img&gt;</code>.</p>
+      </div>
+
+      <div class="mini-grid">
+        <div class="card mini-card">
+          <h3>Hasil pencarian kosong (compact)</h3>
+          <div style="border:1px dashed var(--border-strong);border-radius:12px;background:var(--surface-2);padding:18px;text-align:center">
+            <svg class="ill mini-ill" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" aria-hidden="true" focusable="false" >
+  <style>
+    .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;}
+    @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;}}
+    .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)}
+    .sa{stroke:var(--ill-accent)} .sd{stroke:var(--ill-border)}
+  </style>
+  <ellipse class="s2" cx="120" cy="154" rx="78" ry="9"/>
+  <circle class="as" cx="42" cy="52" r="13"/>
+  <circle class="bd" cx="206" cy="74" r="6" opacity=".7"/>
+  <path class="sa" d="M194 40h14M201 33v14" fill="none" stroke-width="3.6" stroke-linecap="round" opacity=".7"/>
+
+  <rect class="s sd" x="60" y="28" width="112" height="122" rx="15" stroke-width="2.5"/>
+  <path class="as" d="M60 43 C60 34.7 66.7 28 75 28 H157 C165.3 28 172 34.7 172 43 V62 H60 Z"/>
+  <circle class="a" cx="80" cy="45" r="4"/>
+  <circle class="a" cx="96" cy="45" r="3" opacity=".45"/>
+  <circle class="a" cx="108" cy="45" r="3" opacity=".45"/>
+
+  <rect class="bd" x="78" y="78" width="56" height="8" rx="4"/>
+  <rect class="bd" x="78" y="96" width="38" height="8" rx="4"/>
+  <rect class="bd" x="78" y="114" width="48" height="8" rx="4"/>
+
+  <circle class="as sa" cx="162" cy="110" r="26" stroke-width="5"/>
+  <rect class="a" x="150" y="106" width="18" height="7" rx="3.5" opacity=".55"/>
+  <path class="sa" d="M181 129 L200 148" fill="none" stroke-width="8" stroke-linecap="round"/>
+</svg>
+            <p style="margin:8px 0 0;font-size:13px;font-weight:500">Tidak ada item yang cocok</p>
+            <p class="muted" style="margin:2px 0 0;font-size:12px">Coba kata kunci lain atau reset filter.</p>
+          </div>
+        </div>
+        <div class="card mini-card">
+          <h3>Badge &amp; status stok</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:4px">
+            <span class="badge badge-success"><span class="dot"></span>Lunas</span>
+            <span class="badge badge-danger"><span class="dot"></span>Void</span>
+            <span class="badge badge-warn">Stok Menipis · 4</span>
+            <span class="badge badge-danger">Stok Habis</span>
+            <span class="badge badge-info">Jasa</span>
+            <span class="badge badge-muted">Sparepart</span>
+          </div>
+          <p class="spec-note" style="margin-top:12px">Pill 22 px, teks 11.5 px SemiBold, latar soft + teks semantik; status tidak hanya bergantung warna.</p>
+        </div>
+        <div class="card mini-card">
+          <h3>Kedalaman surface</h3>
+          <div style="display:grid;gap:8px;padding-top:2px">
+            <div style="height:34px;border-radius:10px;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;padding:0 10px;font-size:11.5px" class="muted">--bg · canvas</div>
+            <div style="height:34px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);display:flex;align-items:center;padding:0 10px;font-size:11.5px" class="muted">--surface-2 · aside / hover</div>
+            <div style="height:34px;border-radius:10px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-card);display:flex;align-items:center;padding:0 10px;font-size:11.5px">--surface · card + shadow-card</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SPEC / TOKENS ============ -->
+<section class="screen" data-screen-id="spec" aria-label="Token dan State">
+  <div class="spec-screen">
+    <div class="spec-wrap">
+      <div class="empty-head" style="margin-bottom:0">
+        <div>
+          <h1>Visual Refresh — Token &amp; State</h1>
+          <p>Perubahan bertahap di atas token AutoPOS yang sudah ada. Tidak ada warna atau layout flagship Posafecto yang disalin; tetap hijau AutoPOS, tenang, dan fokus operasional.</p>
+        </div>
+      </div>
+
+      <div class="card" style="overflow:hidden">
+        <div class="card-head"><h2>Tambahan Token (proposal)</h2><span class="badge badge-info">globals.css</span></div>
+        <div style="overflow-x:auto">
+          <table class="tok-table">
+            <thead><tr><th scope="col">Token</th><th scope="col">Light</th><th scope="col">Dark</th><th scope="col">Pemakaian</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">--shadow-card</td><td class="mono">0 1px 2px rgba(14,21,19,.05), 0 1px 3px rgba(14,21,19,.04)</td><td class="mono">0 1px 2px rgba(0,0,0,.35)</td><td>Semua card, KPI, panel POS</td></tr>
+              <tr><td class="mono">--shadow-card-hover</td><td class="mono">0 6px 16px rgba(14,21,19,.09)</td><td class="mono">0 8px 20px rgba(0,0,0,.45)</td><td>Hover card KPI &amp; card produk POS</td></tr>
+              <tr><td class="mono">--shadow-pop</td><td class="mono">0 16px 40px rgba(10,18,16,.18)</td><td class="mono">0 16px 40px rgba(0,0,0,.45)</td><td>Dialog, dropdown, toast</td></tr>
+              <tr><td class="mono">--tint-accent</td><td class="mono">rgba(15,118,110,.10)</td><td class="mono">rgba(45,212,191,.12)</td><td>Card POS terpilih di keranjang</td></tr>
+              <tr><td>--accent, --accent-soft, --border, --surface*</td><td colspan="2" class="muted">Tidak berubah dari DESIGN.md §3</td><td>Semua komponen</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="overflow:hidden">
+        <div class="card-head"><h2>Card Produk POS — State</h2><span class="badge badge-muted">hover · active · selected · disabled</span></div>
+        <div class="state-grid">
+          <div>
+            <div class="state-demo pcard" style="cursor:default">
+              <div class="pcard-top"><span class="ptype service">Jasa</span></div>
+              <p class="pname">Ganti Oli Mesin</p>
+              <div class="pfoot"><span class="price">Rp 75.000</span><button type="button" class="add-btn" tabindex="-1" aria-hidden="true"><i data-lucide="plus" class="ico"></i></button></div>
+            </div>
+            <p class="cap">Default</p>
+          </div>
+          <div>
+            <div class="state-demo pcard" style="cursor:default;border-color:var(--accent);box-shadow:var(--shadow-card-hover);transform:translateY(-1px)">
+              <div class="pcard-top"><span class="ptype service">Jasa</span></div>
+              <p class="pname">Ganti Oli Mesin</p>
+              <div class="pfoot"><span class="price">Rp 75.000</span><button type="button" class="add-btn" tabindex="-1" aria-hidden="true" style="background:var(--accent);color:var(--accent-contrast)"><i data-lucide="plus" class="ico"></i></button></div>
+            </div>
+            <p class="cap">Hover</p>
+          </div>
+          <div>
+            <div class="state-demo pcard selected" style="cursor:default">
+              <div class="pcard-top"><span class="ptype service">Jasa</span></div>
+              <p class="pname">Ganti Oli Mesin</p>
+              <div class="pfoot"><span class="price">Rp 75.000</span><span class="stepper"><button type="button" tabindex="-1" aria-hidden="true"><i data-lucide="minus" class="ico-sm"></i></button><span>1</span><button type="button" tabindex="-1" aria-hidden="true"><i data-lucide="plus" class="ico-sm"></i></button></span></div>
+            </div>
+            <p class="cap">Terpilih di keranjang</p>
+          </div>
+          <div>
+            <div class="state-demo pcard out" style="cursor:not-allowed">
+              <div class="pcard-top"><span class="ptype">Sparepart</span><span class="badge badge-danger">Stok Habis</span></div>
+              <p class="pname">Aki 12V 45Ah</p>
+              <div class="pfoot"><span class="price">Rp 620.000</span><button type="button" class="add-btn" disabled tabindex="-1" aria-hidden="true"><i data-lucide="plus" class="ico"></i></button></div>
+            </div>
+            <p class="cap">Stok habis</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="overflow:hidden">
+        <div class="card-head"><h2>KPI StatCard &amp; Kedalaman</h2><span class="badge badge-muted">4 varian ikon</span></div>
+        <div style="padding:0 20px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+          <div class="card kpi">
+            <div class="kpi-top"><span class="kpi-label">Ikon aksen (metrik utama)</span><span class="kpi-chip accent" aria-hidden="true"><i data-lucide="wallet" class="ico"></i></span></div>
+            <p class="kpi-value">Rp 3.490.000</p>
+            <p class="kpi-hint"><span class="dot"></span>14 transaksi lunas · sejak 00:00</p>
+          </div>
+          <div class="card kpi">
+            <div class="kpi-top"><span class="kpi-label">Ikon netral (metrik pendukung)</span><span class="kpi-chip" aria-hidden="true"><i data-lucide="trending-up" class="ico"></i></span></div>
+            <p class="kpi-value">Rp 1.240.000</p>
+            <p class="kpi-hint">Dari item yang memiliki harga modal</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="ok" aria-hidden="true"><i data-lucide="check" class="ico-sm"></i></span><span id="toast-text"></span></div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+
+  /* ---------- Preview navigation ---------- */
+  var tabs = document.querySelectorAll('.chrome-tab');
+  var screens = document.querySelectorAll('.screen');
+  function showScreen(id) {
+    screens.forEach(function (s) { s.classList.toggle('active', s.getAttribute('data-screen-id') === id); });
+    tabs.forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-screen') === id); });
+    window.scrollTo(0, 0);
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { showScreen(t.getAttribute('data-screen')); }); });
+
+  /* ---------- Theme ---------- */
+  function setTheme(theme) {
+    root.setAttribute('data-theme', theme);
+    document.querySelectorAll('#theme-toggle, [data-theme-toggle]').forEach(function (btn) {
+      btn.innerHTML = '<i data-lucide="' + (theme === 'dark' ? 'sun' : 'moon') + '" class="ico"></i>';
+    });
+    if (window.lucide) window.lucide.createIcons();
+  }
+  function toggleTheme() { setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); }
+  document.querySelectorAll('#theme-toggle, [data-theme-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', toggleTheme);
+  });
+
+  /* ---------- Toast ---------- */
+  var toast = document.getElementById('toast');
+  var toastText = document.getElementById('toast-text');
+  var toastTimer;
+  function showToast(msg) {
+    toastText.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2800);
+  }
+
+  /* ---------- POS data ---------- */
+  var CATALOG = [
+    { id: 'svc-oil', name: 'Ganti Oli Mesin', type: 'service', price: 75000 },
+    { id: 'svc-brake', name: 'Servis Rem Depan', type: 'service', price: 120000 },
+    { id: 'svc-tune', name: 'Tune Up Mesin', type: 'service', price: 250000 },
+    { id: 'svc-ac', name: 'Servis AC', type: 'service', price: 180000 },
+    { id: 'prt-oil', name: 'Oli Mesin 10W-40 1L', type: 'part', price: 65000, stock: 24 },
+    { id: 'prt-filter', name: 'Filter Oli', type: 'part', price: 35000, stock: 12 },
+    { id: 'prt-pad', name: 'Kampas Rem Depan', type: 'part', price: 145000, stock: 4, low: true },
+    { id: 'prt-plug', name: 'Busi Iridium', type: 'part', price: 85000, stock: 3, low: true },
+    { id: 'prt-batt', name: 'Aki 12V 45Ah', type: 'part', price: 620000, stock: 0 }
+  ];
+  var cart = [
+    { id: 'svc-brake', qty: 1 },
+    { id: 'svc-oil', qty: 1 },
+    { id: 'prt-oil', qty: 1 },
+    { id: 'prt-filter', qty: 1 }
+  ];
+  var posFilter = 'all';
+  var posSearch = '';
+  var step = 1;
+  var payMethod = 'cash';
+  var cashReceived = 300000;
+
+  function rupiah(n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); }
+  function findItem(id) { return CATALOG.filter(function (c) { return c.id === id; })[0]; }
+  function cartQty(id) { var l = cart.filter(function (c) { return c.id === id; })[0]; return l ? l.qty : 0; }
+  function cartCount() { return cart.reduce(function (a, c) { return a + c.qty; }, 0); }
+  function cartSubtotal() { return cart.reduce(function (a, c) { return a + findItem(c.id).price * c.qty; }, 0); }
+
+  function setQty(id, qty) {
+    var item = findItem(id);
+    if (item.type === 'part' && qty > item.stock) qty = item.stock;
+    if (qty <= 0) { cart = cart.filter(function (c) { return c.id !== id; }); }
+    else {
+      var line = cart.filter(function (c) { return c.id === id; })[0];
+      if (line) line.qty = qty; else cart.push({ id: id, qty: qty });
+    }
+    renderCart();
+    renderProducts();
+  }
+
+  function renderProducts() {
+    var grid = document.getElementById('pos-grid');
+    var html = '';
+    var shown = 0;
+    CATALOG.forEach(function (item) {
+      if (posFilter !== 'all' && item.type !== posFilter) return;
+      if (posSearch && item.name.toLowerCase().indexOf(posSearch) === -1) return;
+      shown++;
+      var qty = cartQty(item.id);
+      var out = item.type === 'part' && item.stock <= 0;
+      var atLimit = item.type === 'part' && qty >= item.stock;
+      var right;
+      if (out) {
+        right = '<button type="button" class="add-btn" disabled aria-label="' + item.name + ' habis"><i data-lucide="plus" class="ico"></i></button>';
+      } else if (qty > 0) {
+        right = '<span class="stepper">'
+          + '<button type="button" data-dec="' + item.id + '" aria-label="Kurangi ' + item.name + '"' + (qty <= 1 ? ' disabled' : '') + '><i data-lucide="minus" class="ico-sm"></i></button>'
+          + '<span>' + qty + '</span>'
+          + '<button type="button" data-inc="' + item.id + '" aria-label="Tambah ' + item.name + '"' + (atLimit ? ' disabled' : '') + '><i data-lucide="plus" class="ico-sm"></i></button>'
+          + '</span>';
+      } else {
+        right = '<button type="button" class="add-btn" data-add="' + item.id + '" aria-label="Tambah ' + item.name + ' ke keranjang"><i data-lucide="plus" class="ico"></i></button>';
+      }
+      var badge = '';
+      if (item.type === 'part') {
+        if (out) badge = '<span class="badge badge-danger">Stok Habis</span>';
+        else if (item.low) badge = '<span class="badge badge-warn">Stok Menipis · ' + item.stock + '</span>';
+        else badge = '<span class="muted" style="font-size:11px">Stok ' + item.stock + '</span>';
+      }
+      html += '<article class="pcard' + (qty > 0 ? ' selected' : '') + (out ? ' out' : '') + '">'
+        + '<div class="pcard-top"><span class="ptype' + (item.type === 'service' ? ' service' : '') + '">' + (item.type === 'service' ? 'Jasa' : 'Sparepart') + '</span>' + badge + '</div>'
+        + '<p class="pname">' + item.name + '</p>'
+        + '<div class="pfoot"><span class="price">' + rupiah(item.price) + '</span>' + right + '</div>'
+        + '</article>';
+    });
+    if (shown === 0) {
+      html = '<div class="card" style="grid-column:1/-1;padding:24px;text-align:center">'
+        + '<svg class="ill mini-ill" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" aria-hidden="true" focusable="false" > <style> .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;} @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;}} .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)} .sa{stroke:var(--ill-accent)} .sd{stroke:var(--ill-border)} </style> <ellipse class="s2" cx="120" cy="154" rx="78" ry="9"/> <circle class="as" cx="42" cy="52" r="13"/> <circle class="bd" cx="206" cy="74" r="6" opacity=".7"/> <path class="sa" d="M194 40h14M201 33v14" fill="none" stroke-width="3.6" stroke-linecap="round" opacity=".7"/> <rect class="s sd" x="60" y="28" width="112" height="122" rx="15" stroke-width="2.5"/> <path class="as" d="M60 43 C60 34.7 66.7 28 75 28 H157 C165.3 28 172 34.7 172 43 V62 H60 Z"/> <circle class="a" cx="80" cy="45" r="4"/> <circle class="a" cx="96" cy="45" r="3" opacity=".45"/> <circle class="a" cx="108" cy="45" r="3" opacity=".45"/> <rect class="bd" x="78" y="78" width="56" height="8" rx="4"/> <rect class="bd" x="78" y="96" width="38" height="8" rx="4"/> <rect class="bd" x="78" y="114" width="48" height="8" rx="4"/> <circle class="as sa" cx="162" cy="110" r="26" stroke-width="5"/> <rect class="a" x="150" y="106" width="18" height="7" rx="3.5" opacity=".55"/> <path class="sa" d="M181 129 L200 148" fill="none" stroke-width="8" stroke-linecap="round"/> </svg>'
+        + '<p style="margin:8px 0 0;font-size:13px;font-weight:500">Tidak ada item yang cocok</p>'
+        + '<p class="muted" style="margin:2px 0 0;font-size:12px">Coba kata kunci lain atau reset filter.</p></div>';
+    }
+    grid.innerHTML = html;
+    document.getElementById('pos-count').textContent = 'Menampilkan ' + shown + ' dari ' + CATALOG.length + ' item';
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function renderCart() {
+    var lines = document.getElementById('cart-lines');
+    var count = cartCount();
+    var subtotal = cartSubtotal();
+    document.getElementById('cart-count-badge').textContent = count + ' item';
+    document.getElementById('pay-count-badge').textContent = count + ' item';
+    document.getElementById('cart-subtotal').textContent = rupiah(subtotal);
+    document.getElementById('cart-total').textContent = rupiah(subtotal);
+    document.getElementById('pay-total').textContent = rupiah(subtotal);
+    document.getElementById('cart-clear').disabled = cart.length === 0;
+    document.getElementById('btn-next').disabled = cart.length === 0;
+
+    if (cart.length === 0) {
+      lines.innerHTML = '<div class="cart-empty">'
+        + '<svg class="ill cart-empty-ill" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" aria-hidden="true" focusable="false" > <style> .ill{--ill-accent:var(--accent,var(--d-accent));--ill-accent-soft:var(--accent-soft,var(--d-accent-soft));--ill-surface:var(--surface,var(--d-surface));--ill-surface-2:var(--surface-2,var(--d-surface-2));--ill-border:var(--border,var(--d-border));--d-accent:#0f766e;--d-accent-soft:#e3f3f0;--d-surface:#ffffff;--d-surface-2:#ecf0ee;--d-border:#dce3e0;} @media (prefers-color-scheme: dark){.ill{--d-accent:#2dd4bf;--d-accent-soft:#12332e;--d-surface:#111a18;--d-surface-2:#172320;--d-border:#22312d;}} .a{fill:var(--ill-accent)} .as{fill:var(--ill-accent-soft)} .s{fill:var(--ill-surface)} .s2{fill:var(--ill-surface-2)} .bd{fill:var(--ill-border)} .sa{stroke:var(--ill-accent)} .sas{stroke:var(--ill-accent-soft)} .s2s{stroke:var(--ill-surface-2)} .ss{stroke:var(--ill-surface)} .sd{stroke:var(--ill-border)} </style> <ellipse class="s2" cx="120" cy="150" rx="86" ry="9"/> <circle class="as" cx="44" cy="62" r="12"/> <circle class="bd" cx="204" cy="112" r="6" opacity=".7"/> <circle class="as" cx="200" cy="30" r="16"/> <path class="sa" d="M194 30h12M200 24v12" fill="none" stroke-width="3.6" stroke-linecap="round"/> <path class="sa" d="M68 56 L58 34 Q55 28 48 28 L36 28" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/> <path class="s sa" d="M66 54 H178 L162 118 Q160 127 151 127 H93 Q84 127 82 118 Z" stroke-width="5" stroke-linejoin="round"/> <path class="sd" d="M96 70 H150 Q156 70 155 77 L148 106 Q146 113 139 113 H107 Q100 113 98 106 L91 77 Q90 70 96 70 Z" fill="none" stroke-width="3" stroke-dasharray="7 7" stroke-linecap="round"/> <path class="sa" d="M120 84v14M113 91h14" fill="none" stroke-width="3.6" stroke-linecap="round" opacity=".55"/> <rect class="sa" x="98" y="124" width="6" height="10" rx="3"/> <rect class="sa" x="142" y="124" width="6" height="10" rx="3"/> <circle class="a" cx="101" cy="140" r="10"/> <circle class="s" cx="101" cy="140" r="3.6"/> <circle class="a" cx="145" cy="140" r="10"/> <circle class="s" cx="145" cy="140" r="3.6"/> <path class="sa" d="M38 102l6 3M36 114l7-1M42 90l5 4" fill="none" stroke-width="3" stroke-linecap="round" opacity=".45"/> </svg>'
+        + '<p>Keranjang masih kosong</p><span>Tambahkan jasa atau sparepart dari katalog.</span></div>';
+    } else {
+      lines.innerHTML = cart.map(function (line) {
+        var item = findItem(line.id);
+        var atLimit = item.type === 'part' && line.qty >= item.stock;
+        return '<div class="cart-line">'
+          + '<div class="cart-line-top"><div><div class="nm">' + item.name + '</div><div class="sub">' + (item.type === 'service' ? 'Jasa' : 'Sparepart') + ' · ' + rupiah(item.price) + '</div></div><div class="amt">' + rupiah(item.price * line.qty) + '</div></div>'
+          + '<div class="cart-line-bot"><span class="stepper"><button type="button" data-dec="' + item.id + '" aria-label="Kurangi ' + item.name + '"' + (line.qty <= 1 ? ' disabled' : '') + '><i data-lucide="minus" class="ico-sm"></i></button><span>' + line.qty + '</span><button type="button" data-inc="' + item.id + '" aria-label="Tambah ' + item.name + '"' + (atLimit ? ' disabled' : '') + '><i data-lucide="plus" class="ico-sm"></i></button></span>'
+          + '<button type="button" class="act act-danger" data-remove="' + item.id + '" aria-label="Hapus ' + item.name + ' dari keranjang"><i data-lucide="trash-2" class="ico-sm"></i>Hapus</button></div>'
+          + '</div>';
+      }).join('');
+    }
+    updatePayment();
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function updatePayment() {
+    var subtotal = cartSubtotal();
+    var cashBox = document.getElementById('cash-panel');
+    var refPanel = document.getElementById('ref-panel');
+    cashBox.classList.toggle('hidden', payMethod !== 'cash');
+    refPanel.classList.toggle('hidden', payMethod === 'cash');
+    var labels = { qris: 'Referensi QRIS', transfer: 'Nomor Referensi Transfer', card: '4 Digit Terakhir Kartu' };
+    if (payMethod !== 'cash') {
+      document.getElementById('ref-label').innerHTML = (labels[payMethod] || 'Referensi Pembayaran') + ' <span class="muted" style="font-weight:400">(opsional)</span>';
+      return;
+    }
+    document.getElementById('pay-cash-total').textContent = rupiah(subtotal);
+    var box = document.getElementById('change-box');
+    var val = document.getElementById('change-val');
+    var diff = cashReceived - subtotal;
+    if (diff < 0) {
+      box.classList.add('err');
+      box.querySelector('.lbl').textContent = 'Uang Kurang';
+      val.textContent = rupiah(-diff);
+    } else {
+      box.classList.remove('err');
+      box.querySelector('.lbl').textContent = 'Kembalian';
+      val.textContent = rupiah(diff);
+    }
+  }
+
+  function goStep(n) {
+    step = n;
+    document.getElementById('step-cart').classList.toggle('hidden', n !== 1);
+    document.getElementById('step-pay').classList.toggle('hidden', n !== 2);
+    if (n === 2) {
+      var subtotal = cartSubtotal();
+      if (cashReceived < subtotal) { cashReceived = subtotal; }
+      document.getElementById('cash-received').value = cashReceived.toLocaleString('id-ID');
+      updatePayment();
+    }
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  /* POS interactions (delegated) */
+  document.getElementById('pos-grid').addEventListener('click', function (e) {
+    var add = e.target.closest('[data-add]');
+    var inc = e.target.closest('[data-inc]');
+    var dec = e.target.closest('[data-dec]');
+    if (add) setQty(add.getAttribute('data-add'), 1);
+    if (inc) setQty(inc.getAttribute('data-inc'), cartQty(inc.getAttribute('data-inc')) + 1);
+    if (dec) setQty(dec.getAttribute('data-dec'), cartQty(dec.getAttribute('data-dec')) - 1);
+  });
+  document.getElementById('cart-lines').addEventListener('click', function (e) {
+    var inc = e.target.closest('[data-inc]');
+    var dec = e.target.closest('[data-dec]');
+    var rem = e.target.closest('[data-remove]');
+    if (inc) setQty(inc.getAttribute('data-inc'), cartQty(inc.getAttribute('data-inc')) + 1);
+    if (dec) setQty(dec.getAttribute('data-dec'), cartQty(dec.getAttribute('data-dec')) - 1);
+    if (rem) setQty(rem.getAttribute('data-remove'), 0);
+  });
+  document.getElementById('cart-clear').addEventListener('click', function () {
+    cart = [];
+    renderCart();
+    renderProducts();
+    showToast('Keranjang dikosongkan.');
+  });
+  document.getElementById('btn-next').addEventListener('click', function () { if (cart.length) goStep(2); });
+  document.getElementById('btn-back').addEventListener('click', function () { goStep(1); });
+  document.getElementById('btn-pay').addEventListener('click', function () {
+    if (cart.length === 0) return;
+    if (payMethod === 'cash' && cashReceived < cartSubtotal()) { showToast('Uang diterima kurang dari total tagihan.'); return; }
+    showToast('Transaksi tersimpan · INV-20261230-015');
+    cart = [];
+    payMethod = 'cash';
+    document.querySelectorAll('.seg').forEach(function (b) { var on = b.getAttribute('data-pay') === 'cash'; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    renderCart();
+    renderProducts();
+    goStep(1);
+  });
+  document.querySelectorAll('.seg').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      payMethod = btn.getAttribute('data-pay');
+      document.querySelectorAll('.seg').forEach(function (b) { var on = b === btn; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      updatePayment();
+    });
+  });
+  function parseNum(v) { return Number(String(v).replace(/[^0-9]/g, '')) || 0; }
+  document.getElementById('cash-received').addEventListener('input', function (e) {
+    cashReceived = parseNum(e.target.value);
+    e.target.value = cashReceived ? cashReceived.toLocaleString('id-ID') : '';
+    updatePayment();
+  });
+  document.querySelectorAll('[data-cash]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      cashReceived = Number(btn.getAttribute('data-cash'));
+      document.getElementById('cash-received').value = cashReceived.toLocaleString('id-ID');
+      updatePayment();
+    });
+  });
+  document.getElementById('pos-search').addEventListener('input', function (e) {
+    posSearch = e.target.value.toLowerCase().trim();
+    renderProducts();
+  });
+  document.querySelectorAll('[data-pos-filter]').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      posFilter = tab.getAttribute('data-pos-filter');
+      document.querySelectorAll('[data-pos-filter]').forEach(function (t) { var on = t === tab; t.classList.toggle('active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      renderProducts();
+    });
+  });
+  document.getElementById('login-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    showScreen('dashboard');
+  });
+
+  /* ---------- URL params for clean screenshots ---------- */
+  var params = new URLSearchParams(location.search);
+  if (params.get('shot') === '1') document.body.classList.add('shot');
+  if (params.get('theme') === 'dark') setTheme('dark');
+  if (params.get('screen')) showScreen(params.get('screen'));
+
+  renderProducts();
+  renderCart();
+  if (window.lucide) window.lucide.createIcons();
+  if (params.get('screen') === 'pos') goStep(params.get('step') === '2' ? 2 : 1);
+})();
+</script>
+</body>
+</html>
