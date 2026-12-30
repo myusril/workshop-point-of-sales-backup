@@ -92,13 +92,11 @@ export default function CustomersPage() {
     {
       key: "visits",
       header: "Kunjungan",
-      align: "right",
       cell: (customer) => <span className="tabular-nums">{customer.transaction_count}×</span>,
     },
     {
       key: "total",
       header: "Total Belanja",
-      align: "right",
       cell: (customer) => <span className="font-semibold">{formatCurrency(customer.total_spent ?? 0)}</span>,
     },
     {

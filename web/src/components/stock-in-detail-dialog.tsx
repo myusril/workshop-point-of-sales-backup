@@ -32,7 +32,6 @@ export function StockInDetailDialog({ open, onOpenChange, receiptId }: StockInDe
     {
       key: "qty",
       header: "Jumlah",
-      align: "right",
       cell: (item) => (
         <span className="whitespace-nowrap font-semibold">
           +{formatNumber(item.quantity)} {item.item_unit}
@@ -42,19 +41,16 @@ export function StockInDetailDialog({ open, onOpenChange, receiptId }: StockInDe
     {
       key: "unit_cost",
       header: "Harga Beli",
-      align: "right",
       cell: (item) => <span className="whitespace-nowrap">{formatCurrency(item.unit_cost)}</span>,
     },
     {
       key: "line_total",
       header: "Subtotal",
-      align: "right",
       cell: (item) => <span className="whitespace-nowrap">{formatCurrency(item.line_total)}</span>,
     },
     {
       key: "stock",
       header: "Stok Sebelum → Sesudah",
-      align: "right",
       cell: (item) => (
         <span className="whitespace-nowrap tabular-nums">
           {formatNumber(item.previous_stock_qty)} → {formatNumber(item.new_stock_qty)} {item.item_unit}
@@ -64,7 +60,6 @@ export function StockInDetailDialog({ open, onOpenChange, receiptId }: StockInDe
     {
       key: "cost",
       header: "HPP Sebelum → Sesudah",
-      align: "right",
       cell: (item) => (
         <span className="whitespace-nowrap tabular-nums text-[12.5px]">
           {formatCurrency(item.previous_cost_price)} → {formatCurrency(item.new_cost_price)}

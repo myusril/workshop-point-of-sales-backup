@@ -84,12 +84,11 @@ function TransactionDetailContent() {
         </div>
       ),
     },
-    { key: "qty", header: "Qty", align: "right", cell: (item) => `${item.quantity} ${item.item_unit}` },
-    { key: "price", header: "Harga Satuan", align: "right", cell: (item) => formatCurrency(item.unit_price) },
+    { key: "qty", header: "Qty", cell: (item) => `${item.quantity} ${item.item_unit}` },
+    { key: "price", header: "Harga Satuan", cell: (item) => formatCurrency(item.unit_price) },
     {
       key: "total",
       header: "Subtotal",
-      align: "right",
       cell: (item) => <span className="font-semibold">{formatCurrency(item.line_total)}</span>,
     },
   ];

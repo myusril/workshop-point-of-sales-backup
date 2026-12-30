@@ -53,7 +53,6 @@ const recentColumns: DataTableColumn<RecentTransaction>[] = [
   {
     key: "total",
     header: "Total",
-    align: "right",
     cell: (trx) => (
       <span className={trx.status === "voided" ? "text-[var(--text-muted)] line-through" : "font-semibold"}>
         {formatCurrency(trx.total_amount)}

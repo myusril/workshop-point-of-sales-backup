@@ -91,7 +91,7 @@ export default function UsersPage() {
               </Button>
             ) : null}
             <Button
-              variant="table"
+              variant={user.is_active ? "table-danger" : "table"}
               size="sm"
               disabled={isSelf || !can("users", "update")}
               title={isSelf ? "Akun sendiri tidak dapat dinonaktifkan" : undefined}
@@ -179,7 +179,7 @@ export default function UsersPage() {
                   </Button>
                 ) : null}
                 <Button
-                  variant="table"
+                  variant={user.is_active ? "table-danger" : "table"}
                   size="sm"
                   disabled={user.id === currentUser?.id || !can("users", "update")}
                   onClick={() => toggleMutation.mutate(user)}

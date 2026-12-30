@@ -7,6 +7,7 @@ import { useTheme } from "next-themes";
 import {
   ChartColumn,
   ChevronRight,
+  ChevronsUpDown,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -123,7 +124,7 @@ function isActive(pathname: string, href: string): boolean {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout, can, roleName, roleCode } = useAuth();
+  const { user, logout, can, roleCode } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -143,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ...group,
     items: group.items.filter((item) => isNavItemVisible(item, isKasirRole, can)),
   })).filter((group) => group.items.length > 0);
-  const displayRole = roleName ?? (user.role === "owner" ? "Owner" : "Kasir");
+  const canSettings = isNavItemVisible({ href: "/settings", module: "settings" }, isKasirRole, can);
 
   const breadcrumb = getBreadcrumb(pathname);
 
@@ -152,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   }
 
-  const sidebar = (
+  const renderSidebar = (mobile: boolean) => (
     <div className="flex h-full w-[240px] flex-col border-r border-[var(--border)] bg-[var(--surface)]">
       <div className="flex h-14 items-center justify-between border-b border-[var(--border)] px-4">
         <Link href={resolveHomePath(user)} className="focus-ring rounded-lg">
@@ -202,22 +203,66 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <div className="border-t border-[var(--border)] p-3">
-        <div className="flex items-center gap-2.5 px-1.5 py-1.5">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[12px] font-semibold text-[var(--accent)]">
-            {initials(user.name)}
-          </span>
-          <div className="min-w-0 leading-tight">
-            <p className="truncate text-[13px] font-medium">{user.name}</p>
-            <p className="truncate text-[11px] text-[var(--text-muted)]">{displayRole}</p>
-          </div>
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="focus-ring flex w-full items-center gap-2.5 rounded-[10px] px-2 py-2 text-left transition-colors hover:bg-[var(--surface-2)] data-[state=open]:bg-[var(--surface-2)]"
+              aria-label="Menu akun"
+            >
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[12px] font-semibold text-[var(--accent)]">
+                {initials(user.name)}
+              </span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block truncate text-[13px] font-medium">{user.name}</span>
+                <span className="block truncate text-[11px] text-[var(--text-muted)]">@{user.username}</span>
+              </span>
+              <ChevronsUpDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side={mobile ? "top" : "right"}
+            align={mobile ? "start" : "end"}
+            sideOffset={mobile ? 6 : 8}
+            className="w-[216px]"
+          >
+            <div className="flex items-center gap-2.5 px-2.5 py-2">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[12px] font-semibold text-[var(--accent)]">
+                {initials(user.name)}
+              </span>
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-[13px] font-medium">{user.name}</p>
+                <p className="truncate text-[11.5px] text-[var(--text-muted)]">@{user.username}</p>
+              </div>
+            </div>
+            {canSettings ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setSidebarOpen(false);
+                    router.push("/settings");
+                  }}
+                >
+                  <Settings aria-hidden="true" />
+                  Pengaturan
+                </DropdownMenuItem>
+              </>
+            ) : null}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => void handleLogout()} className="text-[var(--danger)]">
+              <LogOut aria-hidden="true" />
+              Keluar
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );
 
   return (
     <div className="flex min-h-screen bg-[var(--bg)]">
-      <aside className="sticky top-0 hidden h-screen shrink-0 lg:block">{sidebar}</aside>
+      <aside className="sticky top-0 hidden h-screen shrink-0 lg:block">{renderSidebar(false)}</aside>
 
       {sidebarOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden">
@@ -227,7 +272,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label="Tutup menu navigasi"
             onClick={() => setSidebarOpen(false)}
           />
-          <div className="relative z-10 h-full">{sidebar}</div>
+          <div className="relative z-10 h-full">{renderSidebar(true)}</div>
         </div>
       ) : null}
 
@@ -263,35 +308,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Moon className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="focus-ring flex items-center gap-2 rounded-[10px] px-1.5 py-1 hover:bg-[var(--surface-2)]"
-                  aria-label="Menu akun"
-                >
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[12px] font-semibold text-[var(--accent)]">
-                    {initials(user.name)}
-                  </span>
-                  <span className="hidden text-left leading-tight sm:block">
-                    <span className="block text-[12.5px] font-medium">{user.name}</span>
-                    <span className="block text-[11px] text-[var(--text-muted)]">{displayRole}</span>
-                  </span>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <div className="px-2.5 py-2">
-                  <p className="text-[13px] font-medium">{user.name}</p>
-                  <p className="text-[11.5px] text-[var(--text-muted)]">@{user.username}</p>
-                </div>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => void handleLogout()} className="text-[var(--danger)]">
-                  <LogOut aria-hidden="true" />
-                  Keluar
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
         </header>
 

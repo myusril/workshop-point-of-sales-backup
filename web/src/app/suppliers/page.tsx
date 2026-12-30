@@ -116,7 +116,6 @@ export default function SuppliersPage() {
     {
       key: "receipts",
       header: "Jumlah Nota",
-      align: "right",
       cell: (supplier) => <span className="tabular-nums">{supplier.receipts_count}</span>,
     },
     {

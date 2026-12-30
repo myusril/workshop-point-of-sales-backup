@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, FileSpreadsheet, FileText, RefreshCw } from "lucide-react";
+import { FileSpreadsheet, FileText, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useSalesReport } from "@/lib/api/queries";
 import { exportSalesReport, getReferenceDate } from "@/lib/api/client";
@@ -44,13 +44,11 @@ const topColumns: DataTableColumn<TopItem>[] = [
   {
     key: "qty",
     header: "Qty Terjual",
-    align: "right",
     cell: (item) => <span className="font-medium">{formatNumber(item.quantity_sold)}</span>,
   },
   {
     key: "revenue",
     header: "Penjualan",
-    align: "right",
     cell: (item) => <span className="font-semibold">{formatCurrency(item.revenue)}</span>,
   },
 ];
@@ -129,7 +127,6 @@ export default function ReportsPage() {
       />
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-5 py-4 shadow-card dark:shadow-none">
-        <CalendarDays className="mb-2.5 h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
         <div className="space-y-1.5">
           <Label htmlFor="report-from" className="text-[12px]">Dari Tanggal</Label>
           <Input
@@ -140,7 +137,7 @@ export default function ReportsPage() {
               setPreset("custom");
               setFrom(event.target.value);
             }}
-            className="w-[160px] tabular-nums"
+            className="tabular-nums"
           />
         </div>
         <div className="space-y-1.5">
@@ -153,7 +150,7 @@ export default function ReportsPage() {
               setPreset("custom");
               setTo(event.target.value);
             }}
-            className="w-[160px] tabular-nums"
+            className="tabular-nums"
           />
         </div>
         <p className="mb-2.5 text-[12px] text-[var(--text-muted)]">

@@ -5,7 +5,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +33,6 @@ interface FormState {
   password: string;
   roleId: string;
   notes: string;
-  isActive: boolean;
 }
 
 const EMPTY: FormState = {
@@ -43,7 +41,6 @@ const EMPTY: FormState = {
   password: "",
   roleId: "",
   notes: "",
-  isActive: true,
 };
 
 export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
@@ -65,7 +62,6 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
         password: "",
         roleId: user.role_id ?? "",
         notes: user.notes ?? "",
-        isActive: user.is_active,
       });
     } else {
       setForm(EMPTY);
@@ -112,7 +108,6 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
       return api.updateUser(user.id, {
         name: form.name,
         role_id: form.roleId,
-        is_active: form.isActive,
         ...(apiMode === "mock" ? { notes: form.notes || null } : {}),
         ...(form.password ? { password: form.password } : {}),
       });
@@ -175,7 +170,7 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
                 fallbackLabel={user?.role_name}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="user-password">
                 {editing ? "Reset Kata Sandi" : "Kata Sandi"}{" "}
                 {editing ? <span className="font-normal text-[var(--text-muted)]">(opsional)</span> : null}
@@ -190,7 +185,7 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
               />
             </div>
             {apiMode === "mock" ? (
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="user-notes">
                   Catatan <span className="font-normal text-[var(--text-muted)]">(opsional)</span>
                 </Label>
@@ -201,21 +196,6 @@ export function UserDialog({ open, onOpenChange, user }: UserDialogProps) {
                   placeholder="contoh: Kasir shift pagi"
                 />
               </div>
-            ) : null}
-
-            {editing ? (
-              <label className="flex items-center gap-2 text-[13px] font-medium sm:col-span-2">
-                <Checkbox
-                  checked={form.isActive}
-                  onCheckedChange={(value) => update("isActive", value === true)}
-                  disabled={isSelf}
-                  aria-label="Akun aktif"
-                />
-                Akun aktif
-                {isSelf ? (
-                  <span className="font-normal text-[var(--text-muted)]">· akun sendiri selalu aktif</span>
-                ) : null}
-              </label>
             ) : null}
 
             {error ? (

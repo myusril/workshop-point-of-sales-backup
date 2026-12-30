@@ -102,7 +102,6 @@ export default function StockInPage() {
     {
       key: "total",
       header: "Total Nilai Pembelian",
-      align: "right",
       headerClassName: "whitespace-nowrap",
       className: "whitespace-nowrap",
       cell: (receipt) => <span className="font-semibold tabular-nums">{formatCurrency(receipt.total_cost)}</span>,

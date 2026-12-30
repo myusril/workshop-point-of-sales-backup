@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Eye, Printer, Search, XCircle } from "lucide-react";
 import { useTransactions } from "@/lib/api/queries";
-import { getReferenceDate } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeader } from "@/components/layout/page-header";
@@ -24,11 +23,10 @@ function TransactionsContent() {
   const { can } = useAuth();
   const canVoid = can("transactions", "delete");
   const searchParams = useSearchParams();
-  const referenceDate = getReferenceDate();
 
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
-  const [from, setFrom] = useState(searchParams.get("from") ?? referenceDate);
-  const [to, setTo] = useState(searchParams.get("to") ?? referenceDate);
+  const [from, setFrom] = useState(searchParams.get("from") ?? "");
+  const [to, setTo] = useState(searchParams.get("to") ?? "");
   const [method, setMethod] = useState<PaymentMethod | "all">("all");
   const [status, setStatus] = useState<TransactionStatus | "all">("all");
   const [page, setPage] = useState(1);
@@ -61,7 +59,7 @@ function TransactionsContent() {
       cell: (trx) => (
         <Link
           href={`/transactions/${trx.id}`}
-          className="focus-ring rounded font-mono text-[12px] text-[var(--accent)] underline-offset-2 hover:underline"
+          className="focus-ring whitespace-nowrap rounded font-mono text-[12px] text-[var(--accent)] underline-offset-2 hover:underline"
         >
           {trx.invoice_number}
         </Link>
@@ -97,16 +95,14 @@ function TransactionsContent() {
     {
       key: "items",
       header: "Item",
-      align: "right",
       cell: (trx) => <span className="text-[13px]">{trx.item_count} item</span>,
     },
     { key: "method", header: "Metode", cell: (trx) => <PaymentMethodBadge method={trx.payment_method} /> },
     {
       key: "total",
       header: "Total",
-      align: "right",
       cell: (trx) => (
-        <span className="inline-flex flex-col items-end">
+        <span className="inline-flex flex-col items-start whitespace-nowrap">
           <span className={cn("font-semibold", trx.status === "voided" && "text-[var(--text-muted)] line-through")}>
             {formatCurrency(trx.total_amount)}
           </span>
@@ -161,18 +157,21 @@ function TransactionsContent() {
         description="Semua transaksi kasir beserta status pembayaran dan nota."
       />
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden [&_th]:px-2.5 [&_td]:px-2.5">
         <div className="flex flex-wrap items-end gap-3 border-b border-[var(--border)] px-5 py-4">
-          <div className="relative min-w-[220px] flex-1 sm:max-w-[300px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
-            <Input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari nota, nama, atau plat…"
-              aria-label="Cari transaksi"
-              className="pl-9"
-            />
+          <div className="min-w-[220px] flex-1 space-y-1.5 sm:max-w-[300px]">
+            <Label htmlFor="trx-search" className="text-[12px]">Cari</Label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+              <Input
+                id="trx-search"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Cari nota, nama, atau plat…"
+                className="pl-9"
+              />
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="trx-from" className="text-[12px]">Dari</Label>
@@ -185,7 +184,7 @@ function TransactionsContent() {
           <div className="space-y-1.5">
             <Label htmlFor="trx-method" className="text-[12px]">Metode</Label>
             <Select value={method} onValueChange={(value) => setMethod(value as PaymentMethod | "all")}>
-              <SelectTrigger id="trx-method" className="w-[140px]">
+              <SelectTrigger id="trx-method" className="w-[160px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -200,7 +199,7 @@ function TransactionsContent() {
           <div className="space-y-1.5">
             <Label htmlFor="trx-status" className="text-[12px]">Status</Label>
             <Select value={status} onValueChange={(value) => setStatus(value as TransactionStatus | "all")}>
-              <SelectTrigger id="trx-status" className="w-[140px]">
+              <SelectTrigger id="trx-status" className="w-[160px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -210,16 +209,6 @@ function TransactionsContent() {
               </SelectContent>
             </Select>
           </div>
-          <Button
-            variant="table"
-            size="sm"
-            onClick={() => {
-              setFrom("");
-              setTo("");
-            }}
-          >
-            Semua tanggal
-          </Button>
         </div>
 
         <DataTable

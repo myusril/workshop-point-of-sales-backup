@@ -111,7 +111,6 @@ function CatalogPageContent() {
     {
       key: "sell",
       header: "Harga Jual",
-      align: "right",
       headerClassName: "whitespace-nowrap",
       className: "whitespace-nowrap",
       cell: (item) => <span className="whitespace-nowrap font-semibold">{formatCurrency(item.sell_price)}</span>,
@@ -119,7 +118,6 @@ function CatalogPageContent() {
     {
       key: "cost",
       header: "Harga Modal",
-      align: "right",
       headerClassName: "whitespace-nowrap",
       className: "whitespace-nowrap",
       cell: (item) =>
@@ -129,7 +127,7 @@ function CatalogPageContent() {
           <span className="whitespace-nowrap text-[var(--text-muted)]">{formatCurrency(item.cost_price)}</span>
         ),
     },
-    { key: "stock", header: "Stok", align: "right", cell: (item) => <StockBadge item={item} /> },
+    { key: "stock", header: "Stok", cell: (item) => <StockBadge item={item} /> },
     { key: "status", header: "Status", cell: (item) => <ActiveBadge active={item.is_active} /> },
     {
       key: "actions",
@@ -152,7 +150,7 @@ function CatalogPageContent() {
               Edit
             </Button>
             <Button
-              variant="table"
+              variant={item.is_active ? "table-danger" : "table"}
               size="sm"
               loading={toggleMutation.isPending && toggleMutation.variables?.id === item.id}
               onClick={() => toggleMutation.mutate(item)}
@@ -332,7 +330,11 @@ function CatalogPageContent() {
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     Edit
                   </Button>
-                  <Button variant="table" size="sm" onClick={() => toggleMutation.mutate(item)}>
+                  <Button
+                    variant={item.is_active ? "table-danger" : "table"}
+                    size="sm"
+                    onClick={() => toggleMutation.mutate(item)}
+                  >
                     {item.is_active ? (
                       <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
                     ) : (

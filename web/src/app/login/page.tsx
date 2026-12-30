@@ -12,6 +12,39 @@ import { apiMode } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/auth-context";
 import { resolveHomePath } from "@/lib/auth/rbac";
 
+function WorkshopIllustration() {
+  return (
+    <svg
+      viewBox="0 0 360 180"
+      role="img"
+      aria-label="Ilustrasi bengkel mobil dan kasir POS"
+      className="h-auto w-full"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <rect x="8" y="18" width="344" height="144" rx="16" fill="var(--surface)" stroke="var(--border)" />
+      <rect x="28" y="40" width="102" height="70" rx="10" fill="var(--accent-soft)" stroke="var(--border)" />
+      <path d="M46 66h66M46 80h44" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round" opacity="0.75" />
+      <rect x="46" y="90" width="24" height="8" rx="4" fill="var(--accent)" opacity="0.55" />
+      <rect x="76" y="90" width="24" height="8" rx="4" fill="var(--accent)" opacity="0.35" />
+      <path
+        d="M150 92c4-13 12-21 27-21h62c15 0 23 8 27 21l15 5c8 3 13 10 13 18v12c0 5-4 9-9 9h-11a18 18 0 0 1-36 0H194a18 18 0 0 1-36 0h-5c-5 0-9-4-9-9v-19c0-8 2-13 6-16Z"
+        fill="var(--accent-soft)"
+        stroke="var(--accent)"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M166 71h68c8 0 13 5 16 13l1 4h-99l3-8c2-6 5-9 11-9Z" fill="var(--surface)" stroke="var(--border)" strokeWidth="2" />
+      <circle cx="176" cy="116" r="10" fill="var(--surface)" stroke="var(--accent)" strokeWidth="3" />
+      <circle cx="232" cy="116" r="10" fill="var(--surface)" stroke="var(--accent)" strokeWidth="3" />
+      <rect x="286" y="48" width="46" height="58" rx="8" fill="var(--surface)" stroke="var(--border)" />
+      <rect x="295" y="58" width="28" height="14" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="2" />
+      <path d="M298 84h22M298 92h14" stroke="var(--text-muted)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M36 138h288" stroke="var(--border-strong)" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { user, status, login } = useAuth();
@@ -82,7 +115,7 @@ export default function LoginPage() {
             Kelola pelanggan, katalog, stok, transaksi, dan laporan bengkel.
           </p>
 
-          <form className="mt-7 max-w-[380px] space-y-4" onSubmit={handleSubmit} noValidate>
+          <form className="mt-7 w-full space-y-4" onSubmit={handleSubmit} noValidate>
             <div className="space-y-1.5">
               <Label htmlFor="login-username">Username</Label>
               <Input
@@ -142,7 +175,7 @@ export default function LoginPage() {
           </form>
 
           {apiMode === "mock" ? (
-            <div className="mt-6 max-w-[380px] rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-3 text-[12px] text-[var(--text-muted)]">
+            <div className="mt-6 w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-3 text-[12px] text-[var(--text-muted)]">
               <p className="font-medium text-[var(--text)]">Akun demo (mode mock)</p>
               <p className="mt-1">
                 Owner: <span className="font-mono">andi.owner</span> / <span className="font-mono">owner2026</span>
@@ -153,13 +186,14 @@ export default function LoginPage() {
             </div>
           ) : null}
 
-          <p className="mt-6 max-w-[380px] text-[12px] text-[var(--text-muted)]">
+          <p className="mt-6 w-full text-[12px] text-[var(--text-muted)]">
             Akses dibatasi berdasarkan peran. Kasir dapat mengakses Pelanggan &amp; Kendaraan serta Riwayat Transaksi; Owner/Admin mengelola seluruh Back-Office dan pengguna.
           </p>
         </div>
 
         <div className="hidden flex-col justify-center rounded-[14px] border border-[var(--border)] bg-[var(--surface-2)] p-8 sm:flex sm:p-10">
-          <span className="inline-flex self-start rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--accent)]">
+          <WorkshopIllustration />
+          <span className="mt-6 inline-flex self-start rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--accent)]">
             AutoPOS Bengkel Mobil
           </span>
           <h2 className="mt-4 text-[20px] font-semibold leading-7 tracking-[-0.01em]">
@@ -178,7 +212,7 @@ export default function LoginPage() {
               </span>
             </li>
             <li className="flex items-start gap-3">
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--surface)] text-[var(--text-muted)]">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]">
                 <Package className="h-4 w-4" aria-hidden="true" />
               </span>
               <span>
@@ -189,7 +223,7 @@ export default function LoginPage() {
               </span>
             </li>
             <li className="flex items-start gap-3">
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--surface)] text-[var(--text-muted)]">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]">
                 <ChartColumn className="h-4 w-4" aria-hidden="true" />
               </span>
               <span>
