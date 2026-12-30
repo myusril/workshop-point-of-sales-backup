@@ -2,10 +2,11 @@
 
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Loader2, ShieldAlert } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { canAccessPath, resolveHomePath } from "@/lib/auth/rbac";
 import { Logo } from "./logo";
+import { EmptyIllustration } from "@/components/empty-state";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { status, user } = useAuth();
@@ -39,9 +40,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     if (homePath !== pathname) return null;
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--bg)] px-4 text-center">
-        <span className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--danger-soft)] text-[var(--danger)]">
-          <ShieldAlert className="h-5 w-5" aria-hidden="true" />
-        </span>
+        <EmptyIllustration name="no-access-error" className="w-28" />
         <p className="text-[15px] font-semibold">Belum ada modul yang dapat diakses</p>
         <p className="max-w-sm text-[13px] text-[var(--text-muted)]">
           Peran Anda belum memiliki hak akses ke modul mana pun. Hubungi Owner untuk mengatur Hak Akses.

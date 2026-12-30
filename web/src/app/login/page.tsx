@@ -12,39 +12,6 @@ import { apiMode } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/auth-context";
 import { resolveHomePath } from "@/lib/auth/rbac";
 
-function WorkshopIllustration() {
-  return (
-    <svg
-      viewBox="0 0 360 180"
-      role="img"
-      aria-label="Ilustrasi bengkel mobil dan kasir POS"
-      className="h-auto w-full"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect x="8" y="18" width="344" height="144" rx="16" fill="var(--surface)" stroke="var(--border)" />
-      <rect x="28" y="40" width="102" height="70" rx="10" fill="var(--accent-soft)" stroke="var(--border)" />
-      <path d="M46 66h66M46 80h44" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round" opacity="0.75" />
-      <rect x="46" y="90" width="24" height="8" rx="4" fill="var(--accent)" opacity="0.55" />
-      <rect x="76" y="90" width="24" height="8" rx="4" fill="var(--accent)" opacity="0.35" />
-      <path
-        d="M150 92c4-13 12-21 27-21h62c15 0 23 8 27 21l15 5c8 3 13 10 13 18v12c0 5-4 9-9 9h-11a18 18 0 0 1-36 0H194a18 18 0 0 1-36 0h-5c-5 0-9-4-9-9v-19c0-8 2-13 6-16Z"
-        fill="var(--accent-soft)"
-        stroke="var(--accent)"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <path d="M166 71h68c8 0 13 5 16 13l1 4h-99l3-8c2-6 5-9 11-9Z" fill="var(--surface)" stroke="var(--border)" strokeWidth="2" />
-      <circle cx="176" cy="116" r="10" fill="var(--surface)" stroke="var(--accent)" strokeWidth="3" />
-      <circle cx="232" cy="116" r="10" fill="var(--surface)" stroke="var(--accent)" strokeWidth="3" />
-      <rect x="286" y="48" width="46" height="58" rx="8" fill="var(--surface)" stroke="var(--border)" />
-      <rect x="295" y="58" width="28" height="14" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="2" />
-      <path d="M298 84h22M298 92h14" stroke="var(--text-muted)" strokeWidth="3" strokeLinecap="round" />
-      <path d="M36 138h288" stroke="var(--border-strong)" strokeWidth="3" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 export default function LoginPage() {
   const router = useRouter();
   const { user, status, login } = useAuth();
@@ -88,7 +55,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-4 py-8">
       <div className="grid w-full max-w-[1080px] grid-cols-1 gap-6 xl:grid-cols-2">
-        <div className="flex flex-col justify-center rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-8 shadow-card dark:shadow-none sm:p-10">
+        <div className="flex flex-col justify-center rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-8 shadow-card sm:p-10">
           <div className="mb-8 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-[11px] bg-[var(--accent)] text-[var(--accent-contrast)]">
@@ -192,8 +159,15 @@ export default function LoginPage() {
         </div>
 
         <div className="hidden flex-col justify-center rounded-[14px] border border-[var(--border)] bg-[var(--surface-2)] p-8 sm:flex sm:p-10">
-          <WorkshopIllustration />
-          <span className="mt-6 inline-flex self-start rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--accent)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/illustrations/login-workshop.svg"
+            alt="Ilustrasi mobil di bengkel dan kartu pemeriksaan AutoPOS"
+            width={480}
+            height={320}
+            className="mx-auto mb-5 h-auto w-full max-w-[420px] select-none"
+          />
+          <span className="mt-1 inline-flex self-start rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--accent)]">
             AutoPOS Bengkel Mobil
           </span>
           <h2 className="mt-4 text-[20px] font-semibold leading-7 tracking-[-0.01em]">

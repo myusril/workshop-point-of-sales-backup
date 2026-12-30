@@ -7,11 +7,11 @@ import {
   useReactTable,
   type ColumnDef,
 } from "@tanstack/react-table";
-import { CircleAlert, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EmptyState } from "@/components/empty-state";
+import { EmptyIllustration, EmptyState } from "@/components/empty-state";
 import { cn } from "@/lib/utils";
 
 export interface DataTableColumn<T> {
@@ -92,8 +92,8 @@ export function DataTable<T>({
   if (error) {
     return (
       <div className="px-5 py-8">
-        <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-[10px] border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-4 py-5 text-center">
-          <CircleAlert className="h-5 w-5 text-[var(--danger)]" aria-hidden="true" />
+        <div className="mx-auto flex max-w-md flex-col items-center gap-3 text-center" role="alert">
+          <EmptyIllustration name="no-access-error" className="w-28" />
           <p className="text-[13px] text-[var(--danger)]">{error}</p>
           {onRetry ? (
             <Button variant="secondary" size="sm" onClick={onRetry}>
@@ -126,7 +126,8 @@ export function DataTable<T>({
       <EmptyState
         title={emptyTitle}
         description={emptyDescription}
-        action={emptyAction}
+        action={emptyAction ?? emptyIcon}
+        illustration="empty-data"
         className={cn(emptyIcon && "gap-2")}
       />
     );

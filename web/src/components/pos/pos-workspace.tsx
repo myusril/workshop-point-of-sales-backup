@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  ArrowRight,
   Car,
   Check,
   CircleAlert,
@@ -14,13 +15,12 @@ import {
   ReceiptText,
   RefreshCw,
   Search,
-  ShoppingCart,
   Trash2,
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, api, getReferenceDate } from "@/lib/api/client";
-import { useCatalog, useCategories, useInfiniteCatalog, useSettings, useVehicle } from "@/lib/api/queries";
+import { useCatalog, useCategories, useCustomer, useInfiniteCatalog, useSettings, useVehicle } from "@/lib/api/queries";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuth } from "@/lib/auth/auth-context";
 import { roleHomePath } from "@/lib/auth/rbac";
@@ -63,6 +63,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { EmptyIllustration } from "@/components/empty-state";
 import { CustomerFormDialog } from "@/components/customer-form-dialog";
 import { VehicleFormDialog } from "@/components/vehicle-form-dialog";
 import { CustomerCombobox } from "@/components/pos/customer-combobox";
@@ -101,6 +102,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const prefillDone = useRef(false);
   const { data: presetVehicle, isError: presetVehicleError } = useVehicle(initialVehicleId);
+  const { data: selectedCustomer } = useCustomer(customerId ?? "");
 
   useEffect(() => {
     if (prefillDone.current) return;
@@ -156,6 +158,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
     return active.filter((category) => category.type === typeFilter || category.type === "both");
   }, [categoriesQuery.data, typeFilter]);
 
+  const [step, setStep] = useState<"cart" | "payment">("cart");
   const [cart, setCart] = useState<PosCartLine[]>([]);
   const [discount, setDiscount] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
@@ -215,6 +218,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
   const canSubmit = cart.length > 0 && !(paymentMethod === "cash" && cashInsufficient) && !catalogQuery.isPending;
 
   function resetCheckout() {
+    setStep("cart");
     setCart([]);
     setDiscount(null);
     setNotes("");
@@ -224,6 +228,10 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
     setSubmitError(null);
     idempotencyRef.current = makeIdempotencyKey();
   }
+
+  useEffect(() => {
+    if (cart.length === 0 && step !== "cart") setStep("cart");
+  }, [cart.length, step]);
 
   function handleTypeFilter(value: string) {
     setTypeFilter(value as CatalogTypeFilter);
@@ -432,8 +440,9 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
             ) : catalogQuery.isError && catalogQuery.data === undefined ? (
               <div
                 role="alert"
-                className="flex flex-col items-start gap-3 rounded-[14px] border border-[var(--danger)]/30 bg-[var(--danger-soft)] p-4"
+                className="flex flex-col items-center gap-3 rounded-[14px] border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-4 py-8 text-center"
               >
+                <EmptyIllustration name="no-access-error" className="w-24" />
                 <p className="flex items-start gap-2 text-[13px] text-[var(--danger)]">
                   <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   {catalogQuery.error instanceof Error ? catalogQuery.error.message : "Gagal memuat katalog."}
@@ -444,8 +453,16 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                 </Button>
               </div>
             ) : catalogItems.length === 0 ? (
-              <div className="rounded-[14px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-10 text-center text-[13px] text-[var(--text-muted)]">
-                {catalogSearch.trim() ? "Tidak ada item yang cocok dengan pencarian." : "Belum ada item katalog aktif."}
+              <div className="flex flex-col items-center justify-center rounded-[14px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-8 text-center">
+                <EmptyIllustration name="empty-data" className="w-24" />
+                <p className="mt-2 text-[13px] font-medium">
+                  {catalogSearch.trim() ? "Tidak ada item yang cocok" : "Belum ada item katalog aktif"}
+                </p>
+                <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+                  {catalogSearch.trim()
+                    ? "Coba kata kunci lain atau reset filter."
+                    : "Tambahkan item di halaman Katalog terlebih dahulu."}
+                </p>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">
@@ -458,8 +475,10 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                     <article
                       key={item.id}
                       className={cn(
-                        "flex min-h-[126px] flex-col rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-card dark:shadow-none",
-                        outOfStock && "opacity-70",
+                        "flex min-h-[132px] flex-col rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-card transition-[border-color,box-shadow,transform,background] duration-150 hover:-translate-y-px hover:border-[var(--accent)] hover:shadow-card-hover active:scale-[0.995]",
+                        qty > 0 && "border-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent),var(--shadow-card)]",
+                        outOfStock &&
+                          "cursor-not-allowed opacity-[0.62] hover:translate-y-0 hover:border-[var(--border)] hover:shadow-card",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -521,7 +540,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                             title={outOfStock ? "Stok Habis" : `Tambah ${item.name}`}
                             disabled={outOfStock}
                             onClick={() => handleAddItem(item)}
-                            className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-45"
+                            className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-transparent bg-[var(--accent-soft)] text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] disabled:cursor-not-allowed disabled:bg-[var(--surface-2)] disabled:text-[var(--text-muted)] disabled:opacity-45"
                           >
                             <Plus className="h-4 w-4" aria-hidden="true" />
                           </button>
@@ -573,343 +592,448 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
         </section>
 
         <aside aria-label="Keranjang transaksi" className="mt-4 min-w-0 lg:mt-0 lg:flex lg:min-h-0 lg:flex-col">
-          <Card className="flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-            <div className="flex flex-none items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
-              <div className="flex items-center gap-2">
-                <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Keranjang</h2>
-                <span className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
-                  {formatNumber(itemCount)} item
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="table-danger"
-                size="sm"
-                disabled={cart.length === 0}
-                onClick={() => setClearOpen(true)}
-                aria-label="Kosongkan keranjang"
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Kosongkan
-              </Button>
-            </div>
-
-            <div className="flex-none space-y-3 border-b border-[var(--border)] px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
-                  Pelanggan &amp; Kendaraan
-                </p>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="secondary" size="sm" aria-label="Tambah Pelanggan atau Kendaraan">
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Pelanggan / Kendaraan
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setCustomerDialogOpen(true)}>
-                      <UserPlus aria-hidden="true" />
-                      Tambah Pelanggan Baru
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={!customerId}
-                      onSelect={() => {
-                        if (customerId) setVehicleDialogOpen(true);
-                      }}
-                    >
-                      <Car aria-hidden="true" />
-                      Tambah Kendaraan Baru
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="pos-customer">Pelanggan</Label>
-                <CustomerCombobox id="pos-customer" value={customerId} onChange={handleCustomerChange} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="pos-vehicle">Kendaraan (Plat Nomor)</Label>
-                <VehicleCombobox
-                  id="pos-vehicle"
-                  customerId={customerId}
-                  value={vehicle}
-                  onChange={handleVehicleChange}
-                />
-              </div>
-              {!customerId ? (
-                <p className="text-[11.5px] text-[var(--text-muted)]">
-                  Boleh cari plat nomor langsung; pelanggan terisi otomatis saat kendaraan dipilih.
-                </p>
-              ) : null}
-            </div>
-
-            <div className="space-y-2.5 px-4 py-3">
-              {cart.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
-                  <ShoppingCart className="h-7 w-7 text-[var(--border-strong)]" aria-hidden="true" />
-                  <p className="text-[12.5px] text-[var(--text-muted)]">
-                    Keranjang kosong. Tambahkan jasa atau sparepart dari katalog.
-                  </p>
+          <Card className="flex flex-col overflow-hidden lg:min-h-0 lg:flex-1">
+            {step === "cart" ? (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <div className="flex flex-none items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Keranjang</h2>
+                    <span className="inline-flex h-[22px] items-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 text-[11px] font-semibold text-[var(--text-muted)]">
+                      {formatNumber(itemCount)} item
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="table-danger"
+                    size="sm"
+                    disabled={cart.length === 0}
+                    onClick={() => setClearOpen(true)}
+                    aria-label="Kosongkan keranjang"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Kosongkan
+                  </Button>
                 </div>
-              ) : (
-                cart.map((line) => {
-                  const atStockLimit =
-                    line.itemType === "part" && line.stockQty !== null && line.quantity >= line.stockQty;
-                  return (
-                    <div
-                      key={line.catalogItemId}
-                      className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-3"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[13.5px] font-semibold leading-5">{line.name}</p>
-                          <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
-                            {line.itemType === "service" ? "Jasa" : "Sparepart"} · {formatCurrency(line.unitPrice)}
-                          </p>
-                        </div>
-                        <p className="shrink-0 text-[13.5px] font-semibold tabular-nums">
-                          {formatCurrency(line.unitPrice * line.quantity)}
-                        </p>
-                      </div>
-                      <div className="mt-2.5 flex items-center justify-between gap-2">
-                        <div className="flex h-9 items-center overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface)]">
-                          <button
-                            type="button"
-                            aria-label={`Kurangi ${line.name}`}
-                            disabled={line.quantity <= 1}
-                            onClick={() => handleSetQuantity(line.catalogItemId, line.quantity - 1)}
-                            className="focus-ring inline-flex h-9 w-8 items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-2)] disabled:opacity-40"
-                          >
-                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <span className="min-w-[28px] text-center text-[12.5px] font-bold tabular-nums">
-                            {line.quantity}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`Tambah ${line.name}`}
-                            disabled={atStockLimit}
-                            onClick={() => handleSetQuantity(line.catalogItemId, line.quantity + 1)}
-                            className="focus-ring inline-flex h-9 w-8 items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-2)] disabled:opacity-40"
-                          >
+
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  <div className="space-y-3 border-b border-[var(--border)] px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                        Pelanggan &amp; Kendaraan
+                      </p>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="secondary" size="sm" aria-label="Tambah Pelanggan atau Kendaraan">
                             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="table-danger"
-                          size="sm"
-                          onClick={() => handleRemoveLine(line.catalogItemId)}
-                          aria-label={`Hapus ${line.name} dari keranjang`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Hapus
-                        </Button>
-                      </div>
+                            Pelanggan / Kendaraan
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setCustomerDialogOpen(true)}>
+                            <UserPlus aria-hidden="true" />
+                            Tambah Pelanggan Baru
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            disabled={!customerId}
+                            onSelect={() => {
+                              if (customerId) setVehicleDialogOpen(true);
+                            }}
+                          >
+                            <Car aria-hidden="true" />
+                            Tambah Kendaraan Baru
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
-                  );
-                })
-              )}
-            </div>
 
-            <div className="flex-none space-y-2.5 border-t border-[var(--border)] px-4 py-3">
-              {vehicle ? (
-                <div className="space-y-1.5">
-                  <Label htmlFor="pos-odometer">KM Saat Servis</Label>
-                  <Input
-                    id="pos-odometer"
-                    inputMode="numeric"
-                    value={odometerInput}
-                    onChange={(event) => setOdometerInput(event.target.value.replace(/[^\d]/g, ""))}
-                    placeholder="mis. 68400"
-                    className="tabular-nums"
-                  />
-                  <p className="text-[12px] text-[var(--text-muted)]">(opsional)</p>
-                </div>
-              ) : null}
-              <div className="space-y-1.5">
-                <Label htmlFor="pos-notes">Catatan Pengerjaan</Label>
-                <Textarea
-                  id="pos-notes"
-                  rows={2}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Mis. servis rutin 10.000 km…"
-                  className="min-h-[58px]"
-                />
-                <p className="text-[12px] text-[var(--text-muted)]">(opsional)</p>
-              </div>
-            </div>
-
-            <div className="flex-none space-y-2.5 border-t border-[var(--border)] px-4 py-3">
-              <div className="space-y-0.5 text-left">
-                <p className="text-[12px] text-[var(--text-muted)]">Subtotal</p>
-                <p className="text-[13px] font-medium tabular-nums">{formatCurrency(subtotal)}</p>
-              </div>
-              <div className="space-y-1 text-left">
-                <Label htmlFor="pos-discount" className="text-[12px] font-normal text-[var(--text-muted)]">
-                  Diskon
-                </Label>
-                <CurrencyInput
-                  id="pos-discount"
-                  aria-label="Diskon nominal rupiah"
-                  value={discountAmount > 0 ? discountAmount : null}
-                  onValueChange={(value) => setDiscount(value === null ? null : clampDiscount(value, subtotal))}
-                  disabled={cart.length === 0}
-                />
-              </div>
-              {taxAmount > 0 ? (
-                <div className="space-y-0.5 text-left">
-                  <p className="text-[12px] text-[var(--text-muted)]">Pajak ({taxRatePercent}%)</p>
-                  <p className="text-[13px] font-medium tabular-nums">{formatCurrency(taxAmount)}</p>
-                </div>
-              ) : null}
-              <div className="space-y-0.5 border-t border-[var(--border)] pt-2.5 text-left">
-                <p className="text-[13px] font-semibold">Total Tagihan</p>
-                <p className="text-[20px] font-bold leading-tight tracking-[-0.02em] tabular-nums">
-                  {formatCurrency(total)}
-                </p>
-              </div>
-              {showRounding ? (
-                <>
-                  <div className="flex items-center justify-between gap-2 text-left">
-                    <p className="text-[12px] text-[var(--text-muted)]">Pembulatan Tunai</p>
-                    <p className="text-[13px] font-medium tabular-nums">
-                      {roundingAdjustment > 0 ? "+" : roundingAdjustment < 0 ? "−" : ""}
-                      {formatCurrency(Math.abs(roundingAdjustment))}
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-dashed border-[var(--border)] pt-2 text-left">
-                    <p className="text-[13px] font-semibold">Total Bayar</p>
-                    <p className="text-[16px] font-bold tabular-nums">{formatCurrency(payableTotal)}</p>
-                  </div>
-                </>
-              ) : null}
-            </div>
-
-            <div className="flex-none space-y-3 border-t border-[var(--border)] px-4 py-3">
-              <p className="text-[13px] font-medium">Metode Pembayaran</p>
-              <div
-                role="tablist"
-                aria-label="Metode pembayaran"
-                className="flex gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] p-1"
-              >
-                {PAYMENT_METHODS.map((method) => {
-                  const active = method.value === paymentMethod;
-                  return (
-                    <button
-                      key={method.value}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => {
-                        setPaymentMethod(method.value);
-                        setSubmitError(null);
-                      }}
-                      className={cn(
-                        "focus-ring h-9 flex-1 rounded-lg px-2 text-[12.5px] font-semibold transition-colors",
-                        active
-                          ? "bg-[var(--surface)] text-[var(--text)] shadow-card dark:shadow-none"
-                          : "text-[var(--text-muted)] hover:text-[var(--text)]",
-                      )}
-                    >
-                      {method.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {paymentMethod === "cash" ? (
-                <>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="pos-paid">Uang Diterima</Label>
-                    <CurrencyInput
-                      id="pos-paid"
-                      aria-label="Uang Diterima"
-                      value={paid}
-                      onValueChange={(value) => {
-                        setPaid(value);
-                        setSubmitError(null);
-                      }}
-                      aria-invalid={showInsufficient || undefined}
-                    />
-                    {showInsufficient ? (
-                      <p role="alert" className="text-[12px] text-[var(--danger)]">
-                        Kurang {formatCurrency(payableTotal - paidAmount)}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="pos-customer">Pelanggan</Label>
+                      <CustomerCombobox id="pos-customer" value={customerId} onChange={handleCustomerChange} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="pos-vehicle">Kendaraan (Plat Nomor)</Label>
+                      <VehicleCombobox
+                        id="pos-vehicle"
+                        customerId={customerId}
+                        value={vehicle}
+                        onChange={handleVehicleChange}
+                      />
+                    </div>
+                    {!customerId ? (
+                      <p className="text-[11.5px] text-[var(--text-muted)]">
+                        Boleh cari plat nomor langsung; pelanggan terisi otomatis saat kendaraan dipilih.
                       </p>
                     ) : null}
+                    {vehicle ? (
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-odometer" className="text-[12px] font-normal text-[var(--text-muted)]">
+                          KM Saat Servis <span className="font-normal">(opsional)</span>
+                        </Label>
+                        <Input
+                          id="pos-odometer"
+                          inputMode="numeric"
+                          value={odometerInput}
+                          onChange={(event) => setOdometerInput(event.target.value.replace(/[^\d]/g, ""))}
+                          placeholder="mis. 68400"
+                          className="tabular-nums"
+                        />
+                      </div>
+                    ) : null}
                   </div>
-                  {suggestions.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {suggestions.map((value, index) => (
-                        <button
-                          key={value}
-                          type="button"
-                          onClick={() => {
+
+                  <div className="space-y-2.5 px-4 py-3">
+                    {cart.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center px-4 pb-7 pt-6 text-center">
+                        <EmptyIllustration name="empty-cart" className="w-28" />
+                        <p className="mt-2.5 text-[13px] font-medium">Keranjang masih kosong</p>
+                        <p className="mt-1 max-w-[250px] text-[12px] text-[var(--text-muted)]">
+                          Pilih jasa atau sparepart dari katalog untuk mulai transaksi.
+                        </p>
+                      </div>
+                    ) : (
+                      cart.map((line) => {
+                        const atStockLimit =
+                          line.itemType === "part" && line.stockQty !== null && line.quantity >= line.stockQty;
+                        return (
+                          <div
+                            key={line.catalogItemId}
+                            className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--border-strong)]"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[13px] font-semibold leading-5">{line.name}</p>
+                                <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                                  {line.itemType === "service" ? "Jasa" : "Sparepart"} · {formatCurrency(line.unitPrice)}
+                                </p>
+                              </div>
+                              <p className="shrink-0 text-[13px] font-semibold tabular-nums">
+                                {formatCurrency(line.unitPrice * line.quantity)}
+                              </p>
+                            </div>
+                            <div className="mt-2.5 flex items-center justify-between gap-2">
+                              <div className="flex h-9 items-center overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface)]">
+                                <button
+                                  type="button"
+                                  aria-label={`Kurangi ${line.name}`}
+                                  disabled={line.quantity <= 1}
+                                  onClick={() => handleSetQuantity(line.catalogItemId, line.quantity - 1)}
+                                  className="focus-ring inline-flex h-9 w-8 items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-2)] disabled:opacity-40"
+                                >
+                                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <span className="min-w-[26px] text-center text-[12.5px] font-bold tabular-nums">
+                                  {line.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={`Tambah ${line.name}`}
+                                  disabled={atStockLimit}
+                                  onClick={() => handleSetQuantity(line.catalogItemId, line.quantity + 1)}
+                                  className="focus-ring inline-flex h-9 w-8 items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-2)] disabled:opacity-40"
+                                >
+                                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="table-danger"
+                                size="sm"
+                                onClick={() => handleRemoveLine(line.catalogItemId)}
+                                aria-label={`Hapus ${line.name} dari keranjang`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                Hapus
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex-none space-y-2.5 border-t border-[var(--border)] px-4 py-3 pb-3.5">
+                  <div className="flex items-center justify-between gap-2 text-left">
+                    <p className="text-[12.5px] text-[var(--text-muted)]">Subtotal</p>
+                    <p className="text-[13px] font-semibold tabular-nums">{formatCurrency(subtotal)}</p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2 text-left">
+                    <p className="text-[13px] font-semibold">Total Tagihan</p>
+                    <p className="text-[22px] font-bold leading-tight tracking-[-0.02em] tabular-nums">
+                      {formatCurrency(total)}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    className="w-full"
+                    disabled={cart.length === 0}
+                    onClick={() => {
+                      setSubmitError(null);
+                      setStep("payment");
+                    }}
+                  >
+                    Lanjut Bayar
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <div className="flex flex-none items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setStep("cart")}
+                      aria-label="Kembali ke keranjang"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      Kembali
+                    </Button>
+                    <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Pembayaran</h2>
+                    <span className="inline-flex h-[22px] items-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 text-[11px] font-semibold text-[var(--text-muted)]">
+                      {formatNumber(itemCount)} item
+                    </span>
+                  </div>
+                </div>
+
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  <div className="space-y-3 border-b border-[var(--border)] px-4 py-3">
+                    <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-[12.5px] font-semibold">
+                          {selectedCustomer?.name ?? "Walk-in"}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11.5px] text-[var(--text-muted)]">
+                          {vehicle ? (
+                            <>
+                              <span className="font-mono">{vehicle.plate_number}</span> · {vehicle.brand} {vehicle.model}
+                              {vehicle.year ? ` ${vehicle.year}` : ""}
+                            </>
+                          ) : (
+                            "Tanpa kendaraan"
+                          )}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-[11.5px] text-[var(--text-muted)]">Total Tagihan</p>
+                        <p className="text-[15px] font-bold tabular-nums">{formatCurrency(total)}</p>
+                      </div>
+                    </div>
+                    {discountAmount > 0 || taxAmount > 0 ? (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-left">
+                          <p className="text-[12px] text-[var(--text-muted)]">Subtotal</p>
+                          <p className="text-[12.5px] font-medium tabular-nums">{formatCurrency(subtotal)}</p>
+                        </div>
+                        {discountAmount > 0 ? (
+                          <div className="flex items-center justify-between gap-2 text-left">
+                            <p className="text-[12px] text-[var(--text-muted)]">Diskon</p>
+                            <p className="text-[12.5px] font-medium tabular-nums">−{formatCurrency(discountAmount)}</p>
+                          </div>
+                        ) : null}
+                        {taxAmount > 0 ? (
+                          <div className="flex items-center justify-between gap-2 text-left">
+                            <p className="text-[12px] text-[var(--text-muted)]">Pajak ({taxRatePercent}%)</p>
+                            <p className="text-[12.5px] font-medium tabular-nums">{formatCurrency(taxAmount)}</p>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-2.5 border-b border-[var(--border)] px-4 py-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="pos-discount" className="text-[12px] font-medium text-[var(--text-muted)]">
+                        Diskon <span className="font-normal">(opsional)</span>
+                      </Label>
+                      <CurrencyInput
+                        id="pos-discount"
+                        aria-label="Diskon nominal rupiah"
+                        value={discountAmount > 0 ? discountAmount : null}
+                        onValueChange={(value) => setDiscount(value === null ? null : clampDiscount(value, subtotal))}
+                        disabled={cart.length === 0}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="pos-notes" className="text-[12px] font-medium text-[var(--text-muted)]">
+                        Catatan Pengerjaan <span className="font-normal">(opsional)</span>
+                      </Label>
+                      <Textarea
+                        id="pos-notes"
+                        rows={2}
+                        value={notes}
+                        onChange={(event) => setNotes(event.target.value)}
+                        placeholder="Mis. servis rutin 10.000 km…"
+                        className="min-h-[58px]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5 border-b border-[var(--border)] px-4 py-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                      Metode Pembayaran
+                    </p>
+                    <div
+                      role="tablist"
+                      aria-label="Metode pembayaran"
+                      className="grid grid-cols-4 gap-1 rounded-[11px] border border-[var(--border)] bg-[var(--surface-2)] p-[3px]"
+                    >
+                      {PAYMENT_METHODS.map((method) => {
+                        const active = method.value === paymentMethod;
+                        return (
+                          <button
+                            key={method.value}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => {
+                              setPaymentMethod(method.value);
+                              setSubmitError(null);
+                            }}
+                            className={cn(
+                              "focus-ring h-[38px] rounded-lg px-2 text-[12.5px] font-semibold transition-colors",
+                              active
+                                ? "bg-[var(--surface)] text-[var(--accent)] shadow-[0_1px_2px_rgba(15,23,42,0.1)]"
+                                : "text-[var(--text-muted)] hover:text-[var(--text)]",
+                            )}
+                          >
+                            {method.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {paymentMethod === "cash" ? (
+                    <div className="space-y-2.5 border-b border-[var(--border)] px-4 py-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-paid">Uang Diterima</Label>
+                        <CurrencyInput
+                          id="pos-paid"
+                          aria-label="Uang Diterima"
+                          value={paid}
+                          onValueChange={(value) => {
                             setPaid(value);
                             setSubmitError(null);
                           }}
-                          className="focus-ring h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11.5px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)]"
+                          aria-invalid={showInsufficient || undefined}
+                        />
+                        {showInsufficient ? (
+                          <p role="alert" className="text-[12px] text-[var(--danger)]">
+                            Kurang {formatCurrency(payableTotal - paidAmount)}
+                          </p>
+                        ) : null}
+                      </div>
+                      {suggestions.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {suggestions.map((value, index) => (
+                            <button
+                              key={value}
+                              type="button"
+                              onClick={() => {
+                                setPaid(value);
+                                setSubmitError(null);
+                              }}
+                              className="focus-ring h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11.5px] font-semibold tabular-nums text-[var(--text)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+                            >
+                              {index === 0 ? "Uang Pas" : formatCurrency(value)}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                      {showRounding ? (
+                        <>
+                          <div className="flex items-center justify-between gap-2 text-left">
+                            <p className="text-[12px] text-[var(--text-muted)]">Pembulatan Tunai</p>
+                            <p className="text-[12.5px] font-semibold tabular-nums">
+                              {roundingAdjustment > 0 ? "+" : roundingAdjustment < 0 ? "−" : ""}
+                              {formatCurrency(Math.abs(roundingAdjustment))}
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-left">
+                            <p className="text-[12px] text-[var(--text-muted)]">Total Bayar Tunai</p>
+                            <p className="text-[12.5px] font-semibold tabular-nums">{formatCurrency(payableTotal)}</p>
+                          </div>
+                        </>
+                      ) : null}
+                      <div
+                        className={cn(
+                          "flex items-center justify-between gap-2 rounded-[10px] px-3 py-2.5",
+                          showInsufficient ? "bg-[var(--danger-soft)]" : "bg-[var(--accent-soft)]",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "text-[12px] font-semibold",
+                            showInsufficient ? "text-[var(--danger)]" : "text-[var(--accent)]",
+                          )}
                         >
-                          {index === 0 ? "Uang Pas" : formatCurrency(value)}
-                        </button>
-                      ))}
+                          Kembalian
+                        </span>
+                        <span
+                          className={cn(
+                            "text-[18px] font-bold leading-none tracking-[-0.01em] tabular-nums",
+                            showInsufficient ? "text-[var(--danger)]" : "text-[var(--accent)]",
+                          )}
+                        >
+                          {formatCurrency(changeAmount)}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 border-b border-[var(--border)] px-4 py-3">
+                      <Label htmlFor="pos-reference">Referensi Pembayaran</Label>
+                      <Input
+                        id="pos-reference"
+                        value={reference}
+                        onChange={(event) => setReference(event.target.value)}
+                        placeholder={
+                          paymentMethod === "card" ? "4 digit terakhir kartu…" : "Nomor referensi transfer…"
+                        }
+                      />
+                      <p className="text-[12px] text-[var(--text-muted)]">(opsional)</p>
+                    </div>
+                  )}
+
+                  {submitError ? (
+                    <div className="px-4 py-3">
+                      <p
+                        role="alert"
+                        className="flex items-start gap-2 rounded-[10px] border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2.5 text-[12.5px] text-[var(--danger)]"
+                      >
+                        <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        {submitError}
+                      </p>
                     </div>
                   ) : null}
-                  <div className="space-y-0.5 text-left">
-                    <p className="text-[12px] text-[var(--text-muted)]">Kembalian</p>
-                    <p
-                      className={cn(
-                        "text-[15px] font-bold tabular-nums",
-                        changeAmount > 0 && "text-[var(--success)]",
-                      )}
-                    >
-                      {formatCurrency(changeAmount)}
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <div className="space-y-1.5">
-                  <Label htmlFor="pos-reference">Referensi Pembayaran</Label>
-                  <Input
-                    id="pos-reference"
-                    value={reference}
-                    onChange={(event) => setReference(event.target.value)}
-                    placeholder={
-                      paymentMethod === "card" ? "4 digit terakhir kartu…" : "Nomor referensi transfer…"
-                    }
-                  />
-                  <p className="text-[12px] text-[var(--text-muted)]">(opsional)</p>
                 </div>
-              )}
 
-              {submitError ? (
-                <p
-                  role="alert"
-                  className="flex items-start gap-2 rounded-[10px] border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2.5 text-[12.5px] text-[var(--danger)]"
-                >
-                  <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  {submitError}
-                </p>
-              ) : null}
-
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                className="w-full"
-                loading={mutation.isPending}
-                disabled={!canSubmit}
-                onClick={() => {
-                  setSubmitError(null);
-                  mutation.mutate();
-                }}
-              >
-                {!mutation.isPending ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
-                Simpan Transaksi
-              </Button>
-            </div>
+                <div className="flex-none space-y-2 border-t border-[var(--border)] px-4 py-3 pb-3.5">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    className="w-full"
+                    loading={mutation.isPending}
+                    disabled={!canSubmit}
+                    onClick={() => {
+                      setSubmitError(null);
+                      mutation.mutate();
+                    }}
+                  >
+                    {!mutation.isPending ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
+                    Bayar &amp; Simpan
+                  </Button>
+                  <p className="text-center text-[11.5px] text-[var(--text-muted)]">
+                    Nota dicetak setelah pembayaran tersimpan.
+                  </p>
+                </div>
+              </div>
+            )}
           </Card>
         </aside>
       </div>

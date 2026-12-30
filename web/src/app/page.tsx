@@ -115,6 +115,7 @@ export default function DashboardPage() {
               value={formatCurrency(data.today_revenue)}
               hint={`${data.today_transactions_count} transaksi lunas · sejak 00:00`}
               icon={<Wallet className="h-4 w-4" />}
+              tone="accent"
             />
             <StatCard
               label="Transaksi Selesai"

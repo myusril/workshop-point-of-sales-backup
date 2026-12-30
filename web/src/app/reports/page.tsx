@@ -126,7 +126,7 @@ export default function ReportsPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-5 py-4 shadow-card dark:shadow-none">
+      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-5 py-4 shadow-card">
         <div className="space-y-1.5">
           <Label htmlFor="report-from" className="text-[12px]">Dari Tanggal</Label>
           <Input

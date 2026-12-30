@@ -176,14 +176,14 @@ Setiap komponen wajib punya state: **default, hover, active, focus-visible, disa
 
 - Header: latar transparan, teks 11 px uppercase muted, border bawah 1 px.
 - Baris: 48 px, hover `--surface-2`, divider bawah 1 px `--border`.
-- Kolom angka rata kanan + tabular-nums; plat nomor memakai mono pill netral.
+- Kolom angka/nominal rata kiri + tabular-nums (selaras POSA-217); plat nomor memakai mono pill netral. Header & sel nominal memakai perataan yang sama agar mudah dipindai.
 - Aksi baris: borderless **ikon + teks**, rata kanan; `Edit`, `Nonaktifkan`/`Aktifkan`; `Hapus`/`Batalkan` berwarna danger.
 - Status memakai badge pill lembut (soft background + teks semantik), bukan toggle switch.
 - Responsif: di bawah 768 px web, tabel menjadi daftar kartu bertumpuk (bukan scroll horizontal).
 
 ### Navigasi
 
-- Web: sidebar kiri 240 px (logo, grup menu, profil di bawah), topbar 56 px berisi **breadcrumb satu-satunya tempat breadcrumb** + aksi global (tema, notifikasi ringan, avatar). Menu aktif: latar `--accent-soft`, teks `--accent`, ikon Lucide.
+- Web: sidebar kiri 240 px (logo, grup menu, profil di bawah), topbar 56 px berisi **breadcrumb satu-satunya tempat breadcrumb** + aksi global (tema, notifikasi ringan, avatar). Menu aktif: latar `--accent-soft`, teks `--accent`, ikon Lucide. Dropdown akun di sidebar desktop terbuka ke kanan (`side="right"`) agar tidak menutupi navigasi (POSA-217).
 - Mobile: tanpa sidebar; header halaman + bottom nav untuk Kasir, Riwayat, Pelanggan opsional; alur checkout memakai bottom sheet/full-screen sheet.
 - Breadcrumb tidak muncul di dalam kartu atau konten halaman.
 
@@ -233,7 +233,7 @@ Setiap komponen wajib punya state: **default, hover, active, focus-visible, disa
 
 ## 10. Aksesibilitas
 
-- Fokus terlihat jelas (ring 2 px `--accent`) pada semua elemen interaktif; urutan tab logis.
+- Fokus terlihat jelas (ring 2 px `--accent`) pada semua elemen interaktif; urutan tab logis. Kelas `.focus-ring` memakai ring halus (`color-mix` aksen 25%) tanpa `ring-offset-1` (selaras POSA-217).
 - Semua ikon dekoratif `aria-hidden`; tombol ikon-only punya `aria-label`.
 - Status tidak hanya bergantung warna: badge selalu berteks (Lunas, Void, Menipis, Habis).
 - Dialog/sheet memerangkap fokus, `Esc` menutup, fokus kembali ke pemicu.

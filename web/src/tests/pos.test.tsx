@@ -60,19 +60,50 @@ describe("PosWorkspace (/pos)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
     const cart = getCart();
+    expect(cart.getByRole("heading", { name: "Keranjang" })).toBeInTheDocument();
     expect(cart.getByText("1 item")).toBeInTheDocument();
     expect(cart.getByText("Ganti Oli Mesin")).toBeInTheDocument();
     expect(cart.getByText("Subtotal").parentElement).toHaveTextContent("Rp 75.000");
     expect(cart.getByText("Total Tagihan").parentElement).toHaveTextContent("Rp 75.000");
+    expect(cart.queryByLabelText("Uang Diterima")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Tambah Filter Oli ke keranjang" }));
     expect(cart.getByText("2 item")).toBeInTheDocument();
     expect(cart.getByText("Total Tagihan").parentElement).toHaveTextContent("Rp 110.000");
 
+    fireEvent.click(cart.getByRole("button", { name: /Lanjut Bayar/i }));
+    expect(cart.getByRole("heading", { name: "Pembayaran" })).toBeInTheDocument();
     const paymentTabs = cart
       .getAllByRole("tab")
       .filter((tab) => ["Tunai", "QRIS", "Transfer", "Kartu"].includes(tab.textContent ?? ""));
     expect(paymentTabs.map((tab) => tab.textContent)).toEqual(["Tunai", "QRIS", "Transfer", "Kartu"]);
+  });
+
+  it("mempertahankan state saat berpindah Langkah 1 ↔ Langkah 2 dan reset otomatis saat item terakhir dihapus", async () => {
+    renderPos();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    const cart = getCart();
+    fireEvent.click(cart.getByRole("button", { name: /Lanjut Bayar/i }));
+
+    fireEvent.change(cart.getByLabelText("Diskon nominal rupiah"), { target: { value: "5000" } });
+    fireEvent.change(cart.getByLabelText(/Catatan Pengerjaan/i), { target: { value: "Cek rem" } });
+    fireEvent.click(cart.getByRole("tab", { name: "QRIS" }));
+
+    fireEvent.click(cart.getByRole("button", { name: /Kembali/i }));
+    expect(cart.getByRole("heading", { name: "Keranjang" })).toBeInTheDocument();
+    expect(cart.getByText("Ganti Oli Mesin")).toBeInTheDocument();
+
+    fireEvent.click(cart.getByRole("button", { name: /Lanjut Bayar/i }));
+    expect(cart.getByLabelText("Diskon nominal rupiah")).toHaveValue("5.000");
+    expect(cart.getByLabelText(/Catatan Pengerjaan/i)).toHaveValue("Cek rem");
+    expect(cart.getByRole("tab", { name: "QRIS" })).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(cart.getByRole("button", { name: /Kembali/i }));
+    fireEvent.click(cart.getByRole("button", { name: /Hapus Ganti Oli Mesin dari keranjang/i }));
+    await waitFor(() => expect(cart.getByRole("heading", { name: "Keranjang" })).toBeInTheDocument());
+    expect(cart.getByText("0 item")).toBeInTheDocument();
+    expect(cart.getByText(/Keranjang masih kosong/)).toBeInTheDocument();
   });
 
   it("memvalidasi uang tunai, menghitung kembalian, lalu menyimpan transaksi dan menawarkan Cetak Nota", async () => {
@@ -81,8 +112,9 @@ describe("PosWorkspace (/pos)", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
     const cart = getCart();
+    fireEvent.click(cart.getByRole("button", { name: /Lanjut Bayar/i }));
     const paidInput = cart.getByLabelText("Uang Diterima");
-    const submit = cart.getByRole("button", { name: "Simpan Transaksi" });
+    const submit = cart.getByRole("button", { name: /Bayar & Simpan/i });
 
     fireEvent.change(paidInput, { target: { value: "50000" } });
     expect(paidInput).toHaveValue("50.000");
@@ -115,7 +147,7 @@ describe("PosWorkspace (/pos)", () => {
     const printLink = screen.getByRole("link", { name: /Cetak Nota/ });
     expect(printLink.getAttribute("href")).toMatch(/^\/transactions\/[^?]+\?print=1$/);
     await waitFor(() => expect(cart.getByText("0 item")).toBeInTheDocument());
-    expect(cart.getByText(/Keranjang kosong/)).toBeInTheDocument();
+    expect(cart.getByText(/Keranjang masih kosong/)).toBeInTheDocument();
   });
 
   it("Kosongkan meminta konfirmasi lalu mengosongkan keranjang", async () => {
@@ -130,7 +162,8 @@ describe("PosWorkspace (/pos)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ya, Kosongkan" }));
 
     await waitFor(() => expect(cart.getByText("0 item")).toBeInTheDocument());
-    expect(cart.getByText(/Keranjang kosong/)).toBeInTheDocument();
+    expect(cart.getByRole("heading", { name: "Keranjang" })).toBeInTheDocument();
+    expect(cart.getByText(/Keranjang masih kosong/)).toBeInTheDocument();
   });
 
   it("memilih pelanggan & kendaraan lewat combobox searchable serta preselect dari tautan detail", async () => {

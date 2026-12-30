@@ -51,8 +51,10 @@ const config: Config = {
         full: "999px",
       },
       boxShadow: {
-        card: "0 1px 2px rgba(15, 23, 42, 0.04)",
-        dialog: "0 16px 40px rgba(15, 23, 42, 0.18)",
+        card: "var(--shadow-card)",
+        "card-hover": "var(--shadow-card-hover)",
+        pop: "var(--shadow-pop)",
+        dialog: "var(--shadow-pop)",
       },
       keyframes: {
         "fade-in": {
