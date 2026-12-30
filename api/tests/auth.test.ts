@@ -144,6 +144,31 @@ describe('health & auth', () => {
     expect((logout.headers.get('set-cookie') ?? '').toLowerCase()).toContain('max-age=0');
   });
 
+  it('accepts cookie-only refresh & logout with application/json Content-Type and empty body', async () => {
+    const response = await env.request('POST', '/api/v1/auth/login', {
+      headers: { 'x-client-type': 'web' },
+      body: { username: 'owner', password: 'owner12345' },
+    });
+    expect(response.status).toBe(200);
+    const cookieHeader = (response.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    expect(cookieHeader).toContain('refresh_token=');
+
+    const refreshed = await env.request('POST', '/api/v1/auth/refresh', {
+      headers: { cookie: cookieHeader, 'content-type': 'application/json', 'x-client-type': 'web' },
+    });
+    expect(refreshed.status).toBe(200);
+    const rotatedCookie = (refreshed.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    expect(rotatedCookie).toContain('refresh_token=');
+    expect(rotatedCookie).not.toBe(cookieHeader);
+
+    const logout = await env.request('POST', '/api/v1/auth/logout', {
+      headers: { cookie: rotatedCookie, 'content-type': 'application/json', 'x-client-type': 'web' },
+    });
+    expect(logout.status).toBe(200);
+    expect(logout.json.data.logged_out).toBe(true);
+    expect((logout.headers.get('set-cookie') ?? '').toLowerCase()).toContain('max-age=0');
+  });
+
   it('revokes refresh token on logout even when access token is expired', async () => {
     const kasir = await env.login('kasir1', 'kasir12345');
     const nowSeconds = Math.floor(Date.now() / 1000);

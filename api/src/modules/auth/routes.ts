@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import type { Context, Next } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AppConfig } from '../../env';
 import { appError } from '../../lib/errors';
@@ -23,6 +24,21 @@ import {
 
 const REFRESH_COOKIE = 'refresh_token';
 const REFRESH_COOKIE_PATH = '/api/v1/auth';
+const JSON_CONTENT_TYPE = /^application\/([a-z-.]+\+)?json/i;
+
+async function acceptEmptyJsonBody(c: Context<AppEnv>, next: Next) {
+  const contentType = c.req.header('content-type') ?? '';
+  if (!JSON_CONTENT_TYPE.test(contentType)) return next();
+  const raw = c.req.raw;
+  const text = raw.body === null ? '' : await raw.clone().text();
+  if (text.trim() === '') {
+    const headers = new Headers(raw.headers);
+    headers.delete('content-length');
+    const patched = new Request(raw.url, { method: raw.method, headers, body: '{}' });
+    (c.req as { raw: Request }).raw = patched;
+  }
+  await next();
+}
 
 type Deps = {
   auth: AuthService;
@@ -67,6 +83,9 @@ export function createAuthRoutes(deps: Deps) {
     }
     return c.json({ data: result }, 200);
   });
+
+  app.use('/auth/refresh', acceptEmptyJsonBody);
+  app.use('/auth/logout', acceptEmptyJsonBody);
 
   const refreshRoute = createRoute({
     method: 'post',

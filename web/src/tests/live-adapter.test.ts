@@ -296,8 +296,10 @@ describe("liveAdapter sesi web (B-01)", () => {
     const [refreshUrl, refreshInit] = fetchMock.mock.calls[1];
     expect(String(refreshUrl)).toMatch(/\/auth\/refresh$/);
     expect(refreshInit?.credentials).toBe("include");
-    expect((refreshInit?.headers as Record<string, string>)["X-Client-Type"]).toBe("web");
-    expect(refreshInit?.body).toBeUndefined();
+    const refreshHeaders = refreshInit?.headers as Record<string, string>;
+    expect(refreshHeaders["X-Client-Type"]).toBe("web");
+    expect(refreshHeaders["Content-Type"]).toBe("application/json");
+    expect(refreshInit?.body).toBe("{}");
 
     const me = await liveAdapter.me();
     expect(me.username).toBe("owner");
@@ -343,6 +345,8 @@ describe("liveAdapter sesi web (B-01)", () => {
     const [, refreshInit] = fetchMock.mock.calls[2];
     expect(String(fetchMock.mock.calls[2][0])).toMatch(/\/auth\/refresh$/);
     expect((refreshInit?.headers as Record<string, string>)["X-Client-Type"]).toBe("web");
+    expect((refreshInit?.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+    expect(refreshInit?.body).toBe("{}");
     expect(refreshInit?.credentials).toBe("include");
 
     const [, retryInit] = fetchMock.mock.calls[3];
@@ -355,6 +359,54 @@ describe("liveAdapter sesi web (B-01)", () => {
     expect((logoutInit?.headers as Record<string, string>)["X-Client-Type"]).toBe("web");
     expect(logoutInit?.credentials).toBe("include");
     expect(JSON.parse(String(logoutInit?.body))).toEqual({ refresh_token: "ref-2" });
+  });
+});
+
+describe("liveAdapter auth/refresh POSA-216", () => {
+  afterEach(() => {
+    clearLiveTokens();
+    vi.restoreAllMocks();
+  });
+
+  const user = {
+    id: "usr-owner",
+    name: "Owner",
+    username: "owner",
+    role: "owner",
+    role_id: "role-owner",
+    role_code: "owner",
+    role_name: "Owner",
+    is_active: true,
+  };
+
+  it("refresh selalu mengirim body {} dengan Content-Type application/json", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse({
+        data: { access_token: "acc-1", refresh_token: "ref-1", expires_in: 900, user },
+      }),
+    );
+
+    await liveAdapter.refresh();
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/auth\/refresh$/);
+    const headers = init?.headers as Record<string, string>;
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(init?.body).toBe("{}");
+  });
+
+  it("request tanpa body tidak mengirim Content-Type application/json", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse({ data: user }));
+
+    await liveAdapter.me();
+
+    const [, init] = fetchMock.mock.calls[0];
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    expect(init?.body).toBeUndefined();
+    expect(headers["Content-Type"]).toBeUndefined();
+    expect(headers["X-Client-Type"]).toBe("web");
   });
 });
 

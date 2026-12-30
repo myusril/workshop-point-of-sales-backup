@@ -82,7 +82,7 @@ async function request<T>(
   allowRetry = true,
 ): Promise<T> {
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
     "X-Client-Type": "web",
     ...(options.headers ?? {}),
   };
@@ -103,6 +103,7 @@ async function request<T>(
     try {
       const refreshed = await request<{ data: LoginResult }>("/auth/refresh", {
         method: "POST",
+        body: {},
         auth: false,
       });
       setSessionTokens(refreshed.data);
@@ -142,6 +143,7 @@ async function requestBinary(
     try {
       const refreshed = await request<{ data: LoginResult }>("/auth/refresh", {
         method: "POST",
+        body: {},
         auth: false,
       });
       setSessionTokens(refreshed.data);
@@ -170,6 +172,7 @@ export const liveAdapter: MockAdapter = {
   async refresh() {
     const result = await request<{ data: LoginResult }>("/auth/refresh", {
       method: "POST",
+      body: {},
       auth: false,
     });
     setSessionTokens(result.data);
