@@ -26,7 +26,14 @@ export function LogoMark({ className }: { className?: string }) {
 export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5 text-[var(--text)]", className)}>
-      <LogoMark className={compact ? "h-6 w-6" : "h-7 w-7"} />
+      <span
+        className={cn(
+          "inline-flex shrink-0 items-center justify-center bg-[var(--accent)] text-[var(--accent-contrast)]",
+          compact ? "h-8 w-8 rounded-[9px]" : "h-9 w-9 rounded-[11px]",
+        )}
+      >
+        <LogoMark className={compact ? "h-4 w-4" : "h-5 w-5"} />
+      </span>
       {!compact ? (
         <span className="text-[19px] font-semibold leading-none tracking-[-0.02em]">AutoPOS</span>
       ) : null}
