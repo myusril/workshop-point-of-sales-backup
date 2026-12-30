@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { SupplierDialog } from "@/components/supplier-dialog";
 import { ActiveBadge } from "@/components/badges";
+import { RowActionsMenu, type RowActionEntry } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -123,44 +124,45 @@ export default function SuppliersPage() {
       header: "Aksi",
       headerClassName: "text-right",
       className: "text-right",
-      cell: (supplier) => (
-        <div className="flex justify-end gap-1">
-          {canUpdate ? (
-            <>
-              <Button
-                variant="table"
-                size="sm"
-                onClick={() => {
-                  setEditing(supplier);
-                  setDialogOpen(true);
-                }}
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                Ubah
-              </Button>
-              <Button
-                variant={supplier.is_active ? "table-danger" : "table"}
-                size="sm"
-                loading={toggleMutation.isPending && toggleMutation.variables?.id === supplier.id}
-                onClick={() => toggleMutation.mutate(supplier)}
-              >
-                {supplier.is_active ? (
-                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                {supplier.is_active ? "Nonaktifkan" : "Aktifkan"}
-              </Button>
-            </>
-          ) : null}
-          {canDelete ? (
-            <Button variant="table-danger" size="sm" onClick={() => setDeleting(supplier)}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Hapus
-            </Button>
-          ) : null}
-        </div>
-      ),
+      cell: (supplier) => {
+        const actions: RowActionEntry[] = [];
+        if (canUpdate) {
+          actions.push(
+            {
+              key: "edit",
+              label: "Ubah",
+              icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
+              onSelect: () => {
+                setEditing(supplier);
+                setDialogOpen(true);
+              },
+            },
+            {
+              key: "toggle",
+              label: supplier.is_active ? "Nonaktifkan" : "Aktifkan",
+              icon: supplier.is_active ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              ),
+              destructive: supplier.is_active,
+              loading: toggleMutation.isPending && toggleMutation.variables?.id === supplier.id,
+              onSelect: () => toggleMutation.mutate(supplier),
+            },
+          );
+        }
+        if (canDelete) {
+          if (canUpdate) actions.push({ type: "separator" });
+          actions.push({
+            key: "delete",
+            label: "Hapus",
+            icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
+            destructive: true,
+            onSelect: () => setDeleting(supplier),
+          });
+        }
+        return <RowActionsMenu actions={actions} />;
+      },
     },
   ];
 

@@ -49,6 +49,17 @@ function desktopRow(label: string): HTMLElement {
   return cell.closest("tr") as HTMLElement;
 }
 
+async function openRowMenu(row: HTMLElement) {
+  const trigger = within(row).getByRole("button", { name: /Buka menu aksi/i });
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  return screen.findByRole("menu");
+}
+
+async function chooseMenuItem(row: HTMLElement, name: RegExp) {
+  const menu = await openRowMenu(row);
+  fireEvent.click(within(menu).getByRole("menuitem", { name }));
+}
+
 describe("Halaman Role & Hak Akses", () => {
   beforeEach(async () => {
     resetMockDb();
@@ -95,7 +106,7 @@ describe("Halaman Role & Hak Akses", () => {
     const gudangRow = desktopRow("Gudang");
     expect(within(gudangRow).getByText("0 akun")).toBeInTheDocument();
 
-    fireEvent.click(within(gudangRow).getByRole("button", { name: /Hapus/i }));
+    await chooseMenuItem(gudangRow, /Hapus/i);
     const confirmDialog = await screen.findByRole("dialog");
     expect(within(confirmDialog).getByRole("heading", { name: "Hapus Role" })).toBeInTheDocument();
     const confirmButton = within(confirmDialog).getByRole("button", { name: /^Hapus Role$/ });
@@ -119,7 +130,7 @@ describe("Halaman Role & Hak Akses", () => {
     const row = desktopRow("Kepala Mekanik");
     expect(within(row).getByText("1 akun")).toBeInTheDocument();
 
-    fireEvent.click(within(row).getByRole("button", { name: /Hapus/i }));
+    await chooseMenuItem(row, /Hapus/i);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Role Masih Digunakan")).toBeInTheDocument();
     expect(within(dialog).getByText(/masih dipakai oleh 1 akun/i)).toBeInTheDocument();
@@ -182,7 +193,7 @@ describe("Halaman Role & Hak Akses", () => {
 
     selectTab("Role");
     await screen.findAllByText("Gudang");
-    fireEvent.click(within(desktopRow("Gudang")).getByRole("button", { name: /Hak Akses/i }));
+    await chooseMenuItem(desktopRow("Gudang"), /Hak Akses/i);
     await waitFor(() => {
       const checkbox = screen.getByRole("checkbox", { name: "Hak Akses Lihat" });
       expect(checkbox).toBeDisabled();

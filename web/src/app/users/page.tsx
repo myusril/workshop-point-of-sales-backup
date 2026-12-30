@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { UserDialog } from "@/components/user-dialog";
 import { ActiveBadge, RoleBadge } from "@/components/badges";
+import { RowActionsMenu, type RowActionEntry } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { User } from "@/lib/api/types";
@@ -75,38 +76,37 @@ export default function UsersPage() {
       className: "text-right",
       cell: (user) => {
         const isSelf = user.id === currentUser?.id;
-        return (
-          <div className="flex justify-end gap-1">
-            {can("users", "update") ? (
-              <Button
-                variant="table"
-                size="sm"
-                onClick={() => {
-                  setEditing(user);
-                  setDialogOpen(true);
-                }}
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                Edit
-              </Button>
-            ) : null}
-            <Button
-              variant={user.is_active ? "table-danger" : "table"}
-              size="sm"
-              disabled={isSelf || !can("users", "update")}
-              title={isSelf ? "Akun sendiri tidak dapat dinonaktifkan" : undefined}
-              loading={toggleMutation.isPending && toggleMutation.variables?.id === user.id}
-              onClick={() => toggleMutation.mutate(user)}
-            >
-              {user.is_active ? (
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {user.is_active ? "Nonaktifkan" : "Aktifkan"}
-            </Button>
-          </div>
-        );
+        const canUpdate = can("users", "update");
+        const actions: RowActionEntry[] = [];
+        if (canUpdate) {
+          actions.push(
+            {
+              key: "edit",
+              label: "Edit",
+              icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
+              onSelect: () => {
+                setEditing(user);
+                setDialogOpen(true);
+              },
+            },
+            { type: "separator" },
+          );
+        }
+        actions.push({
+          key: "toggle",
+          label: user.is_active ? "Nonaktifkan" : "Aktifkan",
+          icon: user.is_active ? (
+            <EyeOff className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Eye className="h-4 w-4" aria-hidden="true" />
+          ),
+          destructive: user.is_active,
+          disabled: isSelf || !canUpdate,
+          title: isSelf ? "Akun sendiri tidak dapat dinonaktifkan" : undefined,
+          loading: toggleMutation.isPending && toggleMutation.variables?.id === user.id,
+          onSelect: () => toggleMutation.mutate(user),
+        });
+        return <RowActionsMenu actions={actions} />;
       },
     },
   ];

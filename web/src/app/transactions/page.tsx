@@ -10,6 +10,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { VoidDialog } from "@/components/void-dialog";
+import { RowActionsMenu, type RowActionEntry } from "@/components/row-actions-menu";
 import { PaymentMethodBadge, TransactionStatusBadge } from "@/components/badges";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -120,33 +121,32 @@ function TransactionsContent() {
       header: "Aksi",
       headerClassName: "text-right",
       className: "text-right",
-      cell: (trx) => (
-        <div className="flex justify-end gap-1">
-          <Button asChild variant="table" size="sm">
-            <Link href={`/transactions/${trx.id}`}>
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              Detail
-            </Link>
-          </Button>
-          <Button asChild variant="table" size="sm" disabled={trx.status === "voided"}>
-            <Link href={`/transactions/${trx.id}?print=1`} aria-disabled={trx.status === "voided" ? true : undefined}>
-              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-              Cetak
-            </Link>
-          </Button>
-          {canVoid ? (
-            <Button
-              variant="table-danger"
-              size="sm"
-              disabled={trx.status === "voided"}
-              onClick={() => setVoidTarget(trx)}
-            >
-              <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-              Batalkan
-            </Button>
-          ) : null}
-        </div>
-      ),
+      cell: (trx) => {
+        const actions: RowActionEntry[] = [
+          { key: "detail", label: "Detail", icon: <Eye className="h-4 w-4" aria-hidden="true" />, href: `/transactions/${trx.id}` },
+          {
+            key: "print",
+            label: "Cetak",
+            icon: <Printer className="h-4 w-4" aria-hidden="true" />,
+            href: `/transactions/${trx.id}?print=1`,
+            disabled: trx.status === "voided",
+          },
+        ];
+        if (canVoid) {
+          actions.push(
+            { type: "separator" },
+            {
+              key: "void",
+              label: "Batalkan",
+              icon: <XCircle className="h-4 w-4" aria-hidden="true" />,
+              destructive: true,
+              disabled: trx.status === "voided",
+              onSelect: () => setVoidTarget(trx),
+            },
+          );
+        }
+        return <RowActionsMenu actions={actions} />;
+      },
     },
   ];
 

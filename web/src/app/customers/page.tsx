@@ -9,6 +9,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { CustomerFormDialog } from "@/components/customer-form-dialog";
+import { RowActionsMenu, type RowActionEntry } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -104,29 +105,28 @@ export default function CustomersPage() {
       header: "Aksi",
       headerClassName: "text-right",
       className: "text-right",
-      cell: (customer) => (
-        <div className="flex justify-end gap-1">
-          <Button asChild variant="table" size="sm">
-            <Link href={`/customers/${customer.id}`}>
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              Detail
-            </Link>
-          </Button>
-          {canUpdate ? (
-            <Button
-              variant="table"
-              size="sm"
-              onClick={() => {
-                setEditing(customer);
-                setDialogOpen(true);
-              }}
-            >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              Edit
-            </Button>
-          ) : null}
-        </div>
-      ),
+      cell: (customer) => {
+        const actions: RowActionEntry[] = [
+          {
+            key: "detail",
+            label: "Detail",
+            icon: <Eye className="h-4 w-4" aria-hidden="true" />,
+            href: `/customers/${customer.id}`,
+          },
+        ];
+        if (canUpdate) {
+          actions.push({
+            key: "edit",
+            label: "Edit",
+            icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
+            onSelect: () => {
+              setEditing(customer);
+              setDialogOpen(true);
+            },
+          });
+        }
+        return <RowActionsMenu actions={actions} />;
+      },
     },
   ];
 

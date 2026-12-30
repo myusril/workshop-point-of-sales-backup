@@ -12,6 +12,7 @@ import type { RoleDto } from "@/lib/api/types";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { RowActionsMenu, type RowActionEntry } from "@/components/row-actions-menu";
 import { RoleDialog } from "@/components/roles/role-dialog";
 import { RolePermissionsPanel } from "@/components/roles/role-permissions-panel";
 import { Badge } from "@/components/ui/badge";
@@ -146,35 +147,51 @@ export default function RolesPage() {
       header: "Aksi",
       headerClassName: "text-right",
       className: "text-right",
-      cell: (role) => (
-        <div className="flex flex-wrap items-center justify-end gap-1">
-          <Button variant="table" size="sm" onClick={() => openPermissions(role)}>
-            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-            Hak Akses
-          </Button>
-          {role.is_builtin ? (
-            <span className="inline-flex items-center gap-1 px-2 text-[12px] font-medium text-[var(--text-muted)]">
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              Terkunci
-            </span>
-          ) : (
-            <>
-              {canUpdate ? (
-                <Button variant="table" size="sm" onClick={() => openEdit(role)}>
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  Ubah
-                </Button>
-              ) : null}
-              {canDelete ? (
-                <Button variant="table-danger" size="sm" onClick={() => openDelete(role)}>
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Hapus
-                </Button>
-              ) : null}
-            </>
-          )}
-        </div>
-      ),
+      cell: (role) => {
+        if (role.is_builtin) {
+          return (
+            <div className="flex flex-wrap items-center justify-end gap-1">
+              <Button variant="table" size="sm" onClick={() => openPermissions(role)}>
+                <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                Hak Akses
+              </Button>
+              <span className="inline-flex items-center gap-1 px-2 text-[12px] font-medium text-[var(--text-muted)]">
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                Terkunci
+              </span>
+            </div>
+          );
+        }
+        const actions: RowActionEntry[] = [
+          {
+            key: "permissions",
+            label: "Hak Akses",
+            icon: <KeyRound className="h-4 w-4" aria-hidden="true" />,
+            onSelect: () => openPermissions(role),
+          },
+        ];
+        if (canUpdate) {
+          actions.push({
+            key: "edit",
+            label: "Ubah",
+            icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
+            onSelect: () => openEdit(role),
+          });
+        }
+        if (canDelete) {
+          actions.push(
+            { type: "separator" },
+            {
+              key: "delete",
+              label: "Hapus",
+              icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
+              destructive: true,
+              onSelect: () => openDelete(role),
+            },
+          );
+        }
+        return <RowActionsMenu actions={actions} />;
+      },
     },
   ];
 

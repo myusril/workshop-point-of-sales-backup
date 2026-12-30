@@ -14,6 +14,7 @@ import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { CatalogItemDialog } from "@/components/catalog-item-dialog";
 import { CategoryDialog } from "@/components/category-dialog";
 import { ActiveBadge, ItemTypeBadge, StockBadge } from "@/components/badges";
+import { RowActionsMenu, type RowActionEntry } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -136,34 +137,31 @@ function CatalogPageContent() {
       className: "text-right",
       cell: (item) => {
         if (!canUpdate) return <span className="text-[12px] text-[var(--text-muted)]">Hanya lihat</span>;
-        return (
-          <div className="flex justify-end gap-1">
-            <Button
-              variant="table"
-              size="sm"
-              onClick={() => {
-                setEditing(item);
-                setDialogOpen(true);
-              }}
-            >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              Edit
-            </Button>
-            <Button
-              variant={item.is_active ? "table-danger" : "table"}
-              size="sm"
-              loading={toggleMutation.isPending && toggleMutation.variables?.id === item.id}
-              onClick={() => toggleMutation.mutate(item)}
-            >
-              {item.is_active ? (
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {item.is_active ? "Nonaktifkan" : "Aktifkan"}
-            </Button>
-          </div>
-        );
+        const actions: RowActionEntry[] = [
+          {
+            key: "edit",
+            label: "Edit",
+            icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
+            onSelect: () => {
+              setEditing(item);
+              setDialogOpen(true);
+            },
+          },
+          { type: "separator" },
+          {
+            key: "toggle",
+            label: item.is_active ? "Nonaktifkan" : "Aktifkan",
+            icon: item.is_active ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            ),
+            destructive: item.is_active,
+            loading: toggleMutation.isPending && toggleMutation.variables?.id === item.id,
+            onSelect: () => toggleMutation.mutate(item),
+          },
+        ];
+        return <RowActionsMenu actions={actions} />;
       },
     },
   ];
