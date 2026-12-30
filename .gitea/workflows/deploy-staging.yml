@@ -14,35 +14,29 @@ jobs:
     # Mirror-safe: repo mirror tanpa variable STAGING_DEPLOY_ENABLED=true otomatis dilewati.
     if: vars.STAGING_DEPLOY_ENABLED == 'true'
     runs-on: staging
-    env:
-      BUILDKIT_PROGRESS: plain
-      COMPOSE_DOCKER_CLI_BUILD: "1"
-      DOCKER_BUILDKIT: "1"
-      STAGING_API_PORT: "3001"
     steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-
-      - name: Verify staging .env
+      - name: Pull, rebuild, and restart staging stack
+        env:
+          APP_DIR: ${{ vars.STAGING_APP_DIR || '/opt/apps/workshop-point-of-sales' }}
+          BUILDKIT_PROGRESS: plain
+          COMPOSE_DOCKER_CLI_BUILD: "1"
+          DOCKER_BUILDKIT: "1"
         run: |
           set -euo pipefail
-          if [ ! -f .env ]; then
-            echo "Missing .env on staging host. Copy .env.example to .env and fill real secrets." >&2
+          cd "${APP_DIR}"
+          git fetch origin main
+          git reset --hard origin/main
+          if [ ! -f "${APP_DIR}/.env" ]; then
+            echo "Missing ${APP_DIR}/.env on staging host. Copy .env.example to .env and fill real secrets." >&2
             exit 1
           fi
-          if grep -v '^[[:space:]]*#' .env | grep -q 'change-me-'; then
-            echo "Refusing to deploy: .env still contains change-me-* placeholders." >&2
+          if grep -v '^[[:space:]]*#' "${APP_DIR}/.env" | grep -q 'change-me-'; then
+            echo "Refusing to deploy: ${APP_DIR}/.env still contains change-me-* placeholders." >&2
             exit 1
           fi
           docker compose config >/dev/null
-
-      - name: Build api image
-        run: docker compose --progress=plain build api
-
-      - name: Deploy stack
-        run: docker compose --progress=plain up -d --remove-orphans
+          docker compose build --progress=plain api web
+          docker compose up -d --remove-orphans
 
       - name: Prune old images and build cache
         run: |
@@ -51,30 +45,33 @@ jobs:
           docker builder prune -f --filter "until=168h"
 
       - name: Health check
+        env:
+          APP_DIR: ${{ vars.STAGING_APP_DIR || '/opt/apps/workshop-point-of-sales' }}
         run: |
           set -euo pipefail
-          api_port="$(docker compose port api "${STAGING_API_PORT}" | awk -F: '{print $NF}')"
-          if [ -z "${api_port}" ]; then
-            echo "Could not resolve published API port." >&2
+          cd "${APP_DIR}"
+          api_port="$(docker compose port api 3001 | awk -F: '{print $NF}')"
+          web_port="$(docker compose port web 3000 | awk -F: '{print $NF}')"
+          if [ -z "${api_port}" ] || [ -z "${web_port}" ]; then
+            echo "Could not resolve published API/Web ports." >&2
             docker compose ps >&2 || true
             exit 1
           fi
-          echo "Waiting for api on 127.0.0.1:${api_port}..."
-          api_ok=0
           for i in $(seq 1 40); do
-            if curl -fsS -o /dev/null "http://127.0.0.1:${api_port}/api/v1/health"; then
-              api_ok=1
-              break
+            api_ok=0
+            web_ok=0
+            if curl -fsS -o /dev/null "http://127.0.0.1:${api_port}/api/v1/health"; then api_ok=1; fi
+            if curl -fsS -o /dev/null "http://127.0.0.1:${web_port}/login"; then web_ok=1; fi
+            if [ "${api_ok}" = "1" ] && [ "${web_ok}" = "1" ]; then
+              echo "Health check passed: api (${api_port}) and web (${web_port}) are healthy."
+              exit 0
             fi
             sleep 3
           done
-          if [ "${api_ok}" != "1" ]; then
-            echo "Health check failed: /api/v1/health did not respond in time." >&2
-            docker compose ps >&2 || true
-            docker compose logs --tail=80 api postgres >&2 || true
-            exit 1
-          fi
-          echo "Health check passed: /api/v1/health is healthy."
+          echo "Health check failed: api or web did not respond in time." >&2
+          docker compose ps >&2 || true
+          docker compose logs --tail=80 api web postgres >&2 || true
+          exit 1
 
       - name: Notify Telegram
         if: always() && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''

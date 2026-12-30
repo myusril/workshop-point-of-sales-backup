@@ -3,6 +3,9 @@ name: Open Code Review
 on:
   pull_request:
     types: [opened, reopened]
+  schedule:
+    - cron: "5 4 * * 1-5"  # 11:05 WIB
+    - cron: "5 10 * * 1-5" # 17:05 WIB
   workflow_dispatch:
 
 concurrency:
@@ -11,22 +14,66 @@ concurrency:
 
 jobs:
   ai-code-review:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
+      - name: Peak-hour gate
+        id: peak_gate
+        run: |
+          # BEGIN_PEAK_GATE
+          DOW=$(TZ=Asia/Jakarta date +%u) # 1=Senin .. 7=Minggu
+          HHMM=$(TZ=Asia/Jakarta date +%H%M)
+          if [ "$DOW" -le 5 ] && { { [ "$HHMM" -ge 0730 ] && [ "$HHMM" -lt 1100 ]; } || { [ "$HHMM" -ge 1230 ] && [ "$HHMM" -lt 1700 ]; }; }; then
+            echo "OCR skipped (peak hour cut-off WIB: ${HHMM})."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          # END_PEAK_GATE
+
+      - name: Mark PR as ocr-deferred
+        if: steps.peak_gate.outputs.skip == 'true' && github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          API="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: token ${GITHUB_TOKEN}" -H "Content-Type: application/json")
+          labels_json="$(curl -sS "${auth[@]}" "${API}/labels?limit=100")"
+          label_id="$(printf '%s' "${labels_json}" | tr '}' '\n' | grep '"name":"ocr-deferred"' | sed -n 's/.*"id":\([0-9]*\).*/\1/p' | head -n1 || true)"
+          if [ -z "${label_id}" ]; then
+            created="$(curl -sS -X POST "${auth[@]}" -d '{"name":"ocr-deferred","color":"fbca04","description":"OCR deferred until off-peak"}' "${API}/labels")"
+            label_id="$(printf '%s' "${created}" | sed -n 's/.*"id":\([0-9]*\).*/\1/p' | head -n1 || true)"
+          fi
+          if [ -z "${label_id}" ]; then
+            echo "Failed to resolve ocr-deferred label id." >&2
+            exit 1
+          fi
+          attached="$(curl -sS "${auth[@]}" "${API}/issues/${PR_NUMBER}/labels")"
+          if ! printf '%s' "${attached}" | grep -q '"name":"ocr-deferred"'; then
+            curl -sSf -X POST "${auth[@]}" -d "{\"labels\":[${label_id}]}" "${API}/issues/${PR_NUMBER}/labels" > /dev/null
+          fi
+          echo "Label ocr-deferred attached to PR #${PR_NUMBER}."
+
       - name: Checkout Code
+        if: steps.peak_gate.outputs.skip != 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
+        if: steps.peak_gate.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
       - name: Install Open Code Review CLI
+        if: steps.peak_gate.outputs.skip != 'true'
         run: npm install -g @alibaba-group/open-code-review
 
       - name: Run AI Code Review
+        if: steps.peak_gate.outputs.skip != 'true'
         env:
           OCR_API_KEY: ${{ secrets.OCR_API_KEY }}
           OCR_API_BASE: ${{ secrets.OCR_API_BASE }}
@@ -45,18 +92,134 @@ jobs:
             --output review-report.json || true
 
       - name: Print Review Report
-        if: always()
+        if: steps.peak_gate.outputs.skip != 'true'
         run: |
           if [ -f review-report.json ]; then
             cat review-report.json
           fi
 
       - name: Upload Review Report
-        if: always()
+        if: steps.peak_gate.outputs.skip != 'true'
         uses: actions/upload-artifact@v3
         with:
           name: ocr-review-report
           path: review-report.json
+
+      - name: Notify Telegram
+        if: always() && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          JOB_STATUS: ${{ job.status }}
+          OCR_SKIP: ${{ steps.peak_gate.outputs.skip }}
+        run: |
+          SHA_SHORT="${GITHUB_SHA::7}"
+          REF_LABEL="${GITHUB_EVENT_NAME}:${GITHUB_REF_NAME}"
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          TEXT="$(printf 'CI %s | %s\nWorkflow: %s (%s)\nRef: %s @ %s\nRun: %s' \
+            "${JOB_STATUS^^}" "${GITHUB_REPOSITORY}" "${GITHUB_WORKFLOW}" "${GITHUB_JOB}" \
+            "${REF_LABEL}" "${SHA_SHORT}" "${RUN_URL}")"
+          if [ "${OCR_SKIP:-false}" = "true" ]; then
+            TEXT="${TEXT}
+          OCR skipped (peak hour)"
+          fi
+          curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${TEXT}" > /dev/null || true
+
+  ocr-deferred-rerun:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Open Code Review CLI
+        run: npm install -g @alibaba-group/open-code-review
+
+      - name: Review deferred PRs
+        env:
+          OCR_API_KEY: ${{ secrets.OCR_API_KEY }}
+          OCR_API_BASE: ${{ secrets.OCR_API_BASE }}
+          OCR_MODEL: ${{ secrets.OCR_MODEL }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          API="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: token ${GITHUB_TOKEN}" -H "Content-Type: application/json")
+          ocr config set provider openai-compatible
+          ocr config set providers.openai-compatible.api_key "$OCR_API_KEY"
+          ocr config set providers.openai-compatible.url "$OCR_API_BASE"
+          ocr config set providers.openai-compatible.protocol openai
+          ocr config set providers.openai-compatible.model "$OCR_MODEL"
+
+          labels_json="$(curl -sS "${auth[@]}" "${API}/labels?limit=100")"
+          label_id="$(printf '%s' "${labels_json}" | tr '}' '\n' | grep '"name":"ocr-deferred"' | sed -n 's/.*"id":\([0-9]*\).*/\1/p' | head -n1 || true)"
+          if [ -z "${label_id}" ]; then
+            echo "Label ocr-deferred does not exist; nothing to re-run."
+            exit 0
+          fi
+
+          issues_json="$(curl -sS "${auth[@]}" "${API}/issues?state=open&type=pullrequest&labels=ocr-deferred&limit=50")"
+          pr_numbers="$(printf '%s' "${issues_json}" | node -e '
+            let s = "";
+            process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const items = JSON.parse(s);
+              for (const item of items) {
+                if (item.pull_request != null && item.number) {
+                  const names = (item.labels || []).map((l) => l.name);
+                  if (names.includes("ocr-deferred")) console.log(item.number);
+                }
+              }
+            });
+          ')"
+          if [ -z "${pr_numbers}" ]; then
+            echo "No open PRs labeled ocr-deferred."
+            exit 0
+          fi
+
+          overall_failed=0
+          for pr in ${pr_numbers}; do
+            echo "=== Re-running OCR for PR #${pr} ==="
+            pr_json="$(curl -sS "${auth[@]}" "${API}/pulls/${pr}")"
+            base_ref="$(printf '%s' "${pr_json}" | node -e '
+              let s = "";
+              process.stdin.on("data", (d) => (s += d)).on("end", () => {
+                const pr = JSON.parse(s);
+                console.log((pr.base && pr.base.ref) || "main");
+              });
+            ')"
+            git fetch origin "${base_ref}"
+            git fetch origin "refs/pull/${pr}/head"
+            git checkout -B "ocr-pr-${pr}" FETCH_HEAD
+            if ocr review \
+              --from "origin/${base_ref}" \
+              --to HEAD \
+              --format json \
+              --output "review-report-pr-${pr}.json"; then
+              ocr_ok=1
+            else
+              ocr_ok=0
+            fi
+            if [ "${ocr_ok}" = "1" ] && [ -f "review-report-pr-${pr}.json" ]; then
+              cat "review-report-pr-${pr}.json"
+              curl -sS -X DELETE "${auth[@]}" "${API}/issues/${pr}/labels/${label_id}" > /dev/null || true
+              echo "Removed ocr-deferred label from PR #${pr}."
+            else
+              echo "OCR failed for PR #${pr}; keeping ocr-deferred label for next schedule run." >&2
+              overall_failed=1
+            fi
+          done
+          if [ "${overall_failed}" = "1" ]; then
+            exit 1
+          fi
 
       - name: Notify Telegram
         if: always() && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
