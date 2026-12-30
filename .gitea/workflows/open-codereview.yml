@@ -131,20 +131,48 @@ jobs:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
+      - name: Check deferred PRs
+        id: deferred_check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          API="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: token ${GITHUB_TOKEN}" -H "Content-Type: application/json")
+          labels_json="$(curl -sS "${auth[@]}" "${API}/labels?limit=100")"
+          label_id="$(printf '%s' "${labels_json}" | tr '}' '\n' | grep '"name":"ocr-deferred"' | sed -n 's/.*"id":\([0-9]*\).*/\1/p' | head -n1 || true)"
+          if [ -z "${label_id}" ]; then
+            echo "Label ocr-deferred does not exist; nothing to re-run."
+            echo "has_deferred=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          issues_json="$(curl -sS "${auth[@]}" "${API}/issues?state=open&type=pullrequest&labels=ocr-deferred&limit=50")"
+          pr_count="$(printf '%s' "${issues_json}" | grep -o '"pull_request":{' | wc -l | tr -d ' ' || true)"
+          if [ "${pr_count}" -gt 0 ]; then
+            echo "has_deferred=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No open PRs labeled ocr-deferred."
+            echo "has_deferred=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout Code
+        if: steps.deferred_check.outputs.has_deferred == 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
+        if: steps.deferred_check.outputs.has_deferred == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
       - name: Install Open Code Review CLI
+        if: steps.deferred_check.outputs.has_deferred == 'true'
         run: npm install -g @alibaba-group/open-code-review
 
       - name: Review deferred PRs
+        if: steps.deferred_check.outputs.has_deferred == 'true'
         env:
           OCR_API_KEY: ${{ secrets.OCR_API_KEY }}
           OCR_API_BASE: ${{ secrets.OCR_API_BASE }}
@@ -222,7 +250,7 @@ jobs:
           fi
 
       - name: Notify Telegram
-        if: always() && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
+        if: steps.deferred_check.outputs.has_deferred == 'true' && always() && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
