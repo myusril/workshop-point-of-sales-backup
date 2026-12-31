@@ -43,6 +43,20 @@
       "when": 1798718796500,
       "tag": "0005_receipt_paper_size",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798800000000,
+      "tag": "0006_audit_logs_permission",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798800001000,
+      "tag": "0007_audit_logs_summary",
+      "breakpoints": true
     }
   ]
 }

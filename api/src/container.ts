@@ -9,6 +9,7 @@ import { CatalogService } from './modules/catalog/service';
 import { CrmService } from './modules/crm/service';
 import { PosService } from './modules/pos/service';
 import { ReportsService } from './modules/reports/service';
+import { AuditService } from './modules/system/audit-service';
 import { SystemService } from './modules/system/service';
 
 export function createServices(db: Database, config: AppConfig, logger?: Logger) {
@@ -24,6 +25,7 @@ export function createServices(db: Database, config: AppConfig, logger?: Logger)
   });
 
   const system = new SystemService(db);
+  const audit = new AuditService(db);
   const roles = new RoleService(db, system);
   const auth = new AuthService(db, tokenService, rateLimiter, system);
   const posHolder: { current?: PosService } = {};
@@ -45,6 +47,7 @@ export function createServices(db: Database, config: AppConfig, logger?: Logger)
     auth,
     roles,
     system,
+    audit,
     catalog,
     crm,
     pos,

@@ -2,6 +2,7 @@ import type { Database, DbExecutor } from '../../db/client';
 import type { SettingsDto, UpdateSettingsInput } from './dto';
 import { getOrCreateSettingsRow, insertAuditLog, lockSettingsRow, updateSettingsRow } from './repository';
 import { normalizeIp } from '../../lib/request';
+import { buildAuditSummary, sanitizeAuditMetadata } from './audit-sanitize';
 import type { settings as settingsTable } from './schema';
 
 export type AuditEntry = {
@@ -70,17 +71,31 @@ export class SystemService {
     if (input.cash_rounding_unit !== undefined) patch.cashRoundingUnit = input.cash_rounding_unit;
     if (input.cash_rounding_mode !== undefined) patch.cashRoundingMode = input.cash_rounding_mode;
 
+    const before = toSettingsDto(await getOrCreateSettingsRow(this.db));
     const updated = await updateSettingsRow(this.db, patch);
     const row = updated[0] ?? (await getOrCreateSettingsRow(this.db));
+    const after = toSettingsDto(row);
+    const changedFields = Object.keys(input);
+    const beforeSubset: Record<string, unknown> = {};
+    const afterSubset: Record<string, unknown> = {};
+    for (const field of changedFields) {
+      const key = field as keyof SettingsDto;
+      beforeSubset[key] = before[key];
+      afterSubset[key] = after[key];
+    }
     await this.recordAudit({
       actorId,
       action: 'settings.update',
       entityType: 'settings',
       entityId: 'default',
-      metadata: { changed_fields: Object.keys(input) },
+      metadata: {
+        changed_fields: changedFields,
+        before: beforeSubset,
+        after: afterSubset,
+      },
       ipAddress: meta?.ipAddress ?? null,
     });
-    return toSettingsDto(row);
+    return after;
   }
 
   async lockSettingsRow(executor: DbExecutor) {
@@ -88,12 +103,14 @@ export class SystemService {
   }
 
   async recordAudit(entry: AuditEntry, executor?: DbExecutor): Promise<void> {
+    const metadata = sanitizeAuditMetadata(entry.metadata ?? {});
     await insertAuditLog(executor ?? this.db, {
       actorId: entry.actorId,
       action: entry.action,
       entityType: entry.entityType,
       entityId: entry.entityId,
-      metadata: entry.metadata ?? {},
+      metadata,
+      summary: buildAuditSummary(entry.action, metadata),
       ipAddress: normalizeIp(entry.ipAddress) ?? null,
     });
   }

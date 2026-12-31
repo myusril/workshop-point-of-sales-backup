@@ -1,7 +1,7 @@
 import { count, desc, eq, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../../db/client';
 import { rolePermissions, roles, users } from './schema';
-import type { PermissionEntry } from './permissions';
+import { PERMISSION_MODULE_KEYS, type PermissionEntry } from './permissions';
 
 export type RoleRow = typeof roles.$inferSelect;
 export type RolePermissionRow = typeof rolePermissions.$inferSelect;
@@ -82,9 +82,7 @@ export async function listRolePermissionsByRoleId(executor: DbExecutor, roleId: 
 }
 
 export async function insertDefaultRolePermissions(executor: DbExecutor, roleId: string) {
-  const values = (
-    ['dashboard', 'customers', 'catalog', 'suppliers', 'stock_in', 'transactions', 'reports', 'users', 'settings', 'access'] as const
-  ).map((module) => ({ roleId, module }));
+  const values = PERMISSION_MODULE_KEYS.map((module) => ({ roleId, module }));
   if (values.length === 0) return;
   await executor.insert(rolePermissions).values(values).onConflictDoNothing();
 }

@@ -246,6 +246,7 @@ export class CrmService {
               metadata: {
                 customer_id: customer.id,
                 plate_normalized: vehicle.plateNormalized,
+                plate_number: vehicle.plateNumber,
               },
               ipAddress: meta?.ipAddress ?? null,
             },
@@ -282,7 +283,22 @@ export class CrmService {
       action: 'customer.update',
       entityType: 'customer',
       entityId: updated.id,
-      metadata: { changed_fields: Object.keys(input) },
+      metadata: {
+        name: updated.name,
+        changed_fields: Object.keys(input),
+        before: {
+          name: existing.name,
+          phone: existing.phone,
+          notes: existing.notes,
+          is_active: existing.isActive,
+        },
+        after: {
+          name: updated.name,
+          phone: updated.phone,
+          notes: updated.notes,
+          is_active: updated.isActive,
+        },
+      },
       ipAddress: meta?.ipAddress ?? null,
     });
     return this.getCustomer(id);
@@ -328,6 +344,7 @@ export class CrmService {
             metadata: {
               customer_id: input.customer_id,
               plate_normalized: vehicle.plateNormalized,
+              plate_number: vehicle.plateNumber,
             },
             ipAddress: meta?.ipAddress ?? null,
           },
@@ -374,7 +391,30 @@ export class CrmService {
         action: 'vehicle.update',
         entityType: 'vehicle',
         entityId: updated.id,
-        metadata: { changed_fields: Object.keys(input) },
+        metadata: {
+          plate_number: updated.plateNumber,
+          changed_fields: Object.keys(input),
+          before: {
+            plate_number: existing.plateNumber,
+            brand: existing.brand,
+            model: existing.model,
+            year: existing.year,
+            color: existing.color,
+            last_odometer_km: existing.lastOdometerKm,
+            notes: existing.notes,
+            is_active: existing.isActive,
+          },
+          after: {
+            plate_number: updated.plateNumber,
+            brand: updated.brand,
+            model: updated.model,
+            year: updated.year,
+            color: updated.color,
+            last_odometer_km: updated.lastOdometerKm,
+            notes: updated.notes,
+            is_active: updated.isActive,
+          },
+        },
         ipAddress: meta?.ipAddress ?? null,
       });
       const row = await findVehicleWithCustomer(this.db, id);

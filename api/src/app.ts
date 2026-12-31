@@ -12,6 +12,7 @@ import { createHealthRoutes } from './modules/health/routes';
 import { createPosRoutes } from './modules/pos/routes';
 import { createReportsRoutes } from './modules/reports/routes';
 import { createSystemRoutes } from './modules/system/routes';
+import { createAuditRoutes } from './modules/system/audit-routes';
 import type { AppEnv } from './types';
 
 export function createApp(services: Services) {
@@ -62,6 +63,7 @@ export function createApp(services: Services) {
     createAuthRoutes(services),
     createRoleRoutes(services),
     createSystemRoutes(services),
+    createAuditRoutes(services),
     createCatalogRoutes(services),
     createCrmRoutes(services),
     createPosRoutes(services),

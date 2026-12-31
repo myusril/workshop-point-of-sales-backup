@@ -601,6 +601,17 @@ export class PosService {
             invoice_number: updated.invoiceNumber,
             void_reason: voidReason,
             restocked_items_count: restockedItemsCount,
+            before: {
+              status: existing.status,
+              void_reason: existing.voidReason,
+              voided_at: existing.voidedAt ? existing.voidedAt.toISOString() : null,
+            },
+            after: {
+              status: updated.status,
+              void_reason: voidReason,
+              voided_at: (updated.voidedAt ?? now).toISOString(),
+              restocked_items_count: restockedItemsCount,
+            },
           },
           ipAddress: meta?.ipAddress ?? null,
         },

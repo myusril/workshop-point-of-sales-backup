@@ -50,7 +50,7 @@ export const rolePermissions = pgTable(
     uniqueIndex('uq_role_permissions_role_module').on(t.roleId, t.module),
     check(
       'chk_role_permissions_module',
-      sql`${t.module} IN ('dashboard', 'customers', 'catalog', 'suppliers', 'stock_in', 'transactions', 'reports', 'users', 'settings', 'access')`,
+      sql`${t.module} IN ('dashboard', 'customers', 'catalog', 'suppliers', 'stock_in', 'transactions', 'reports', 'users', 'settings', 'audit_logs', 'access')`,
     ),
   ],
 );

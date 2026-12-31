@@ -831,7 +831,7 @@ Semua respons non-2xx menggunakan struktur berikut:
 
 ---
 
-## 8. Modul `system` (Pengaturan Bengkel)
+## 8. Modul `system` (Pengaturan Bengkel & Log Aktivitas)
 
 ### `GET /api/v1/settings`
 - **Auth:** `owner`, `kasir` (dibutuhkan kasir untuk mencetak header/footer nota)
@@ -858,3 +858,48 @@ Semua respons non-2xx menggunakan struktur berikut:
 - **Auth:** `owner`
 - **Request (parsial):** `workshop_name`, `workshop_address`, `workshop_phone`, `receipt_header`, `receipt_footer`, `receipt_paper_size` (`58mm` | `80mm`, default `80mm`), `tax_rate_percent` (bilangan bulat `0..100`), `cash_rounding_enabled` (`boolean`, default `true`), `cash_rounding_unit` (`100` | `500` | `1000`, default `100`), `cash_rounding_mode` (`nearest` | `down` | `up`, default `nearest`).
 - **Response `200`:** Objek pengaturan terbaru.
+
+### `GET /api/v1/audit-logs`
+- **Auth:** permission `audit_logs.read` (label **Lihat Log Aktivitas**). Owner otomatis memiliki akses; Admin/role lain default mati dan hanya dapat diaktifkan lewat halaman **Role & Hak Akses**.
+- **Query:** `page`, `limit`, `from`, `to`, `actor_id` (UUID pengguna), `module`, `entity_type`, `action`, `q`.
+- **Batasan tanggal (`from`/`to`):** nilai tanggal-only `YYYY-MM-DD` ditafsirkan sebagai batas hari kalender **Asia/Jakarta (WIB)** — `from` inklusif mulai `00:00 WIB`, `to` inklusif sampai akhir hari (`< 00:00 WIB` hari berikutnya). Nilai timestamp ISO-8601 juga diterima. Tanggal tidak valid menghasilkan `400 VALIDATION_ERROR`.
+- **`module` vs `entity_type`:** `module` memakai grup kanonik: `users` (Pengguna & Autentikasi), `roles`, `settings`, `customers`, `vehicles`, `catalog` (Katalog & Kategori, mencakup `catalog_item` dan `service_category`), `suppliers`, `stock_in`, `transactions`. `entity_type` menyaring nilai `entity_type` persis (`user`, `role`, `settings`, `customer`, `vehicle`, `catalog_item`, `service_category`, `supplier`, `stock_in_receipt`, `transaction`). Bila keduanya dikirim, `entity_type` dipakai.
+- **Pencarian `q`:** mencari `summary` yang tersimpan (ringkasan Bahasa Indonesia), nama/username pelaku, `action`, `entity_type`, `entity_id`, serta metadata mentah tersimpan (termasuk nama entitas dan nomor nota).
+- **Response `200`:**
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "action": "transaction.void",
+      "entity_type": "transaction",
+      "entity_id": "uuid",
+      "module": "transactions",
+      "summary": "Transaksi INV-20261230-0004 Dibatalkan. Alasan: Salah input kasir",
+      "actor_id": "uuid",
+      "actor_name": "Pemilik Bengkel",
+      "actor_username": "owner",
+      "actor_role": "Owner",
+      "actor_role_code": "owner",
+      "metadata": {
+        "invoice_number": "INV-20261230-0004",
+        "before": { "status": "completed" },
+        "after": { "status": "voided" }
+      },
+      "ip_address": "127.0.0.1",
+      "created_at": "2026-12-31T18:20:00.000Z"
+    }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "total_pages": 1 }
+}
+```
+- **Catatan:** `summary` selalu Bahasa Indonesia; transaksi void memakai istilah **Dibatalkan** (bukan `Void`). `metadata` sudah disanitasi (tanpa password/hash/token/secret) dan memuat `before`/`after` untuk aksi kritis seperti `settings.update`, `transaction.void`, perubahan role/user, perubahan katalog/stok, dan `auth.change_password`.
+
+### `GET /api/v1/audit-logs/actors`
+- **Auth:** `audit_logs.read` (modul `audit_logs`).
+- **Query:** `q` (opsional, cari nama/username pelaku) dan `limit` (`1..100`, default `50`). Dipakai untuk dropdown filter **Pengguna** yang searchable.
+- **Response `200`:** `{ "data": [{ "id", "name", "username", "role_code", "role_name", "total" }] }`.
+
+### `GET /api/v1/audit-logs/options`
+- **Auth:** `audit_logs.read` (modul `audit_logs`).
+- **Response `200`:** `{ "data": { "actors": [...], "modules": [{ "value", "label" }], "actions": [{ "value", "label" }] } }` — opsi filter siap pakai untuk frontend.

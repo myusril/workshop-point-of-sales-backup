@@ -189,7 +189,13 @@ export class RoleService {
       action: 'role.update',
       entityType: 'role',
       entityId: updated.id,
-      metadata: { code: updated.code, changed_fields: Object.keys(input) },
+      metadata: {
+        code: updated.code,
+        name: updated.name,
+        changed_fields: Object.keys(input),
+        before: { name: target.name, description: target.description },
+        after: { name: updated.name, description: updated.description },
+      },
       ipAddress: meta?.ipAddress ?? null,
     });
     return toRoleDto(updated, usersCount);
@@ -350,6 +356,7 @@ export class RoleService {
           entityId: target.id,
           metadata: {
             role_code: target.code,
+            role_name: target.name,
             modules: entries.map((entry) => ({
               module: entry.module,
               view: entry.view,
@@ -357,6 +364,24 @@ export class RoleService {
               update: entry.update,
               delete: entry.delete,
             })),
+            before: {
+              modules: existingRows.map((row) => ({
+                module: row.module,
+                view: row.canView,
+                create: row.canCreate,
+                update: row.canUpdate,
+                delete: row.canDelete,
+              })),
+            },
+            after: {
+              modules: entriesToSave.map((entry) => ({
+                module: entry.module,
+                view: entry.view,
+                create: entry.create,
+                update: entry.update,
+                delete: entry.delete,
+              })),
+            },
           },
           ipAddress: meta?.ipAddress ?? null,
         },

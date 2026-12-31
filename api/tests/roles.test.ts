@@ -96,7 +96,7 @@ describe('roles & permissions RBAC', () => {
     expect(byCode.get('cashier')?.name).toBe('Kasir');
 
     const ownerMatrix = await getPermissions(ownerRoleId);
-    expect(ownerMatrix.modules).toHaveLength(10);
+    expect(ownerMatrix.modules).toHaveLength(11);
     expect(ownerMatrix.modules.every((item) => item.locked)).toBe(true);
     expect(
       ownerMatrix.modules.every(
@@ -108,6 +108,7 @@ describe('roles & permissions RBAC', () => {
       ),
     ).toBe(true);
     expect(ownerMatrix.modules.find((item) => item.module === 'access')?.label).toBe('Hak Akses');
+    expect(ownerMatrix.modules.find((item) => item.module === 'audit_logs')?.label).toBe('Lihat Log Aktivitas');
 
     const cashierMatrix = await getPermissions(cashierRoleId);
     const cashierAccess = cashierMatrix.modules.find((item) => item.module === 'access');
@@ -130,6 +131,10 @@ describe('roles & permissions RBAC', () => {
       update: false,
       delete: false,
     });
+    const adminAuditLogs = adminMatrix.modules.find((item) => item.module === 'audit_logs');
+    expect(adminAuditLogs?.permissions.view).toBe(false);
+    const cashierAuditLogs = cashierMatrix.modules.find((item) => item.module === 'audit_logs');
+    expect(cashierAuditLogs?.permissions.view).toBe(false);
   });
 
   it('supports custom role CRUD with duplicate, built-in, and in-use deletion guards', async () => {
