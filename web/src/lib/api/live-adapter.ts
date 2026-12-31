@@ -1,4 +1,7 @@
 import type {
+  AuditFilterOptions,
+  AuditLogItem,
+  AuditLogListParams,
   AuthUser,
   CatalogItem,
   CatalogItemInput,
@@ -411,6 +414,13 @@ export const liveAdapter: MockAdapter = {
       blob: result.blob,
       filename: result.filename ?? `laporan-penjualan-${from}_${to}.${format}`,
     };
+  },
+  async listAuditLogs(params: AuditLogListParams = {}) {
+    return request<Paginated<AuditLogItem>>(`/audit-logs${buildQuery({ ...params })}`);
+  },
+  async getAuditLogOptions() {
+    const result = await request<{ data: AuditFilterOptions }>("/audit-logs/options");
+    return result.data;
   },
   async getSettings() {
     const result = await request<{ data: Settings }>("/settings");

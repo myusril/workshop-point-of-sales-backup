@@ -8,6 +8,7 @@ import {
   ChartColumn,
   ChevronRight,
   ChevronsUpDown,
+  History,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -77,6 +78,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/roles", label: "Role & Hak Akses", icon: ShieldCheck, module: "access" },
       { href: "/users", label: "Akun Pengguna", icon: UserCog, module: "users" },
       { href: "/settings", label: "Pengaturan", icon: Settings, module: "settings" },
+      { href: "/audit-logs", label: "Log Aktivitas", icon: History, module: "audit_logs" },
     ],
   },
 ];
@@ -96,6 +98,7 @@ const BREADCRUMBS: Array<{ pattern: RegExp; section: string; page: string | ((pa
   { pattern: /^\/roles$/, section: "Web Back-Office", page: "Role & Hak Akses" },
   { pattern: /^\/users$/, section: "Web Back-Office", page: "Akun Pengguna" },
   { pattern: /^\/settings$/, section: "Web Back-Office", page: "Pengaturan Bengkel" },
+  { pattern: /^\/audit-logs$/, section: "Web Back-Office", page: "Log Aktivitas" },
   { pattern: /^\/change-password$/, section: "Web Back-Office", page: "Ubah Kata Sandi" },
 ];
 

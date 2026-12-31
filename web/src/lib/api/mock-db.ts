@@ -32,6 +32,23 @@ export interface RolePermissionRecord {
   delete: boolean;
 }
 
+export interface AuditLogRecord {
+  id: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  module: string;
+  summary: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  actor_username: string | null;
+  actor_role: string | null;
+  actor_role_code: string | null;
+  metadata: Record<string, unknown>;
+  ip_address: string | null;
+  created_at: string;
+}
+
 export interface UserRecord {
   id: string;
   name: string;
@@ -171,6 +188,7 @@ export interface Database {
   vehicles: VehicleRecord[];
   transactions: TransactionRecord[];
   settings: Settings;
+  auditLogs: AuditLogRecord[];
   idempotency: Map<string, { hash: string; transactionId: string }>;
 }
 
@@ -224,9 +242,9 @@ function buildSeedRolePermissions(): RolePermissionRecord[] {
     push("role-owner", moduleKey, ownerMatrix[moduleKey]);
   }
 
-  // Admin: seluruh modul penuh kecuali Hak Akses (hanya dapat didelegasikan Owner).
+  // Admin: seluruh modul penuh kecuali Hak Akses dan Log Aktivitas (default mati, diaktifkan Owner).
   for (const moduleKey of Object.keys(ownerMatrix) as PermissionModuleKey[]) {
-    if (moduleKey === "access") {
+    if (moduleKey === "access" || moduleKey === "audit_logs") {
       push("role-admin", moduleKey, { view: false, create: false, update: false, delete: false });
     } else {
       push("role-admin", moduleKey, ownerMatrix[moduleKey]);
@@ -772,6 +790,326 @@ function buildTransactions(): TransactionRecord[] {
   });
 }
 
+
+const auditLogs: AuditLogRecord[] = [
+  {
+    id: "aud-0001",
+    action: "transaction.void",
+    entity_type: "transaction",
+    entity_id: "trx-0009",
+    module: "transactions",
+    summary: "Transaksi INV-20261222-0009 Dibatalkan. Alasan: Salah pilih pelanggan, transaksi dibuat ulang.",
+    actor_id: "usr-owner",
+    actor_name: "Andi Wijaya",
+    actor_username: "andi.owner",
+    actor_role: "Owner",
+    actor_role_code: "owner",
+    metadata: {
+      invoice_number: "INV-20261222-0009",
+      void_reason: "Salah pilih pelanggan, transaksi dibuat ulang.",
+      restocked_items_count: 1,
+      before: { status: "completed", void_reason: null, voided_at: null },
+      after: {
+        status: "voided",
+        void_reason: "Salah pilih pelanggan, transaksi dibuat ulang.",
+        voided_at: "2026-12-22T08:45:00+07:00",
+        restocked_items_count: 1,
+      },
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T16:20:12+07:00",
+  },
+  {
+    id: "aud-0002",
+    action: "catalog_item.update",
+    entity_type: "catalog_item",
+    entity_id: "part-oli",
+    module: "catalog",
+    summary: "Mengubah harga Oli Mesin 5W-30 dari Rp 85.000 menjadi Rp 92.000",
+    actor_id: "usr-owner",
+    actor_name: "Andi Wijaya",
+    actor_username: "andi.owner",
+    actor_role: "Owner",
+    actor_role_code: "owner",
+    metadata: {
+      name: "Oli Mesin 5W-30",
+      sku: "SP-OLI-5W30",
+      changed_fields: ["sell_price"],
+      before: {
+        name: "Oli Mesin 5W-30",
+        sku: "SP-OLI-5W30",
+        unit: "liter",
+        sell_price: 85000,
+        cost_price: 55000,
+        min_stock: 5,
+        is_active: true,
+      },
+      after: {
+        name: "Oli Mesin 5W-30",
+        sku: "SP-OLI-5W30",
+        unit: "liter",
+        sell_price: 92000,
+        cost_price: 55000,
+        min_stock: 5,
+        is_active: true,
+      },
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T16:12:44+07:00",
+  },
+  {
+    id: "aud-0003",
+    action: "settings.update",
+    entity_type: "settings",
+    entity_id: "default",
+    module: "settings",
+    summary: "Mengubah pengaturan bengkel: persentase pajak dari 0% menjadi 10%",
+    actor_id: "usr-owner",
+    actor_name: "Andi Wijaya",
+    actor_username: "andi.owner",
+    actor_role: "Owner",
+    actor_role_code: "owner",
+    metadata: {
+      changed_fields: ["tax_rate_percent", "receipt_footer"],
+      before: {
+        tax_rate_percent: 0,
+        receipt_footer: "Terima kasih atas kepercayaan Anda.",
+      },
+      after: {
+        tax_rate_percent: 10,
+        receipt_footer: "Terima kasih atas kepercayaan Anda. Garansi jasa 7 hari.",
+      },
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T15:48:20+07:00",
+  },
+  {
+    id: "aud-0004",
+    action: "user.create",
+    entity_type: "user",
+    entity_id: "usr-new-1",
+    module: "users",
+    summary: "Menambahkan pengguna Budi Santoso (budi.kasir) dengan peran Kasir",
+    actor_id: "usr-owner",
+    actor_name: "Andi Wijaya",
+    actor_username: "andi.owner",
+    actor_role: "Owner",
+    actor_role_code: "owner",
+    metadata: {
+      name: "Budi Santoso",
+      username: "budi.kasir",
+      role_name: "Kasir",
+      role_code: "cashier",
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T15:30:08+07:00",
+  },
+  {
+    id: "aud-0005",
+    action: "role.permissions.update",
+    entity_type: "role",
+    entity_id: "role-admin",
+    module: "roles",
+    summary: "Mengubah hak akses peran Admin (2 modul)",
+    actor_id: "usr-owner",
+    actor_name: "Andi Wijaya",
+    actor_username: "andi.owner",
+    actor_role: "Owner",
+    actor_role_code: "owner",
+    metadata: {
+      role_code: "admin",
+      role_name: "Admin",
+      modules: [
+        { module: "audit_logs", view: true, create: false, update: false, delete: false },
+        { module: "reports", view: true, create: false, update: true, delete: false },
+      ],
+      before: {
+        modules: [
+          { module: "audit_logs", view: false, create: false, update: false, delete: false },
+          { module: "reports", view: true, create: false, update: false, delete: false },
+        ],
+      },
+      after: {
+        modules: [
+          { module: "audit_logs", view: true, create: false, update: false, delete: false },
+          { module: "reports", view: true, create: false, update: true, delete: false },
+        ],
+      },
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T15:12:51+07:00",
+  },
+  {
+    id: "aud-0006",
+    action: "customer.update",
+    entity_type: "customer",
+    entity_id: "cust-budi",
+    module: "customers",
+    summary: "Mengubah data pelanggan Budi Santoso: nomor telepon dari 0812-1111-2222 menjadi 0812-9999-0000",
+    actor_id: "usr-kasir",
+    actor_name: "Rina Marlina",
+    actor_username: "rina.kasir",
+    actor_role: "Kasir",
+    actor_role_code: "cashier",
+    metadata: {
+      name: "Budi Santoso",
+      changed_fields: ["phone"],
+      before: { name: "Budi Santoso", phone: "0812-1111-2222", notes: null, is_active: true },
+      after: { name: "Budi Santoso", phone: "0812-9999-0000", notes: null, is_active: true },
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T14:56:02+07:00",
+  },
+  {
+    id: "aud-0007",
+    action: "stock_in.create",
+    entity_type: "stock_in_receipt",
+    entity_id: "sin-0002",
+    module: "stock_in",
+    summary: "Mencatat stok masuk SB-20261222-0002 (2 item, Rp 1.250.000)",
+    actor_id: "usr-owner",
+    actor_name: "Andi Wijaya",
+    actor_username: "andi.owner",
+    actor_role: "Owner",
+    actor_role_code: "owner",
+    metadata: {
+      receipt_number: "SB-20261222-0002",
+      items_count: 2,
+      total_quantity: 8,
+      total_cost: 1250000,
+      before: {
+        items: [
+          { catalog_item_id: "part-oli", name: "Oli Mesin 5W-30", stock_qty: 12, cost_price: 55000 },
+          { catalog_item_id: "part-filter-oli", name: "Filter Oli", stock_qty: 20, cost_price: 18000 },
+        ],
+      },
+      after: {
+        items: [
+          { catalog_item_id: "part-oli", name: "Oli Mesin 5W-30", stock_qty: 18, cost_price: 58000 },
+          { catalog_item_id: "part-filter-oli", name: "Filter Oli", stock_qty: 22, cost_price: 18000 },
+        ],
+      },
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T14:38:33+07:00",
+  },
+  {
+    id: "aud-0008",
+    action: "transaction.create",
+    entity_type: "transaction",
+    entity_id: "trx-0014",
+    module: "transactions",
+    summary: "Membuat transaksi INV-20261222-0014 (Tunai, Rp 310.000)",
+    actor_id: "usr-kasir",
+    actor_name: "Rina Marlina",
+    actor_username: "rina.kasir",
+    actor_role: "Kasir",
+    actor_role_code: "cashier",
+    metadata: {
+      invoice_number: "INV-20261222-0014",
+      total_amount: 310000,
+      rounding_adjustment: 0,
+      payment_method: "cash",
+      item_count: 4,
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T14:32:18+07:00",
+  },
+  {
+    id: "aud-0009",
+    action: "vehicle.update",
+    entity_type: "vehicle",
+    entity_id: "veh-budi-avanza",
+    module: "vehicles",
+    summary: "Mengubah data kendaraan B 1234 ABC: odometer dari 67.200 menjadi 68.400",
+    actor_id: "usr-kasir",
+    actor_name: "Rina Marlina",
+    actor_username: "rina.kasir",
+    actor_role: "Kasir",
+    actor_role_code: "cashier",
+    metadata: {
+      plate_number: "B 1234 ABC",
+      changed_fields: ["last_odometer_km"],
+      before: {
+        plate_number: "B 1234 ABC",
+        brand: "Toyota",
+        model: "Avanza",
+        year: 2019,
+        color: "Hitam",
+        last_odometer_km: 67200,
+      },
+      after: {
+        plate_number: "B 1234 ABC",
+        brand: "Toyota",
+        model: "Avanza",
+        year: 2019,
+        color: "Hitam",
+        last_odometer_km: 68400,
+      },
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T14:20:40+07:00",
+  },
+  {
+    id: "aud-0010",
+    action: "auth.change-password",
+    entity_type: "user",
+    entity_id: "usr-kasir",
+    module: "users",
+    summary: "Mengubah kata sandi akun Rina Marlina (rina.kasir)",
+    actor_id: "usr-kasir",
+    actor_name: "Rina Marlina",
+    actor_username: "rina.kasir",
+    actor_role: "Kasir",
+    actor_role_code: "cashier",
+    metadata: {
+      name: "Rina Marlina",
+      username: "rina.kasir",
+      sessions_revoked: 2,
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T14:10:11+07:00",
+  },
+  {
+    id: "aud-0011",
+    action: "supplier.create",
+    entity_type: "supplier",
+    entity_id: "sup-0003",
+    module: "suppliers",
+    summary: "Menambahkan supplier PT Sumber Otomotif Jaya",
+    actor_id: "usr-owner",
+    actor_name: "Andi Wijaya",
+    actor_username: "andi.owner",
+    actor_role: "Owner",
+    actor_role_code: "owner",
+    metadata: {
+      name: "PT Sumber Otomotif Jaya",
+      phone: "021-555-0199",
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T08:25:07+07:00",
+  },
+  {
+    id: "aud-0012",
+    action: "catalog_item.status",
+    entity_type: "catalog_item",
+    entity_id: "svc-ac",
+    module: "catalog",
+    summary: "Menonaktifkan item katalog Servis AC Mobil",
+    actor_id: "usr-owner",
+    actor_name: "Andi Wijaya",
+    actor_username: "andi.owner",
+    actor_role: "Owner",
+    actor_role_code: "owner",
+    metadata: {
+      name: "Servis AC Mobil",
+      is_active: false,
+    },
+    ip_address: "127.0.0.1",
+    created_at: "2026-12-22T08:05:29+07:00",
+  },
+];
+
 export function createSeedDatabase(): Database {
   return {
     roles: roles.map((role) => ({ ...role })),
@@ -785,6 +1123,7 @@ export function createSeedDatabase(): Database {
     customers: customers.map((customer) => ({ ...customer })),
     vehicles: vehicles.map((v) => ({ ...v })),
     transactions: buildTransactions(),
+    auditLogs: auditLogs.map((log) => ({ ...log, metadata: { ...log.metadata } })),
     settings: {
       workshop_name: "AutoPOS Bengkel Mobil",
       workshop_address: "Jl. Raya Otomotif No. 12, Jakarta",

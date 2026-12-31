@@ -1,7 +1,7 @@
 import type { AuthUser, PermissionAction, PermissionModuleKey, Role } from "@/lib/api/types";
 import { hasPermission, permissionsMatrixForUser } from "./permissions";
 
-const OWNER_ONLY_PREFIXES = ["/catalog", "/stock-in", "/suppliers", "/reports", "/users", "/settings", "/roles"];
+const OWNER_ONLY_PREFIXES = ["/catalog", "/stock-in", "/suppliers", "/reports", "/users", "/settings", "/roles", "/audit-logs"];
 
 export function isOwnerOnlyPath(pathname: string): boolean {
   if (pathname === "/") return true;
@@ -36,6 +36,7 @@ export const ROUTE_PERMISSION_RULES: RoutePermissionRule[] = [
   { path: "/users", module: "users", action: "view" },
   { path: "/roles", module: "access", action: "view" },
   { path: "/settings", module: "settings", action: "view" },
+  { path: "/audit-logs", module: "audit_logs", action: "view" },
 ];
 
 export type AuthPermissionSubject = Pick<AuthUser, "role" | "role_code" | "permissions">;
@@ -67,6 +68,7 @@ const HOME_CANDIDATES = [
   "/reports",
   "/users",
   "/roles",
+  "/audit-logs",
   "/settings",
 ];
 

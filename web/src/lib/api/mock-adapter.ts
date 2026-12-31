@@ -1,4 +1,8 @@
 import type {
+  AuditActorOption,
+  AuditFilterOptions,
+  AuditLogItem,
+  AuditLogListParams,
   AuthUser,
   CatalogItem,
   CatalogItemInput,
@@ -60,6 +64,7 @@ import {
   createSeedDatabase,
   DEMO_TODAY,
   isLowStock,
+  type AuditLogRecord,
   type CatalogItemRecord,
   type CustomerRecord,
   type Database,
@@ -84,6 +89,7 @@ import {
   permissionMatrixForRoleCode,
 } from "../auth/permissions";
 import { formatDate, formatPlate, normalizePlate, sleep, todayWib } from "../utils";
+import { AUDIT_MODULES, auditActionLabel, auditModuleLabel } from "../audit";
 
 export class ApiError extends Error {
   code: string;
@@ -716,6 +722,61 @@ function computeSalesReport(from: string, to: string): SalesReport {
     top_parts: topItems("part"),
     total_service_revenue,
     total_part_revenue,
+  };
+}
+
+const AUDIT_MODULE_ENTITY_TYPES: Record<string, string[]> = {
+  users: ["user"],
+  roles: ["role"],
+  settings: ["settings"],
+  customers: ["customer"],
+  vehicles: ["vehicle"],
+  catalog: ["catalog_item", "service_category"],
+  suppliers: ["supplier"],
+  stock_in: ["stock_in_receipt"],
+  transactions: ["transaction"],
+};
+
+const AUDIT_SENSITIVE_KEY_PATTERN =
+  /(password|passwd|pwd|hash|token|secret|authorization|api[_-]?key|credential|private[_-]?key)/i;
+
+function sanitizeMockAuditValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => sanitizeMockAuditValue(item));
+  if (typeof value === "object" && value !== null) {
+    const result: Record<string, unknown> = {};
+    for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+      if (AUDIT_SENSITIVE_KEY_PATTERN.test(key)) continue;
+      if (key === "changed_fields" && Array.isArray(raw)) {
+        result[key] = raw.filter(
+          (item) => typeof item !== "string" || !AUDIT_SENSITIVE_KEY_PATTERN.test(item),
+        );
+        continue;
+      }
+      result[key] = sanitizeMockAuditValue(raw);
+    }
+    return result;
+  }
+  if (typeof value === "string" && /^\$2[aby]\$\d{2}\$|^\$argon2/i.test(value)) {
+    return "[DISANITASI]";
+  }
+  return value;
+}
+
+function auditBoundary(value: string | undefined, edge: "from" | "to"): number | undefined {
+  if (!value) return undefined;
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const parsed = dateOnly ? new Date(`${value}T00:00:00+07:00`) : new Date(value);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  if (edge === "to") {
+    return dateOnly ? parsed.getTime() + 24 * 60 * 60 * 1000 : parsed.getTime() + 1;
+  }
+  return parsed.getTime();
+}
+
+function toAuditLogItem(row: AuditLogRecord): AuditLogItem {
+  return {
+    ...row,
+    metadata: sanitizeMockAuditValue(row.metadata) as Record<string, unknown>,
   };
 }
 
@@ -2142,6 +2203,109 @@ export const mockAdapter = {
       "EXPORT_UNAVAILABLE",
       "Ekspor laporan tersedia saat aplikasi terhubung ke server backend.",
     );
+  },
+
+  async listAuditLogs(params: AuditLogListParams = {}): Promise<Paginated<AuditLogItem>> {
+    await wait();
+    requirePermission("audit_logs", "view");
+    const fromMs = auditBoundary(params.from, "from");
+    const toMs = auditBoundary(params.to, "to");
+    let rows = [...db.auditLogs];
+    if (fromMs !== undefined) rows = rows.filter((row) => new Date(row.created_at).getTime() >= fromMs);
+    if (toMs !== undefined) rows = rows.filter((row) => new Date(row.created_at).getTime() < toMs);
+    if (params.actor_id) rows = rows.filter((row) => row.actor_id === params.actor_id);
+    if (params.entity_type) {
+      const entityType = params.entity_type.trim().toLowerCase();
+      rows = rows.filter((row) => row.entity_type === entityType);
+    } else if (params.module) {
+      const moduleKey = params.module.trim().toLowerCase();
+      const entityTypes = AUDIT_MODULE_ENTITY_TYPES[moduleKey] ?? [moduleKey];
+      rows = rows.filter((row) => entityTypes.includes(row.entity_type));
+    }
+    if (params.action) rows = rows.filter((row) => row.action === params.action);
+    if (params.q) {
+      const q = params.q.trim().toLowerCase();
+      rows = rows.filter((row) => {
+        const haystack = [
+          row.summary,
+          row.action,
+          row.entity_type,
+          row.entity_id,
+          row.actor_name ?? "",
+          row.actor_username ?? "",
+          JSON.stringify(row.metadata),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(q);
+      });
+    }
+    rows.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id.localeCompare(a.id));
+    const page = paginate(rows, params);
+    return { data: page.data.map(toAuditLogItem), meta: page.meta };
+  },
+
+  async getAuditLogOptions(): Promise<AuditFilterOptions> {
+    await wait();
+    requirePermission("audit_logs", "view");
+    const counts = new Map<string, number>();
+    for (const row of db.auditLogs) {
+      if (!row.actor_id) continue;
+      counts.set(row.actor_id, (counts.get(row.actor_id) ?? 0) + 1);
+    }
+    const actors: AuditActorOption[] = Array.from(counts.entries())
+      .map(([id, total]) => {
+        const user = db.users.find((item) => item.id === id);
+        if (!user) return null;
+        const role = findRoleRecordById(user.role_id);
+        return {
+          id: user.id,
+          name: user.name,
+          username: user.username,
+          role_code: role?.code ?? null,
+          role_name: role?.name ?? null,
+          total,
+        } satisfies AuditActorOption;
+      })
+      .filter((item): item is AuditActorOption => item !== null)
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    const knownActions = new Set([
+      "auth.change-password",
+      "user.create",
+      "user.update",
+      "role.create",
+      "role.update",
+      "role.delete",
+      "role.permissions.update",
+      "settings.update",
+      "customer.create",
+      "customer.update",
+      "vehicle.create",
+      "vehicle.update",
+      "category.create",
+      "category.update",
+      "supplier.create",
+      "supplier.update",
+      "supplier.deactivate",
+      "supplier.delete",
+      "catalog_item.create",
+      "catalog_item.update",
+      "catalog_item.status",
+      "stock_in.create",
+      "transaction.create",
+      "transaction.void",
+      ...db.auditLogs.map((row) => row.action),
+    ]);
+    return {
+      actors,
+      modules: AUDIT_MODULES.map((item) => ({
+        value: item.value,
+        label: auditModuleLabel(item.value),
+      })),
+      actions: Array.from(knownActions)
+        .sort()
+        .map((value) => ({ value, label: auditActionLabel(value) })),
+    };
   },
 
   async getSettings(): Promise<Settings> {

@@ -158,6 +158,13 @@ describe("Halaman Role & Hak Akses", () => {
     // Dashboard tidak tampil sebagai baris toggle independen; ikut Laporan Penjualan.
     expect(screen.queryByRole("checkbox", { name: /^Dashboard / })).toBeNull();
     expect(screen.getByText(/Mengatur akses Dashboard dan Laporan Penjualan/i)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Lihat Log Aktivitas Lihat" })).toBeInTheDocument();
+    expect(screen.getByText(/Hanya membutuhkan akses lihat/i)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Lihat Log Aktivitas (Tambah|Ubah|Hapus)/ })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Lihat Log Aktivitas Lihat" }));
+    await waitFor(() =>
+      expect(screen.getByRole("checkbox", { name: "Lihat Log Aktivitas Lihat" })).toBeChecked(),
+    );
     fireEvent.click(accessView);
     await waitFor(() => expect(accessView).toBeChecked());
 
@@ -179,6 +186,12 @@ describe("Halaman Role & Hak Akses", () => {
       expect(accessRow?.permissions.view).toBe(true);
       expect(reportsRow?.permissions.delete).toBe(false);
       expect(dashboardRow?.permissions).toEqual(reportsRow?.permissions);
+      expect(result.modules.find((item) => item.module === "audit_logs")?.permissions).toMatchObject({
+        view: true,
+        create: false,
+        update: false,
+        delete: false,
+      });
     });
   });
 

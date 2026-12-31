@@ -26,6 +26,29 @@ describe("isNavItemVisible", () => {
     expect(isNavItemVisible({ href: "/reports", module: "reports" }, isKasirRoleCode("owner"), allowSettingsOnly)).toBe(false);
   });
 
+  it("menu Log Aktivitas hanya tampil untuk Owner atau role dengan izin audit_logs.view", () => {
+    const auditItem = { href: "/audit-logs", module: "audit_logs" as const };
+    const owner = {
+      role: "owner" as const,
+      role_code: "owner",
+      permissions: [{ module: "audit_logs" as const, view: true, create: false, update: false, delete: false }],
+    };
+    const adminWithout = {
+      role: "kasir" as const,
+      role_code: "admin",
+      permissions: [{ module: "audit_logs" as const, view: false, create: false, update: false, delete: false }],
+    };
+    const adminWith = {
+      role: "kasir" as const,
+      role_code: "admin",
+      permissions: [{ module: "audit_logs" as const, view: true, create: false, update: false, delete: false }],
+    };
+    expect(isNavItemVisible(auditItem, isKasirRoleCode("owner"), (m, a) => userCan(owner, m, a))).toBe(true);
+    expect(isNavItemVisible(auditItem, isKasirRoleCode("admin"), (m, a) => userCan(adminWithout, m, a))).toBe(false);
+    expect(isNavItemVisible(auditItem, isKasirRoleCode("admin"), (m, a) => userCan(adminWith, m, a))).toBe(true);
+    expect(isNavItemVisible(auditItem, isKasirRoleCode("cashier"), () => false)).toBe(false);
+  });
+
   it("role kustom non-owner dengan izin settings.view tetap melihat Pengaturan", () => {
     const supervisor = {
       role: "kasir" as const,

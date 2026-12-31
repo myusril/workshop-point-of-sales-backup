@@ -17,6 +17,7 @@ export const PERMISSION_MODULES: ReadonlyArray<{ key: PermissionModuleKey; label
   { key: "reports", label: "Laporan Penjualan" },
   { key: "users", label: "Akun Pengguna" },
   { key: "settings", label: "Pengaturan Bengkel" },
+  { key: "audit_logs", label: "Lihat Log Aktivitas" },
   { key: "access", label: "Hak Akses" },
 ];
 

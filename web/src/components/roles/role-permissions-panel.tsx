@@ -45,6 +45,9 @@ function matrixFromModules(modules: RoleModulePermission[]): PermissionMatrix {
   for (const item of modules) {
     if (!PERMISSION_MODULE_KEYS.includes(item.module)) continue;
     matrix[item.module] = { ...item.permissions };
+    if (item.module === "audit_logs") {
+      matrix.audit_logs = { view: item.permissions.view, create: false, update: false, delete: false };
+    }
   }
   // Dashboard berbagi enforcement dengan modul Laporan Penjualan (reports.view).
   matrix.dashboard = { ...matrix.reports };
@@ -249,9 +252,23 @@ export function RolePermissionsPanel({ roles, roleId, onRoleChange }: RolePermis
                               Mengatur akses Dashboard dan Laporan Penjualan.
                             </span>
                           ) : null}
+                          {item.module === "audit_logs" ? (
+                            <span className="block text-[12px] text-[var(--text-muted)]">
+                              Hanya membutuhkan akses lihat; log aktivitas tidak dapat diubah.
+                            </span>
+                          ) : null}
                         </div>
                       </TableCell>
                       {PERMISSION_ACTIONS.map((action) => {
+                        if (item.module === "audit_logs" && action !== "view") {
+                          return (
+                            <TableCell key={action} className="text-center">
+                              <span className="text-[13px] text-[var(--text-muted)]" aria-hidden="true">
+                                —
+                              </span>
+                            </TableCell>
+                          );
+                        }
                         const actorCanGrant = roleCode === "owner" || hasPermission(actorMatrix, item.module!, action);
                         const disabled = rowLocked || !actorCanGrant;
                         return (

@@ -9,6 +9,7 @@ export type PermissionModuleKey =
   | "reports"
   | "users"
   | "settings"
+  | "audit_logs"
   | "access";
 export type PermissionAction = "view" | "create" | "update" | "delete";
 export type PermissionMatrix = Record<PermissionModuleKey, Record<PermissionAction, boolean>>;
@@ -533,4 +534,52 @@ export interface UserUpdateInput {
   is_active?: boolean;
   password?: string;
   notes?: string | null;
+}
+
+
+export interface AuditLogItem {
+  id: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  module: string;
+  summary: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  actor_username: string | null;
+  actor_role: string | null;
+  actor_role_code: string | null;
+  metadata: Record<string, unknown>;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export interface AuditActorOption {
+  id: string;
+  name: string;
+  username: string;
+  role_code: string | null;
+  role_name: string | null;
+  total: number;
+}
+
+export interface AuditFilterOption {
+  value: string;
+  label: string;
+}
+
+export interface AuditFilterOptions {
+  actors: AuditActorOption[];
+  modules: AuditFilterOption[];
+  actions: AuditFilterOption[];
+}
+
+export interface AuditLogListParams extends ListParams {
+  from?: string;
+  to?: string;
+  actor_id?: string;
+  module?: string;
+  entity_type?: string;
+  action?: string;
+  q?: string;
 }

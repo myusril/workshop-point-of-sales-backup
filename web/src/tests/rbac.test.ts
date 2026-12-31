@@ -72,6 +72,33 @@ describe("RBAC berbasis role_code & permissions", () => {
     expect(resolveHomePath(userWithReports)).toBe("/");
   });
 
+  it("rute /audit-logs membutuhkan izin audit_logs.view (bukan sekadar role)", () => {
+    expect(requiredPermissionForPath("/audit-logs")).toMatchObject({
+      module: "audit_logs",
+      action: "view",
+    });
+    const allowedMatrix = emptyPermissionMatrix();
+    allowedMatrix.customers = { view: true, create: false, update: false, delete: false };
+    allowedMatrix.audit_logs = { view: true, create: false, update: false, delete: false };
+    const allowedUser = {
+      role: "kasir" as const,
+      role_code: "supervisor",
+      permissions: permissionEntriesFromMatrix(allowedMatrix),
+    };
+    expect(canAccessPath(allowedUser, "/audit-logs")).toBe(true);
+
+    const deniedMatrix = emptyPermissionMatrix();
+    deniedMatrix.customers = { view: true, create: false, update: false, delete: false };
+    const deniedUser = {
+      role: "kasir" as const,
+      role_code: "supervisor",
+      permissions: permissionEntriesFromMatrix(deniedMatrix),
+    };
+    expect(canAccessPath(deniedUser, "/audit-logs")).toBe(false);
+    expect(canAccessPath({ role: "owner" as const }, "/audit-logs")).toBe(true);
+    expect(canAccessPath({ role: "kasir" as const }, "/audit-logs")).toBe(false);
+  });
+
   it("role tanpa izin tidak dapat mengakses rute modul", () => {
     const user = {
       role: "kasir" as const,

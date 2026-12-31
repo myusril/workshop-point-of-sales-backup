@@ -3,6 +3,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
+  AuditLogListParams,
   CatalogListParams,
   CustomerListParams,
   StockInListParams,
@@ -33,6 +34,8 @@ export const queryKeys = {
   roles: () => ["roles"] as const,
   rolePermissions: (id: string) => ["role-permissions", id] as const,
   settings: () => ["settings"] as const,
+  auditLogs: (params: AuditLogListParams) => ["audit-logs", params] as const,
+  auditLogOptions: () => ["audit-log-options"] as const,
 };
 
 export function useDashboard(date?: string) {
@@ -188,5 +191,20 @@ export function useSettings() {
   return useQuery({
     queryKey: queryKeys.settings(),
     queryFn: () => api.getSettings(),
+  });
+}
+
+export function useAuditLogs(params: AuditLogListParams) {
+  return useQuery({
+    queryKey: queryKeys.auditLogs(params),
+    queryFn: () => api.listAuditLogs(params),
+  });
+}
+
+export function useAuditLogOptions(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.auditLogOptions(),
+    queryFn: () => api.getAuditLogOptions(),
+    enabled,
   });
 }

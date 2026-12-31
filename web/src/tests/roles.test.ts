@@ -84,7 +84,7 @@ describe("mock adapter — role & hak akses (paritas backend PR #14)", () => {
     await expect(mockAdapter.deleteRole(adminRole.id)).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
 
     const ownerMatrix = await mockAdapter.getRolePermissions(ownerRole.id);
-    expect(ownerMatrix.modules).toHaveLength(10);
+    expect(ownerMatrix.modules).toHaveLength(11);
     expect(ownerMatrix.modules.every((item) => item.locked)).toBe(true);
     expect(ownerMatrix.modules.every((item) => item.permissions.view && item.permissions.delete)).toBe(true);
 
@@ -193,5 +193,41 @@ describe("mock adapter — role & hak akses (paritas backend PR #14)", () => {
       status: 400,
       code: "VALIDATION_ERROR",
     });
+  });
+
+  it("Log Aktivitas default mati untuk Admin dan aktif setelah Owner mencentang Lihat Log Aktivitas", async () => {
+    await loginOwner();
+    const adminRole = (await mockAdapter.listRoles()).find((role) => role.code === "admin")!;
+    const before = await mockAdapter.getRolePermissions(adminRole.id);
+    const auditRow = before.modules.find((item) => item.module === "audit_logs")!;
+    expect(auditRow).toMatchObject({
+      label: "Lihat Log Aktivitas",
+      locked: false,
+      permissions: { view: false, create: false, update: false, delete: false },
+    });
+
+    await mockAdapter.createUser({
+      name: "Admin Bengkel",
+      username: "admin.bengkel",
+      password: "password123",
+      role_id: adminRole.id,
+    });
+
+    await mockAdapter.login("admin.bengkel", "password123");
+    await expect(mockAdapter.listAuditLogs()).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
+
+    await loginOwner();
+    const updated = await mockAdapter.updateRolePermissions(adminRole.id, {
+      permissions: [{ module: "audit_logs", view: true, create: false, update: false, delete: false }],
+    });
+    expect(updated.modules.find((item) => item.module === "audit_logs")?.permissions.view).toBe(true);
+
+    await mockAdapter.login("admin.bengkel", "password123");
+    const logs = await mockAdapter.listAuditLogs({ page: 1, limit: 5 });
+    expect(logs.data.length).toBeGreaterThan(0);
+    expect(logs.data.every((item) => typeof item.summary === "string")).toBe(true);
+    const options = await mockAdapter.getAuditLogOptions();
+    expect(options.modules.map((item) => item.value)).toContain("transactions");
+    expect(options.modules.map((item) => item.label)).toContain("Transaksi");
   });
 });
