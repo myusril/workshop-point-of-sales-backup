@@ -3,6 +3,15 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 
+const pushMock = vi.fn();
+const replaceMock = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock, replace: replaceMock, back: vi.fn() }),
+  usePathname: () => "/pos",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock("next/link", () => ({
   default: ({
     href,
@@ -48,6 +57,9 @@ describe("PosWorkspace (/pos)", () => {
   beforeEach(async () => {
     resetMockDb();
     vi.restoreAllMocks();
+    pushMock.mockReset();
+    replaceMock.mockReset();
+    window.history.replaceState(null, "", "/pos");
     await mockAdapter.login("andi.owner", "owner2026");
   });
 
@@ -198,5 +210,149 @@ describe("PosWorkspace (/pos)", () => {
     const vehicleCombobox = screen.getByRole("combobox", { name: "Kendaraan (Plat Nomor)" });
     await waitFor(() => expect(customerCombobox).toHaveTextContent("Budi Santoso"));
     await waitFor(() => expect(vehicleCombobox).toHaveTextContent("B 1234 KJT"));
+  });
+
+  it("tidak menampilkan guard saat keranjang kosong", async () => {
+    renderPos();
+    await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" });
+
+    fireEvent.click(screen.getByRole("link", { name: "Kembali" }));
+    expect(screen.queryByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: /Riwayat Transaksi/ }));
+    expect(screen.queryByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeNull();
+
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(screen.queryByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeNull();
+
+    const beforeUnload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(false);
+  });
+
+  it("meminta konfirmasi AlertDialog saat keluar lewat tautan header dengan keranjang terisi", async () => {
+    renderPos();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    const cart = getCart();
+    expect(cart.getByText("1 item")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: /Riwayat Transaksi/ }));
+    expect(await screen.findByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Keranjang masih berisi 1 item yang belum disimpan. Yakin ingin keluar?"),
+    ).toBeInTheDocument();
+    expect(pushMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Tetap di Kasir" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeNull(),
+    );
+    expect(cart.getByText("1 item")).toBeInTheDocument();
+    expect(pushMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("link", { name: "Kembali" }));
+    expect(await screen.findByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Keluar" }));
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/"));
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("Keluar lewat tautan header memakai router.replace dan cleanup unmount tidak memanggil history.back", async () => {
+    const backSpy = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    const view = renderPos();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    fireEvent.click(screen.getByRole("link", { name: /Riwayat Transaksi/ }));
+    await screen.findByRole("heading", { name: "Tinggalkan Halaman Kasir?" });
+    fireEvent.click(screen.getByRole("button", { name: "Keluar" }));
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/transactions"));
+    view.unmount();
+    expect(backSpy).not.toHaveBeenCalled();
+  });
+
+  it("tidak meng-intercept klik tautan header dengan modifier atau tombol non-kiri", async () => {
+    renderPos();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    const link = screen.getByRole("link", { name: /Riwayat Transaksi/ });
+
+    const ctrlClick = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      ctrlKey: true,
+    });
+    link.dispatchEvent(ctrlClick);
+    expect(ctrlClick.defaultPrevented).toBe(false);
+    expect(screen.queryByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeNull();
+
+    const middleClick = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      button: 1,
+    });
+    link.dispatchEvent(middleClick);
+    expect(middleClick.defaultPrevented).toBe(false);
+    expect(screen.queryByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeNull();
+  });
+
+  it("tombol Kembali di panel Pembayaran tidak memicu modal konfirmasi", async () => {
+    renderPos();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    const cart = getCart();
+    fireEvent.click(cart.getByRole("button", { name: /Lanjut Bayar/i }));
+    expect(cart.getByRole("heading", { name: "Pembayaran" })).toBeInTheDocument();
+
+    fireEvent.click(cart.getByRole("button", { name: "Kembali ke keranjang" }));
+    expect(cart.getByRole("heading", { name: "Keranjang" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeNull();
+  });
+
+  it("memasang beforeunload dan mengintercept popstate saat keranjang terisi", async () => {
+    renderPos();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    expect(getCart().getByText("1 item")).toBeInTheDocument();
+
+    const beforeUnload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(await screen.findByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tetap di Kasir" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeNull(),
+    );
+    expect(getCart().getByText("1 item")).toBeInTheDocument();
+
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(await screen.findByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeInTheDocument();
+    const goSpy = vi.spyOn(window.history, "go").mockImplementation(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Keluar" }));
+    await waitFor(() => expect(goSpy).toHaveBeenCalledWith(-2));
+  });
+
+  it("menonaktifkan guard setelah pembayaran berhasil dan keranjang dikosongkan", async () => {
+    renderPos();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    const cart = getCart();
+    fireEvent.click(cart.getByRole("button", { name: /Lanjut Bayar/i }));
+    fireEvent.click(cart.getByRole("button", { name: "Uang Pas" }));
+    fireEvent.click(cart.getByRole("button", { name: /Bayar & Simpan/i }));
+
+    expect(await screen.findByRole("heading", { name: "Transaksi Berhasil" })).toBeInTheDocument();
+    await waitFor(() => expect(cart.getByText("0 item")).toBeInTheDocument());
+
+    const beforeUnload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(false);
+
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(screen.queryByRole("heading", { name: "Tinggalkan Halaman Kasir?" })).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -42,6 +43,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Dialog,
   DialogContent,
@@ -95,6 +106,7 @@ interface PosWorkspaceProps {
 
 export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null }: PosWorkspaceProps) {
   const { user } = useAuth();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const referenceDate = getReferenceDate();
 
@@ -169,10 +181,16 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
   const [submitError, setSubmitError] = useState<string | null>(null);
   const idempotencyRef = useRef(makeIdempotencyKey());
 
+  const backHref = roleHomePath(user?.role ?? "kasir");
   const [clearOpen, setClearOpen] = useState(false);
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
   const [vehicleDialogOpen, setVehicleDialogOpen] = useState(false);
   const [successTrx, setSuccessTrx] = useState<TransactionDetail | null>(null);
+  const pendingHrefRef = useRef<string | null>(null);
+  const backIntentRef = useRef(false);
+  const allowNavigationRef = useRef(false);
+  const exitingRef = useRef(false);
 
   const { data: settings } = useSettings();
   const taxRatePercent = settings?.tax_rate_percent ?? 0;
@@ -216,6 +234,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
   }, [payableTotal]);
 
   const canSubmit = cart.length > 0 && !(paymentMethod === "cash" && cashInsufficient) && !catalogQuery.isPending;
+  const hasUnsavedCart = cart.length > 0;
 
   function resetCheckout() {
     setStep("cart");
@@ -232,6 +251,80 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
   useEffect(() => {
     if (cart.length === 0 && step !== "cart") setStep("cart");
   }, [cart.length, step]);
+
+  useEffect(() => {
+    if (!hasUnsavedCart) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasUnsavedCart]);
+
+  useEffect(() => {
+    if (!hasUnsavedCart) {
+      allowNavigationRef.current = false;
+      backIntentRef.current = false;
+      pendingHrefRef.current = null;
+      exitingRef.current = false;
+      return;
+    }
+    exitingRef.current = false;
+    const sentinelState = { __posLeaveGuard: true };
+    window.history.pushState(sentinelState, "", window.location.href);
+    const onPopState = () => {
+      if (allowNavigationRef.current) return;
+      window.history.pushState(sentinelState, "", window.location.href);
+      pendingHrefRef.current = null;
+      backIntentRef.current = true;
+      setLeaveDialogOpen(true);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      const state = window.history.state as { __posLeaveGuard?: boolean } | null;
+      if (!exitingRef.current && state?.__posLeaveGuard) {
+        window.history.back();
+      }
+    };
+  }, [hasUnsavedCart]);
+
+  function handleGuardedLinkClick(event: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (!hasUnsavedCart) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    pendingHrefRef.current = href;
+    backIntentRef.current = false;
+    setLeaveDialogOpen(true);
+  }
+
+  function handleLeaveCancel() {
+    pendingHrefRef.current = null;
+    backIntentRef.current = false;
+    setLeaveDialogOpen(false);
+  }
+
+  function handleLeaveConfirm() {
+    const href = pendingHrefRef.current;
+    const backIntent = backIntentRef.current;
+    pendingHrefRef.current = null;
+    backIntentRef.current = false;
+    setLeaveDialogOpen(false);
+    allowNavigationRef.current = true;
+    exitingRef.current = true;
+    if (href) {
+      router.replace(href);
+      return;
+    }
+    if (backIntent) {
+      if (window.history.length > 2) {
+        window.history.go(-2);
+      } else {
+        router.replace(backHref);
+      }
+    }
+  }
 
   function handleTypeFilter(value: string) {
     setTypeFilter(value as CatalogTypeFilter);
@@ -339,8 +432,6 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
     },
   });
 
-  const backHref = roleHomePath(user?.role ?? "kasir");
-
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
       <header className="flex h-16 flex-none items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6">
@@ -348,6 +439,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
           <Link
             href={backHref}
             aria-label="Kembali"
+            onClick={(event) => handleGuardedLinkClick(event, backHref)}
             className="focus-ring inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -361,7 +453,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
         </div>
         <div className="flex items-center gap-2">
           <Button asChild variant="secondary" size="sm" className="hidden sm:inline-flex">
-            <Link href="/transactions">
+            <Link href="/transactions" onClick={(event) => handleGuardedLinkClick(event, "/transactions")}>
               <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
               Riwayat Transaksi
             </Link>
@@ -1048,6 +1140,28 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
         variant="danger"
         onConfirm={handleClearConfirm}
       />
+
+      <AlertDialog
+        open={leaveDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) handleLeaveCancel();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tinggalkan Halaman Kasir?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Keranjang masih berisi {formatNumber(itemCount)} item yang belum disimpan. Yakin ingin keluar?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleLeaveCancel}>Tetap di Kasir</AlertDialogCancel>
+            <AlertDialogAction variant="danger" onClick={handleLeaveConfirm}>
+              Keluar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <CustomerFormDialog
         open={customerDialogOpen}
