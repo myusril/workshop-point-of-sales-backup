@@ -248,9 +248,9 @@ export default function CustomerDetailPage() {
                 <Checkbox
                   checked={includeVoided}
                   onCheckedChange={(value) => setIncludeVoided(value === true)}
-                  aria-label="Tampilkan transaksi void"
+                  aria-label="Tampilkan transaksi dibatalkan"
                 />
-                Tampilkan transaksi void
+                Tampilkan transaksi dibatalkan
               </label>
             </CardHeader>
 

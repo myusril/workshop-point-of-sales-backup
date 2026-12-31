@@ -314,7 +314,7 @@ export function VehicleDetailScreen({ route, navigation }: Props) {
               {trx.status === "voided" && trx.void_reason ? (
                 <View style={[styles.voidBox, { backgroundColor: colors.dangerSoft }]}>
                   <CircleAlert size={12} color={colors.danger} />
-                  <AppText style={{ fontSize: 10.5, color: colors.danger, flex: 1 }}>{`Alasan void: ${trx.void_reason}`}</AppText>
+                  <AppText style={{ fontSize: 10.5, color: colors.danger, flex: 1 }}>{`Alasan pembatalan: ${trx.void_reason}`}</AppText>
                 </View>
               ) : null}
             </Pressable>

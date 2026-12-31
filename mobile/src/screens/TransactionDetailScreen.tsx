@@ -57,7 +57,7 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
 
   const handleVoid = async () => {
     if (reason.trim().length < 3) {
-      setVoidError("Alasan void minimal 3 karakter.");
+      setVoidError("Alasan pembatalan minimal 3 karakter.");
       return;
     }
     setVoidError(null);
@@ -132,7 +132,7 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
               <AlertCircle size={15} color={colors.danger} />
               <View style={{ flex: 1 }}>
                 <AppText variant="bodyMedium" weight="700" color={colors.danger}>
-                  {`Alasan void: ${trx.void_reason ?? "—"}`}
+                  {`Alasan pembatalan: ${trx.void_reason ?? "—"}`}
                 </AppText>
                 {trx.voided_at ? (
                   <AppText variant="caption" color={colors.textMuted}>

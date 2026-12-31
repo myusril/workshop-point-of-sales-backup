@@ -36,7 +36,7 @@ export function Receipt({ transaction }: { transaction: TransactionDetail }) {
       </div>
       <div className="flex justify-between gap-2">
         <span>Pelanggan</span>
-        <span>{transaction.customer?.name ?? "Walk-in"}</span>
+        <span>{transaction.customer?.name ?? "Tanpa Pelanggan"}</span>
       </div>
       <div className="flex justify-between gap-2">
         <span>Kendaraan</span>
@@ -133,7 +133,7 @@ export function Receipt({ transaction }: { transaction: TransactionDetail }) {
       {transaction.status === "voided" ? (
         <>
           <div className="my-3 border-t border-dashed border-[var(--border-strong)]" />
-          <p className="text-center font-semibold uppercase">Transaksi Dibatalkan (Void)</p>
+          <p className="text-center font-semibold uppercase">Transaksi Dibatalkan</p>
           {transaction.void_reason ? <p className="text-center">{transaction.void_reason}</p> : null}
         </>
       ) : null}

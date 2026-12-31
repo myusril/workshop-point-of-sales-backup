@@ -13,7 +13,7 @@ export function PaymentMethodBadge({ method }: { method: PaymentMethod }) {
 
 export function TransactionStatusBadge({ status }: { status: TransactionStatus }) {
   if (status === "voided") {
-    return <Badge variant="danger">Void</Badge>;
+    return <Badge variant="danger">Dibatalkan</Badge>;
   }
   return (
     <Badge variant="success" dot>

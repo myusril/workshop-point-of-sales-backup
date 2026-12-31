@@ -195,7 +195,7 @@ export function VehicleCombobox({ id, customerId, value, onChange, disabled = fa
               >
                 <span>
                   {NO_VEHICLE_LABEL}
-                  <span className="block text-[12px] text-[var(--text-muted)]">Walk-in tanpa kendaraan</span>
+                  <span className="block text-[12px] text-[var(--text-muted)]">Transaksi tanpa data kendaraan</span>
                 </span>
                 {value === null ? <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" /> : null}
               </button>

@@ -99,6 +99,7 @@ function TransactionDetailContent() {
         backHref="/transactions"
         backLabel="Kembali ke riwayat transaksi"
         title={transaction.invoice_number}
+        titleAddon={<TransactionStatusBadge status={transaction.status} />}
         description={
           <span>
             {formatDateTime(transaction.transacted_at)} · Kasir: {transaction.cashier?.name ?? "—"}
@@ -106,7 +107,6 @@ function TransactionDetailContent() {
         }
         actions={
           <>
-            <TransactionStatusBadge status={transaction.status} />
             <Button variant="secondary" onClick={() => window.print()}>
               <Printer className="h-4 w-4" aria-hidden="true" />
               Cetak Nota
@@ -125,7 +125,7 @@ function TransactionDetailContent() {
         <div className="mb-4 flex items-start gap-3 rounded-[14px] border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-4 py-3.5">
           <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" aria-hidden="true" />
           <div className="text-[13px] text-[var(--danger)]">
-            <p className="font-semibold">Transaksi Dibatalkan (Void)</p>
+            <p className="font-semibold">Transaksi Dibatalkan</p>
             <p className="mt-0.5">
               Alasan: {transaction.void_reason ?? "—"} · {transaction.voided_at ? formatDateTime(transaction.voided_at) : "—"}
               {transaction.voided_by_name ? ` · oleh ${transaction.voided_by_name}` : ""}
@@ -153,7 +153,7 @@ function TransactionDetailContent() {
                     {transaction.customer.name}
                   </Link>
                 ) : (
-                  <p className="mt-1 font-medium">Walk-in</p>
+                  <p className="mt-1 font-medium">Tanpa Pelanggan</p>
                 )}
                 <p className="mt-0.5 text-[12.5px] text-[var(--text-muted)] tabular-nums">
                   {transaction.customer?.phone ?? "Tanpa no. HP"}
@@ -173,7 +173,7 @@ function TransactionDetailContent() {
                     </p>
                   </>
                 ) : (
-                  <p className="mt-1 font-medium">Walk-in</p>
+                  <p className="mt-1 font-medium">Tanpa Kendaraan</p>
                 )}
               </div>
               <div>

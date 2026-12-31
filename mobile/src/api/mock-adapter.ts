@@ -613,7 +613,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
       if (!trx) throw new ApiError("Transaksi tidak ditemukan.", "NOT_FOUND", 404);
       if (trx.status === "voided") throw new ApiError("Transaksi sudah dibatalkan.", "ALREADY_VOIDED", 409);
       if (reason.trim().length < 3) {
-        throw new ApiError("Alasan void minimal 3 karakter.", "VALIDATION_ERROR", 400, [{ field: "void_reason" }]);
+        throw new ApiError("Alasan pembatalan minimal 3 karakter.", "VALIDATION_ERROR", 400, [{ field: "void_reason" }]);
       }
       trx.status = "voided";
       trx.void_reason = reason.trim();

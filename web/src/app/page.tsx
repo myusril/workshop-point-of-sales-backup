@@ -31,7 +31,7 @@ const recentColumns: DataTableColumn<RecentTransaction>[] = [
   {
     key: "customer",
     header: "Pelanggan",
-    cell: (trx) => <span className="font-medium">{trx.customer_name ?? "Walk-in"}</span>,
+    cell: (trx) => <span className="font-medium">{trx.customer_name ?? "Tanpa Pelanggan"}</span>,
   },
   {
     key: "vehicle",
@@ -169,7 +169,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-[13.5px] font-medium">{trx.customer_name ?? "Walk-in"}</p>
+                    <p className="text-[13.5px] font-medium">{trx.customer_name ?? "Tanpa Pelanggan"}</p>
                     <p className="text-[12px] text-[var(--text-muted)]">
                       {trx.plate_number ?? "—"} · {formatTime(trx.transacted_at)}
                     </p>

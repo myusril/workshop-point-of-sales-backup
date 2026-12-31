@@ -6,7 +6,7 @@
 ## 1. Prinsip Desain
 
 - **Quiet SaaS.** Bersih, tajam, modern, tanpa dekorasi berlebihan. Fokus pada data operasional bengkel: pelanggan, kendaraan, transaksi, stok.
-- **Satu aksen, banyak netral.** Teal aksi `#0F766E` (Industrial-Minimal: Graphite + Electric Teal) hanya untuk aksi utama, link, dan state aktif. Amber hanya untuk makna peringatan (stok menipis). Merah hanya untuk destruktif (hapus, batalkan, void).
+- **Satu aksen, banyak netral.** Teal aksi `#0F766E` (Industrial-Minimal: Graphite + Electric Teal) hanya untuk aksi utama, link, dan state aktif. Amber hanya untuk makna peringatan (stok menipis). Merah hanya untuk destruktif (hapus, pembatalan).
 - **Cepat dibaca kasir.** Angka memakai `font-variant-numeric: tabular-nums`, format Rupiah Indonesia (`Rp 285.000`), target sentuh mobile minimal 44 px.
 - **Padat tapi lapang.** Tabel & form rapat secara horizontal, tetapi setiap blok punya jarak napas yang konsisten.
 - **Light & dark parity.** Semua token punya pasangan nilai; tidak ada warna hardcode di komponen.
@@ -39,12 +39,14 @@
 | `--accent-ring` | `rgba(15, 118, 110, 0.26)` | Ring fokus halus |
 | `--success` | `#166534` | Badge lunas/aktif, delta positif |
 | `--success-soft` | `#E7F5EB` | Latar badge sukses |
+| `--success-border` | `#9ED0AE` | Border badge sukses |
 | `--warn` | `#B45309` | Teks peringatan stok menipis |
 | `--warn-soft` | `#FDF3E1` | Latar badge stok menipis |
 | `--warn-border` | `#F1D7A4` | Border badge peringatan |
 | `--danger` | `#B91C1C` | Hapus, batalkan, error |
 | `--danger-hover` | `#991B1B` | Hover aksi destruktif |
-| `--danger-soft` | `#FDECEC` | Latar badge gagal/void |
+| `--danger-soft` | `#FDECEC` | Latar badge gagal/dibatalkan |
+| `--danger-border` | `#F0A8A8` | Border badge gagal/dibatalkan |
 | `--danger-contrast` | `#FFFFFF` | Teks di atas tombol danger |
 | `--overlay` | `rgba(10, 18, 16, 0.48)` | Backdrop dialog/sheet |
 | `--plate-bg` | `#0F1614` | Latar pill plat nomor |
@@ -70,12 +72,14 @@
 | `--accent-ring` | `rgba(45, 212, 191, 0.32)` | Ring fokus halus |
 | `--success` | `#4ADE80` | Badge lunas/aktif |
 | `--success-soft` | `#0E2819` | Latar badge sukses |
+| `--success-border` | `#2C6A44` | Border badge sukses |
 | `--warn` | `#FBBF24` | Teks peringatan stok menipis |
 | `--warn-soft` | `#2A2110` | Latar badge stok menipis |
 | `--warn-border` | `#4A3A16` | Border badge peringatan |
 | `--danger` | `#F87171` | Hapus, batalkan, error |
 | `--danger-hover` | `#FCA5A5` | Hover aksi destruktif |
-| `--danger-soft` | `#2B1515` | Latar badge gagal/void |
+| `--danger-soft` | `#2B1515` | Latar badge gagal/dibatalkan |
+| `--danger-border` | `#7A3434` | Border badge gagal/dibatalkan |
 | `--danger-contrast` | `#2A0808` | Teks di atas tombol danger |
 | `--overlay` | `rgba(0, 0, 0, 0.62)` | Backdrop dialog/sheet |
 | `--plate-bg` | `#1B2A26` | Latar pill plat nomor |
@@ -86,7 +90,7 @@
 
 - Aksen tidak pernah dipakai sebagai latar besar; maksimal tombol, pill, ikon aktif, dan ring fokus.
 - Status stok: `aman` (netral/sukses), `menipis` (amber), `habis` (danger).
-- Status transaksi: `Lunas` (success), `Void` (danger), `Menunggu` tidak dipakai di MVP (pembayaran manual langsung lunas).
+- Status transaksi: `Lunas` (success), `Dibatalkan` (danger), `Menunggu` tidak dipakai di MVP (pembayaran manual langsung lunas).
 - Kontras teks utama di permukaan ≥ 7:1; teks muted ≥ 4.5:1.
 
 ## 4. Tipografi
@@ -142,7 +146,7 @@ Proposal yang menaikkan kedalaman visual tanpa mengubah struktur informasi. Liha
 
 - **KPI StatCard:** ikon Lucide 16 px di dalam chip 34 px (`--radius: 10px`). Chip `--accent-soft`/`--accent` hanya untuk metrik utama (Penjualan Hari Ini); metrik pendukung memakai `--surface-2`/`--text-muted`; metrik peringatan memakai `--warn-soft`/`--warn`. Label 12.5 px medium muted; nilai 26–28 px bold `-0.02em` tabular; hint 12 px dengan dot semantik. Hover: border `--border-strong` + `--shadow-card-hover`. Tanpa border kiri berwarna dan tanpa gradient.
 - **Card produk POS:** min-height 132 px, padding 14 px, radius 14 px, `--shadow-card`. Hover: border `--accent` + `--shadow-card-hover` + `translateY(-1px)`. Active: `scale(.995)`. Terpilih (qty > 0): border `--accent` + ring 1 px inset. Stok habis: opacity 62% + tombol `+` disabled. Badge stok menempel kanan atas (Menipis = amber, Habis = danger). Tombol tambah 36 px `--accent-soft` → hover `--accent` dengan ikon `--accent-contrast`; stepper qty 36 px. Harga 13.5 px bold tabular.
-- **Badge/pill:** tinggi 22 px, radius penuh, teks 11.5 px SemiBold, latar soft + teks semantik; `warn` & `muted` memakai border tipis. Status selalu berteks.
+- **Badge/pill:** tinggi 22 px, radius penuh, teks 11.5 px SemiBold, latar soft + teks semantik; `success`, `danger`, `warn`, & `muted` memakai border tipis. Status selalu berteks.
 - **Spacing:** padding kartu 20 px (KPI/POS 20 px, panel POS 16 px), gap grid 16 px, section gap 16–20 px; header tabel `UPPERCASE` 11 px.
 - **Panel POS 2 langkah (selaras POSA-218):** header & footer `shrink-0`, hanya area tengah yang scroll; Langkah 1 `Keranjang` (Pelanggan & Kendaraan → daftar item → ringkasan + `Lanjut Bayar`), Langkah 2 `Pembayaran` (tombol `Kembali` → ringkasan → metode → uang diterima + kembalian → `Bayar & Simpan`). Empty cart memakai `empty-cart.svg` 112 px.
 - **Login (selaras POSA-217):** form `w-full` (tanpa `max-w-[380px]`), tiga kotak ikon seragam `--accent-soft`/`--accent`, ilustrasi `login-workshop.svg` di atas panel kanan.
@@ -161,7 +165,7 @@ Setiap komponen wajib punya state: **default, hover, active, focus-visible, disa
 | Danger | bg `--danger`, teks putih | bg `--danger-hover` | — | opacity 45% | spinner |
 | Table action (borderless) | ikon + teks, tanpa border/latar | latar `--surface-2`, radius 8 px | — | opacity 45% | spinner kecil |
 
-- Aksi destruktif di tabel (Hapus, Batalkan) selalu memakai `--danger` dan wajib dialog konfirmasi (alasan wajib untuk void transaksi).
+- Aksi destruktif di tabel (Hapus, Batalkan) selalu memakai `--danger` dan wajib dialog konfirmasi (alasan wajib untuk pembatalan transaksi).
 - Tombol kembali pada halaman form (mis. Stok Masuk): **ikon panah di dalam kotak (square-arrow-left / arrow-left-square) di kiri H1**, varian secondary ghost, `aria-label="Kembali"`. Bukan breadcrumb.
 
 ### Input & Form
@@ -235,7 +239,7 @@ Setiap komponen wajib punya state: **default, hover, active, focus-visible, disa
 
 - Fokus terlihat jelas (ring 2 px `--accent`) pada semua elemen interaktif; urutan tab logis. Kelas `.focus-ring` memakai ring halus (`color-mix` aksen 25%) tanpa `ring-offset-1` (selaras POSA-217).
 - Semua ikon dekoratif `aria-hidden`; tombol ikon-only punya `aria-label`.
-- Status tidak hanya bergantung warna: badge selalu berteks (Lunas, Void, Menipis, Habis).
+- Status tidak hanya bergantung warna: badge selalu berteks (Lunas, Dibatalkan, Menipis, Habis).
 - Dialog/sheet memerangkap fokus, `Esc` menutup, fokus kembali ke pemicu.
 - Kontras target WCAG AA; area sentuh mobile ≥ 44 px; dukung `prefers-reduced-motion`.
 - Bahasa antarmuka: Indonesia konsisten; format Rupiah & tanggal Indonesia.

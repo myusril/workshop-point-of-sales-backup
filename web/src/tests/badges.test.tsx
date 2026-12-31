@@ -31,7 +31,8 @@ describe("badge semantik", () => {
       </div>,
     );
     expect(screen.getByText("Lunas")).toBeInTheDocument();
-    expect(screen.getByText("Void")).toBeInTheDocument();
+    expect(screen.getByText("Dibatalkan")).toBeInTheDocument();
+    expect(screen.queryByText("Void")).not.toBeInTheDocument();
     expect(screen.getByText("Jasa")).toBeInTheDocument();
     expect(screen.getByText("Sparepart")).toBeInTheDocument();
     expect(screen.getByText("QRIS")).toBeInTheDocument();

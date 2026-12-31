@@ -196,7 +196,7 @@ export default function ReportsPage() {
             <StatCard
               label="Jumlah Transaksi"
               value={data.summary.completed_transactions}
-              hint={`${data.summary.voided_transactions} void tidak dihitung`}
+              hint={`${data.summary.voided_transactions} dibatalkan tidak dihitung`}
             />
             <StatCard
               label="Rata-rata / Transaksi"

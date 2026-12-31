@@ -79,7 +79,7 @@ function TransactionsContent() {
     {
       key: "customer",
       header: "Pelanggan",
-      cell: (trx) => <span className="font-medium">{trx.customer_name ?? "Walk-in"}</span>,
+      cell: (trx) => <span className="font-medium">{trx.customer_name ?? "Tanpa Pelanggan"}</span>,
     },
     {
       key: "vehicle",
@@ -205,7 +205,7 @@ function TransactionsContent() {
               <SelectContent>
                 <SelectItem value="all">Semua status</SelectItem>
                 <SelectItem value="completed">Lunas</SelectItem>
-                <SelectItem value="voided">Void</SelectItem>
+                <SelectItem value="voided">Dibatalkan</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -225,7 +225,7 @@ function TransactionsContent() {
           total={data?.meta.total}
           limit={10}
           onPageChange={setPage}
-          footerNote="Transaksi void tidak dihitung dalam omzet dan laporan laba"
+          footerNote="Transaksi dibatalkan tidak dihitung dalam omzet dan laporan laba"
           testId="transactions-table"
           rowClassName={(trx) => (trx.status === "voided" ? "opacity-80" : "")}
           mobileCard={(trx) => (
@@ -235,9 +235,9 @@ function TransactionsContent() {
                   <Link href={`/transactions/${trx.id}`} className="font-mono text-[12px] text-[var(--accent)]">
                     {trx.invoice_number}
                   </Link>
-                  <p className="mt-1 text-[13.5px] font-medium">{trx.customer_name ?? "Walk-in"}</p>
+                  <p className="mt-1 text-[13.5px] font-medium">{trx.customer_name ?? "Tanpa Pelanggan"}</p>
                   <p className="text-[12px] text-[var(--text-muted)]">
-                    {trx.plate_number ?? "Tanpa kendaraan"} · {formatDate(trx.transacted_at)} {formatTime(trx.transacted_at)}
+                    {trx.plate_number ?? "Tanpa Kendaraan"} · {formatDate(trx.transacted_at)} {formatTime(trx.transacted_at)}
                   </p>
                 </div>
                 <div className="text-right">
@@ -285,7 +285,7 @@ function TransactionsContent() {
       </Card>
 
       <p className="mt-3 text-[12px] text-[var(--text-muted)]">
-        Pembatalan transaksi wajib mengisi alasan dan mengembalikan stok sparepart. Transaksi void tetap tercatat di
+        Pembatalan transaksi wajib mengisi alasan dan mengembalikan stok sparepart. Transaksi dibatalkan tetap tercatat di
         laporan dengan nilai 0.
       </p>
 

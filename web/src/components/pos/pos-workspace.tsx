@@ -897,7 +897,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                     <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
                       <div className="min-w-0">
                         <p className="truncate text-[12.5px] font-semibold">
-                          {selectedCustomer?.name ?? "Walk-in"}
+                          {selectedCustomer?.name ?? "Tanpa Pelanggan"}
                         </p>
                         <p className="mt-0.5 truncate text-[11.5px] text-[var(--text-muted)]">
                           {vehicle ? (
@@ -906,7 +906,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
                               {vehicle.year ? ` ${vehicle.year}` : ""}
                             </>
                           ) : (
-                            "Tanpa kendaraan"
+                            "Tanpa Kendaraan"
                           )}
                         </p>
                       </div>

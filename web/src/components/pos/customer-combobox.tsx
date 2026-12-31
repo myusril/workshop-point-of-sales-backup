@@ -14,7 +14,7 @@ interface CustomerComboboxProps {
   disabled?: boolean;
 }
 
-const WALK_IN_LABEL = "Tanpa Pelanggan (Walk-in)";
+const NO_CUSTOMER_LABEL = "Tanpa Pelanggan";
 
 export function CustomerCombobox({ id, value, onChange, disabled = false }: CustomerComboboxProps) {
   const listboxId = useId();
@@ -124,7 +124,7 @@ export function CustomerCombobox({ id, value, onChange, disabled = false }: Cust
     }
   }
 
-  const triggerLabel = value ? selectedCustomer?.name ?? "Memuat pelanggan…" : WALK_IN_LABEL;
+  const triggerLabel = value ? selectedCustomer?.name ?? "Memuat pelanggan…" : NO_CUSTOMER_LABEL;
 
   return (
     <div ref={containerRef} className="relative">
@@ -182,7 +182,7 @@ export function CustomerCombobox({ id, value, onChange, disabled = false }: Cust
                 )}
               >
                 <span>
-                  {WALK_IN_LABEL}
+                  {NO_CUSTOMER_LABEL}
                   <span className="block text-[12px] text-[var(--text-muted)]">Transaksi tanpa data pelanggan</span>
                 </span>
                 {value === null ? <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" /> : null}
