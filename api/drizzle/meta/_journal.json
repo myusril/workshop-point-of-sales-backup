@@ -36,6 +36,13 @@
       "when": 1798500000000,
       "tag": "0004_rounding_hpp_dashboard",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798718796500,
+      "tag": "0005_receipt_paper_size",
+      "breakpoints": true
     }
   ]
 }

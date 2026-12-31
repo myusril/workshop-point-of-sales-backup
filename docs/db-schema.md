@@ -310,6 +310,7 @@ CONSTRAINT chk_transactions_vehicle_requires_customer CHECK (
 | `workshop_phone` | `varchar(30)` | `NULL` | No. HP / WhatsApp bengkel |
 | `receipt_header` | `text` | `NULL` | Baris tambahan header nota |
 | `receipt_footer` | `text` | `NULL DEFAULT 'Terima kasih atas kepercayaan Anda.'` | Pesan footer nota |
+| `receipt_paper_size` | `varchar(5)` | `NOT NULL DEFAULT '80mm' CHECK (receipt_paper_size IN ('58mm', '80mm'))` | Ukuran kertas struk (`58mm` / `80mm`) |
 | `tax_rate_percent` | `smallint` | `NOT NULL DEFAULT 0 CHECK (tax_rate_percent >= 0 AND tax_rate_percent <= 100)` | Persentase pajak default (bilangan bulat, 0 = tanpa pajak) |
 | `cash_rounding_enabled` | `boolean` | `NOT NULL DEFAULT true` | Aktif/nonaktif pembulatan tunai (`Nonaktif` = false) |
 | `cash_rounding_unit` | `smallint` | `NOT NULL DEFAULT 100 CHECK (cash_rounding_unit IN (100, 500, 1000))` | Unit pembulatan tunai Rupiah (default Rp100) |
@@ -323,7 +324,8 @@ CONSTRAINT chk_transactions_vehicle_requires_customer CHECK (
 CONSTRAINT chk_settings_singleton CHECK (id = 'default'),
 CONSTRAINT chk_settings_tax_rate CHECK (tax_rate_percent >= 0 AND tax_rate_percent <= 100),
 CONSTRAINT chk_settings_rounding_unit CHECK (cash_rounding_unit IN (100, 500, 1000)),
-CONSTRAINT chk_settings_rounding_mode CHECK (cash_rounding_mode IN ('nearest', 'down', 'up'))
+CONSTRAINT chk_settings_rounding_mode CHECK (cash_rounding_mode IN ('nearest', 'down', 'up')),
+CONSTRAINT chk_settings_paper_size CHECK (receipt_paper_size IN ('58mm', '80mm'))
 ```
 
 #### `audit_logs`

@@ -19,6 +19,7 @@ function toSettingsDto(row: {
   workshopPhone: string | null;
   receiptHeader: string | null;
   receiptFooter: string | null;
+  receiptPaperSize: string;
   taxRatePercent: number;
   cashRoundingEnabled: boolean;
   cashRoundingUnit: number;
@@ -31,6 +32,7 @@ function toSettingsDto(row: {
     workshop_phone: row.workshopPhone,
     receipt_header: row.receiptHeader,
     receipt_footer: row.receiptFooter,
+    receipt_paper_size: row.receiptPaperSize as '58mm' | '80mm',
     tax_rate_percent: row.taxRatePercent,
     cash_rounding_enabled: row.cashRoundingEnabled,
     cash_rounding_unit: row.cashRoundingUnit as 100 | 500 | 1000,
@@ -60,6 +62,7 @@ export class SystemService {
     if (input.workshop_phone !== undefined) patch.workshopPhone = input.workshop_phone;
     if (input.receipt_header !== undefined) patch.receiptHeader = input.receipt_header;
     if (input.receipt_footer !== undefined) patch.receiptFooter = input.receipt_footer;
+    if (input.receipt_paper_size !== undefined) patch.receiptPaperSize = input.receipt_paper_size;
     if (input.tax_rate_percent !== undefined) patch.taxRatePercent = input.tax_rate_percent;
     if (input.cash_rounding_enabled !== undefined) {
       patch.cashRoundingEnabled = input.cash_rounding_enabled;

@@ -48,6 +48,7 @@ export async function seedDemo(db: Database, services: Services) {
     workshop_phone: '0812-0000-1111',
     receipt_header: 'Spesialis Servis & Sparepart Mobil',
     receipt_footer: 'Terima kasih atas kepercayaan Anda. Garansi jasa 7 hari.',
+    receipt_paper_size: '80mm' as const,
     tax_rate_percent: 0,
     cash_rounding_enabled: true,
     cash_rounding_unit: 100 as const,

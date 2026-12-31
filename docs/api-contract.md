@@ -828,6 +828,7 @@ Semua respons non-2xx menggunakan struktur berikut:
     "workshop_phone": "0812-0000-1111",
     "receipt_header": "Spesialis Servis & Sparepart Mobil",
     "receipt_footer": "Terima kasih atas kepercayaan Anda. Garansi jasa 7 hari.",
+    "receipt_paper_size": "80mm",
     "tax_rate_percent": 0,
     "cash_rounding_enabled": true,
     "cash_rounding_unit": 100,
@@ -839,5 +840,5 @@ Semua respons non-2xx menggunakan struktur berikut:
 
 ### `PATCH /api/v1/settings`
 - **Auth:** `owner`
-- **Request (parsial):** `workshop_name`, `workshop_address`, `workshop_phone`, `receipt_header`, `receipt_footer`, `tax_rate_percent` (bilangan bulat `0..100`), `cash_rounding_enabled` (`boolean`, default `true`), `cash_rounding_unit` (`100` | `500` | `1000`, default `100`), `cash_rounding_mode` (`nearest` | `down` | `up`, default `nearest`).
+- **Request (parsial):** `workshop_name`, `workshop_address`, `workshop_phone`, `receipt_header`, `receipt_footer`, `receipt_paper_size` (`58mm` | `80mm`, default `80mm`), `tax_rate_percent` (bilangan bulat `0..100`), `cash_rounding_enabled` (`boolean`, default `true`), `cash_rounding_unit` (`100` | `500` | `1000`, default `100`), `cash_rounding_mode` (`nearest` | `down` | `up`, default `nearest`).
 - **Response `200`:** Objek pengaturan terbaru.

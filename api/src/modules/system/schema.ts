@@ -22,6 +22,7 @@ export const settings = pgTable(
     workshopPhone: varchar('workshop_phone', { length: 30 }),
     receiptHeader: text('receipt_header'),
     receiptFooter: text('receipt_footer').default('Terima kasih atas kepercayaan Anda.'),
+    receiptPaperSize: varchar('receipt_paper_size', { length: 5 }).notNull().default('80mm'),
     taxRatePercent: smallint('tax_rate_percent').notNull().default(0),
     cashRoundingEnabled: boolean('cash_rounding_enabled').notNull().default(true),
     cashRoundingUnit: smallint('cash_rounding_unit').notNull().default(100),
@@ -41,6 +42,7 @@ export const settings = pgTable(
       'chk_settings_rounding_mode',
       sql`${t.cashRoundingMode} IN ('nearest', 'down', 'up')`,
     ),
+    check('chk_settings_paper_size', sql`${t.receiptPaperSize} IN ('58mm', '80mm')`),
   ],
 );
 

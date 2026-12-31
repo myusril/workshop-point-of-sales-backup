@@ -832,4 +832,57 @@ describe('transactions POS', () => {
     );
     expect(missing.status).toBe(404);
   });
+
+  it('supports receipt_paper_size 58mm/80mm in settings and transaction detail snapshot', async () => {
+    const initial = await env.request('GET', '/api/v1/settings', { token: ownerToken });
+    expect(initial.status).toBe(200);
+    expect(initial.json.data.receipt_paper_size).toBe('80mm');
+
+    const invalid = await env.request('PATCH', '/api/v1/settings', {
+      token: ownerToken,
+      body: { receipt_paper_size: '100mm' },
+    });
+    expect(invalid.status).toBe(400);
+    expect(invalid.json.error.code).toBe('VALIDATION_ERROR');
+    expect(invalid.json.error.details[0].field).toBe('receipt_paper_size');
+
+    const set58 = await env.request('PATCH', '/api/v1/settings', {
+      token: ownerToken,
+      body: { receipt_paper_size: '58mm' },
+    });
+    expect(set58.status).toBe(200);
+    expect(set58.json.data.receipt_paper_size).toBe('58mm');
+
+    const after58 = await env.request('GET', '/api/v1/settings', { token: kasirToken });
+    expect(after58.status).toBe(200);
+    expect(after58.json.data.receipt_paper_size).toBe('58mm');
+
+    const jasa = await findCatalog('JSA-002');
+    const created = await env.request('POST', '/api/v1/transactions', {
+      token: kasirToken,
+      body: {
+        payment_method: 'qris',
+        items: [{ catalog_item_id: jasa.id, quantity: 1 }],
+      },
+    });
+    expect(created.status).toBe(201);
+    const detail = await env.request('GET', `/api/v1/transactions/${created.json.data.id}`, {
+      token: kasirToken,
+    });
+    expect(detail.status).toBe(200);
+    expect(detail.json.data.workshop.receipt_paper_size).toBe('58mm');
+
+    const set80 = await env.request('PATCH', '/api/v1/settings', {
+      token: ownerToken,
+      body: { receipt_paper_size: '80mm' },
+    });
+    expect(set80.status).toBe(200);
+    expect(set80.json.data.receipt_paper_size).toBe('80mm');
+
+    const detailAfter80 = await env.request('GET', `/api/v1/transactions/${created.json.data.id}`, {
+      token: kasirToken,
+    });
+    expect(detailAfter80.status).toBe(200);
+    expect(detailAfter80.json.data.workshop.receipt_paper_size).toBe('80mm');
+  });
 });
