@@ -56,7 +56,9 @@ function legacyMatrix(role: User["role"]): PermissionMatrix {
   return matrix;
 }
 
-export function permissionsMatrixForUser(user: User | null | undefined): PermissionMatrix {
+type PermissionSubject = Pick<User, "role" | "role_code" | "permissions">;
+
+export function permissionsMatrixForUser(user: PermissionSubject | null | undefined): PermissionMatrix {
   if (!user) return emptyMatrix();
   if (Array.isArray(user.permissions)) {
     const matrix = fromEntries(user.permissions);
@@ -70,12 +72,25 @@ export function permissionsMatrixForUser(user: User | null | undefined): Permiss
 }
 
 export function userCan(
-  user: User | null | undefined,
+  user: PermissionSubject | null | undefined,
   moduleKey: PermissionModuleKey,
   action: PermissionAction = "view",
 ): boolean {
   if (moduleKey === "dashboard") return permissionsMatrixForUser(user).reports[action] === true;
   return permissionsMatrixForUser(user)[moduleKey][action] === true;
+}
+
+export function isOwnerRole(user: Pick<User, "role" | "role_code"> | null | undefined): boolean {
+  if (!user) return false;
+  return user.role_code === "owner" || user.role === "owner";
+}
+
+export function canChangeOwnPassword(
+  user: Pick<User, "role" | "role_code" | "permissions"> | null | undefined,
+): boolean {
+  if (!user) return false;
+  if (isOwnerRole(user)) return false;
+  return !userCan(user, "users", "view");
 }
 
 export function permissionEntriesForRole(role: "owner" | "kasir"): PermissionEntry[] {

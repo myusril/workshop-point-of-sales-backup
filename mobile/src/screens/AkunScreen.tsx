@@ -2,9 +2,10 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { ChevronRight, LogOut, Moon, Printer, ShieldCheck, Sun, UserRound } from "lucide-react-native";
+import { ChevronRight, KeyRound, LogOut, Moon, Printer, ShieldCheck, Sun, UserRound } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { useAuth } from "../auth/AuthContext";
+import { canChangeOwnPassword } from "../lib/permissions";
 import { usePrinter } from "../printer/PrinterProvider";
 import { AppText } from "../components/ui/Text";
 import { Card } from "../components/ui/Card";
@@ -23,6 +24,7 @@ export function AkunScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: MainTab
   void _onOpenTab;
   const { colors, mode, setMode } = useTheme();
   const { user, logout } = useAuth();
+  const canChangePassword = canChangeOwnPassword(user);
   const { state: printerState } = usePrinter();
   const { showToast } = useToast();
   const navigation = useNavigation<Nav>();
@@ -87,6 +89,32 @@ export function AkunScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: MainTab
             </AppText>
           </View>
         </Card>
+
+        {canChangePassword ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ubah Kata Sandi"
+            testID="akun-change-password"
+            onPress={() => navigation.navigate("ChangePassword")}
+            style={({ pressed }) => [
+              styles.linkCard,
+              { backgroundColor: pressed ? colors.surface2 : colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={[styles.linkIcon, { backgroundColor: colors.accentSoft }]}>
+              <KeyRound size={18} color={colors.accent} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText variant="bodyMedium" weight="700">
+                Ubah Kata Sandi
+              </AppText>
+              <AppText variant="caption" color={colors.textMuted} numberOfLines={1}>
+                Perbarui kata sandi akun Anda
+              </AppText>
+            </View>
+            <ChevronRight size={17} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"

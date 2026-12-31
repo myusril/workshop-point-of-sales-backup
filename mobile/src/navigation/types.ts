@@ -10,4 +10,5 @@ export type RootStackParamList = {
   VehicleForm: { customerId?: string; vehicleId?: string; presetPlate?: string } | undefined;
   TransactionDetail: { transactionId: string };
   Printer: undefined;
+  ChangePassword: undefined;
 };

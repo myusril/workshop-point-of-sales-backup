@@ -130,3 +130,16 @@ export function isPermissionSubset(candidate: PermissionMatrix, actor: Permissio
   }
   return true;
 }
+
+export function isOwnerRole(user: Pick<AuthUser, "role" | "role_code"> | null | undefined): boolean {
+  if (!user) return false;
+  return user.role_code === "owner" || user.role === "owner";
+}
+
+export function canChangeOwnPassword(
+  user: Pick<AuthUser, "role" | "role_code" | "permissions"> | null | undefined,
+): boolean {
+  if (!user) return false;
+  if (isOwnerRole(user)) return false;
+  return !userCan(user, "users", "view");
+}

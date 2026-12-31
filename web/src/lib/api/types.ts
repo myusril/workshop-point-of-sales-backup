@@ -114,6 +114,16 @@ export interface LoginResult {
   user: AuthUser;
 }
 
+export interface ChangePasswordInput {
+  current_password: string;
+  new_password: string;
+  confirm_password?: string;
+}
+
+export interface ChangePasswordResult {
+  changed: true;
+}
+
 export interface Category {
   id: string;
   name: string;

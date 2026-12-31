@@ -1,4 +1,4 @@
-import { ApiError, type AuthSession, type CatalogItem, type CreateCustomerInput, type CreateTransactionInput, type CreateVehicleInput, type Customer, type DashboardSummary, type PaginationMeta, type PaymentBreakdown, type TransactionDetail, type TransactionListItem, type TransactionQuery, type UpdateCustomerInput, type UpdateVehicleInput, type User, type Vehicle, type VehicleHistory, type WorkshopSettings } from "./types";
+import { ApiError, type AuthSession, type CatalogItem, type ChangePasswordInput, type ChangePasswordResult, type CreateCustomerInput, type CreateTransactionInput, type CreateVehicleInput, type Customer, type DashboardSummary, type PaginationMeta, type PaymentBreakdown, type TransactionDetail, type TransactionListItem, type TransactionQuery, type UpdateCustomerInput, type UpdateVehicleInput, type User, type Vehicle, type VehicleHistory, type WorkshopSettings } from "./types";
 import type { ApiAdapter, LoginResult, VoidResult } from "./adapter";
 import { PAYMENT_METHODS, todayWib, type PaymentMethod } from "../lib/format";
 
@@ -127,6 +127,21 @@ export function createLiveAdapter(): ApiAdapter {
       } finally {
         tokens = null;
       }
+    },
+
+    async changePassword(input: ChangePasswordInput): Promise<ChangePasswordResult> {
+      const json = await request<{ data: ChangePasswordResult }>("/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({
+          current_password: input.current_password,
+          new_password: input.new_password,
+          ...(input.confirm_password !== undefined
+            ? { confirm_password: input.confirm_password }
+            : {}),
+        }),
+      });
+      tokens = null;
+      return json.data;
     },
 
     async getDashboard(): Promise<DashboardSummary> {

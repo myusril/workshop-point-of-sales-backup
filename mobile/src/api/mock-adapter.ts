@@ -1,6 +1,6 @@
-import { ApiError, type AuthSession, type CatalogItem, type CreateCustomerInput, type CreateTransactionInput, type CreateVehicleInput, type Customer, type DashboardSummary, type HistoryTransactionItem, type PaymentBreakdown, type TransactionDetail, type TransactionListItem, type TransactionQuery, type UpdateCustomerInput, type UpdateVehicleInput, type User, type Vehicle, type VehicleHistory, type WorkshopSettings } from "./types";
+import { ApiError, type AuthSession, type CatalogItem, type ChangePasswordInput, type ChangePasswordResult, type CreateCustomerInput, type CreateTransactionInput, type CreateVehicleInput, type Customer, type DashboardSummary, type HistoryTransactionItem, type PaymentBreakdown, type TransactionDetail, type TransactionListItem, type TransactionQuery, type UpdateCustomerInput, type UpdateVehicleInput, type User, type Vehicle, type VehicleHistory, type WorkshopSettings } from "./types";
 import type { ApiAdapter, LoginResult, VoidResult } from "./adapter";
-import { createMockDatabase, vehicleDisplayName, type MockCustomer, type MockDatabase, type MockTransaction, type MockVehicle } from "./mock-db";
+import { createMockDatabase, vehicleDisplayName, type MockCustomer, type MockDatabase, type MockTransaction, type MockUser, type MockVehicle } from "./mock-db";
 import { formatPlate, getWibParts, normalizePlate, PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from "../lib/format";
 import { permissionEntriesForRole } from "../lib/permissions";
 import { calculateRoundingAdjustment, payableAmount } from "../lib/rounding";
@@ -24,10 +24,38 @@ function roundTax(subtotalAfterDiscount: number, percent: number): number {
   return Math.round((subtotalAfterDiscount * percent) / 100);
 }
 
+let activeRestoreMockUser: ((userId: string) => boolean) | null = null;
+
+export function restoreMockUser(userId: string): boolean {
+  return activeRestoreMockUser ? activeRestoreMockUser(userId) : false;
+}
+
 export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter {
   const db: MockDatabase = createMockDatabase(options.now);
   if (options.settings) Object.assign(db.settings, options.settings);
   const now = options.now ?? (() => new Date());
+  let currentUser: MockUser | null = null;
+
+  activeRestoreMockUser = (userId: string) => {
+    const user = db.users.find((row) => row.id === userId && row.is_active);
+    if (!user) return false;
+    currentUser = user;
+    return true;
+  };
+
+  function toAuthUser(user: MockUser): User {
+    return {
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      role: user.role,
+      role_id: user.role === "owner" ? "role-owner" : "role-cashier",
+      role_code: user.role === "owner" ? "owner" : "cashier",
+      role_name: user.role === "owner" ? "Owner" : "Kasir",
+      permissions: permissionEntriesForRole(user.role),
+      is_active: true,
+    };
+  }
 
   function findVehicleForCustomer(vehicleId: string | null, customerId: string | null): MockVehicle | null {
     if (!vehicleId) return null;
@@ -175,17 +203,8 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
       if (!user.is_active) {
         throw new ApiError("Akun dinonaktifkan. Hubungi Owner/Admin.", "UNAUTHORIZED", 401);
       }
-      const authUser: User = {
-        id: user.id,
-        name: user.name,
-        username: user.username,
-        role: user.role,
-        role_id: user.role === "owner" ? "role-owner" : "role-cashier",
-        role_code: user.role === "owner" ? "owner" : "cashier",
-        role_name: user.role === "owner" ? "Owner" : "Kasir",
-        permissions: permissionEntriesForRole(user.role),
-        is_active: true,
-      };
+      currentUser = user;
+      const authUser: User = toAuthUser(user);
       const session: AuthSession = {
         access_token: `mock-access-${user.id}`,
         refresh_token: `mock-refresh-${user.id}`,
@@ -196,23 +215,39 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
     },
 
     async me(): Promise<User> {
-      const user = db.users[0];
-      if (!user) throw new ApiError("Sesi tidak valid.", "UNAUTHORIZED", 401);
-      return {
-        id: user.id,
-        name: user.name,
-        username: user.username,
-        role: user.role,
-        role_id: user.role === "owner" ? "role-owner" : "role-cashier",
-        role_code: user.role === "owner" ? "owner" : "cashier",
-        role_name: user.role === "owner" ? "Owner" : "Kasir",
-        permissions: permissionEntriesForRole(user.role),
-        is_active: true,
-      };
+      if (!currentUser) throw new ApiError("Sesi berakhir, silakan masuk kembali.", "UNAUTHORIZED", 401);
+      return toAuthUser(currentUser);
     },
 
     async logout(_refreshToken: string): Promise<void> {
       void _refreshToken;
+      currentUser = null;
+    },
+
+    async changePassword(input: ChangePasswordInput): Promise<ChangePasswordResult> {
+      if (!currentUser) {
+        throw new ApiError("Sesi berakhir, silakan masuk kembali.", "UNAUTHORIZED", 401);
+      }
+      const user = db.users.find((row) => row.id === currentUser?.id);
+      if (!user) throw new ApiError("Sesi berakhir, silakan masuk kembali.", "UNAUTHORIZED", 401);
+      if (!input.current_password) {
+        throw new ApiError("Kata sandi saat ini wajib diisi.", "VALIDATION_ERROR", 400, [{ field: "current_password" }]);
+      }
+      if (user.password !== input.current_password) {
+        throw new ApiError("Kata sandi saat ini tidak sesuai.", "VALIDATION_ERROR", 400, [{ field: "current_password" }]);
+      }
+      if (!input.new_password || input.new_password.length < 8) {
+        throw new ApiError("Kata sandi baru minimal 8 karakter.", "VALIDATION_ERROR", 400, [{ field: "new_password" }]);
+      }
+      if (input.confirm_password !== undefined && input.confirm_password !== input.new_password) {
+        throw new ApiError("Konfirmasi kata sandi baru tidak sesuai.", "VALIDATION_ERROR", 400, [{ field: "confirm_password" }]);
+      }
+      if (input.new_password === input.current_password) {
+        throw new ApiError("Kata sandi baru harus berbeda dari kata sandi saat ini.", "VALIDATION_ERROR", 400, [{ field: "new_password" }]);
+      }
+      user.password = input.new_password;
+      currentUser = null;
+      return { changed: true };
     },
 
     async getDashboard(): Promise<DashboardSummary> {

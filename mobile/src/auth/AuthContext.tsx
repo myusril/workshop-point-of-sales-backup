@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { getApi } from "../api/adapter";
+import { restoreMockUser } from "../api/mock-adapter";
 import type { User } from "../api/types";
 import { storageDelete, storageGet, storageSet } from "../lib/storage";
 
@@ -79,6 +80,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 } catch {
                   // abaikan pada mode mock
                 }
+              } else {
+                restoreMockUser(parsed.user.id);
               }
               return;
             }

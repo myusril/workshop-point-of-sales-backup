@@ -14,6 +14,7 @@ import { CustomerFormScreen } from "../screens/CustomerFormScreen";
 import { VehicleFormScreen } from "../screens/VehicleFormScreen";
 import { TransactionDetailScreen } from "../screens/TransactionDetailScreen";
 import { PrinterScreen } from "../screens/PrinterScreen";
+import { ChangePasswordScreen } from "../screens/ChangePasswordScreen";
 import { useWorkshopPaperSize } from "../printer/useWorkshopPaperSize";
 import type { RootStackParamList } from "./types";
 
@@ -70,6 +71,7 @@ export function RootNavigator() {
               <Stack.Screen name="VehicleForm" component={VehicleFormScreen} />
               <Stack.Screen name="TransactionDetail" component={TransactionDetailScreen} />
               <Stack.Screen name="Printer" component={PrinterScreen} />
+              <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
             </>
           ) : (
             <Stack.Screen name="Login" component={LoginScreen} options={{ animation: "fade" }} />

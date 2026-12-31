@@ -8,6 +8,7 @@ import {
   ChartColumn,
   ChevronRight,
   ChevronsUpDown,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -32,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/auth/auth-context";
+import { canChangeOwnPassword } from "@/lib/auth/permissions";
 import { resolveHomePath } from "@/lib/auth/rbac";
 import type { PermissionAction, PermissionModuleKey } from "@/lib/api/types";
 import { cn, initials } from "@/lib/utils";
@@ -94,6 +96,7 @@ const BREADCRUMBS: Array<{ pattern: RegExp; section: string; page: string | ((pa
   { pattern: /^\/roles$/, section: "Web Back-Office", page: "Role & Hak Akses" },
   { pattern: /^\/users$/, section: "Web Back-Office", page: "Akun Pengguna" },
   { pattern: /^\/settings$/, section: "Web Back-Office", page: "Pengaturan Bengkel" },
+  { pattern: /^\/change-password$/, section: "Web Back-Office", page: "Ubah Kata Sandi" },
 ];
 
 function getBreadcrumb(pathname: string) {
@@ -145,6 +148,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     items: group.items.filter((item) => isNavItemVisible(item, isKasirRole, can)),
   })).filter((group) => group.items.length > 0);
   const canSettings = isNavItemVisible({ href: "/settings", module: "settings" }, isKasirRole, can);
+  const canChangePassword = canChangeOwnPassword(user);
 
   const breadcrumb = getBreadcrumb(pathname);
 
@@ -224,7 +228,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             side={mobile ? "top" : "right"}
             align={mobile ? "start" : "end"}
             sideOffset={mobile ? 6 : 8}
-            className="w-[216px]"
+            className="w-[216px] bg-[var(--surface)]"
+            style={{ backgroundColor: "var(--surface)", animation: "none" }}
           >
             <div className="flex items-center gap-2.5 px-2.5 py-2">
               <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[12px] font-semibold text-[var(--accent)]">
@@ -235,18 +240,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <p className="truncate text-[11.5px] text-[var(--text-muted)]">@{user.username}</p>
               </div>
             </div>
-            {canSettings ? (
+            {canSettings || canChangePassword ? (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => {
-                    setSidebarOpen(false);
-                    router.push("/settings");
-                  }}
-                >
-                  <Settings aria-hidden="true" />
-                  Pengaturan
-                </DropdownMenuItem>
+                {canSettings ? (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setSidebarOpen(false);
+                      router.push("/settings");
+                    }}
+                  >
+                    <Settings aria-hidden="true" />
+                    Pengaturan
+                  </DropdownMenuItem>
+                ) : null}
+                {canChangePassword ? (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setSidebarOpen(false);
+                      router.push("/change-password");
+                    }}
+                  >
+                    <KeyRound aria-hidden="true" />
+                    Ubah Kata Sandi
+                  </DropdownMenuItem>
+                ) : null}
               </>
             ) : null}
             <DropdownMenuSeparator />

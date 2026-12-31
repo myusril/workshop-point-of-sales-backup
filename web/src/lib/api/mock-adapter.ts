@@ -6,6 +6,8 @@ import type {
   CatalogListParams,
   Category,
   CategoryType,
+  ChangePasswordInput,
+  ChangePasswordResult,
   Customer,
   CustomerDetail,
   CustomerInput,
@@ -752,6 +754,39 @@ export const mockAdapter = {
     await wait();
     currentUser = null;
     return { logged_out: true };
+  },
+
+  async changePassword(input: ChangePasswordInput): Promise<ChangePasswordResult> {
+    await wait();
+    const user = requireUser();
+    if (!input.current_password) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Kata sandi saat ini wajib diisi.", [
+        { field: "current_password" },
+      ]);
+    }
+    if (user.password !== input.current_password) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Kata sandi saat ini tidak sesuai.", [
+        { field: "current_password" },
+      ]);
+    }
+    if (!input.new_password || input.new_password.length < 8) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Kata sandi baru minimal 8 karakter.", [
+        { field: "new_password" },
+      ]);
+    }
+    if (input.confirm_password !== undefined && input.confirm_password !== input.new_password) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Konfirmasi kata sandi baru tidak sesuai.", [
+        { field: "confirm_password" },
+      ]);
+    }
+    if (input.new_password === input.current_password) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Kata sandi baru harus berbeda dari kata sandi saat ini.", [
+        { field: "new_password" },
+      ]);
+    }
+    user.password = input.new_password;
+    currentUser = null;
+    return { changed: true };
   },
 
   async me(): Promise<AuthUser & { is_active: boolean }> {

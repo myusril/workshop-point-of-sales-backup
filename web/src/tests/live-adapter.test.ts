@@ -460,3 +460,111 @@ describe("liveAdapter vehicle history pagination", () => {
     expect(first).toEqual(["vehicle-history", "veh-1", true, 1, 20]);
   });
 });
+
+describe("liveAdapter changePassword — kontrak POST /auth/change-password", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearLiveTokens();
+  });
+
+  it("mengirim payload lengkap dengan confirm dan membersihkan token sesi setelah sukses", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            access_token: "acc-1",
+            refresh_token: "ref-1",
+            expires_in: 900,
+            user: { id: "usr-kasir", name: "Rina Marlina", username: "rina.kasir", role: "kasir" },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ data: { changed: true } }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            id: "usr-kasir",
+            name: "Rina Marlina",
+            username: "rina.kasir",
+            role: "kasir",
+            role_id: "role-cashier",
+            role_code: "cashier",
+            role_name: "Kasir",
+            permissions: [],
+            is_active: true,
+          },
+        }),
+      );
+
+    await liveAdapter.login("rina.kasir", "kasir2026");
+    await expect(
+      liveAdapter.changePassword({
+        current_password: "kasir2026",
+        new_password: "PasswordBaru123",
+        confirm_password: "PasswordBaru123",
+      }),
+    ).resolves.toEqual({ changed: true });
+
+    const [changeUrl, changeInit] = fetchMock.mock.calls[1];
+    expect(String(changeUrl)).toMatch(/\/auth\/change-password$/);
+    expect(changeInit?.method).toBe("POST");
+    expect(JSON.parse(String(changeInit?.body))).toEqual({
+      current_password: "kasir2026",
+      new_password: "PasswordBaru123",
+      confirm_password: "PasswordBaru123",
+    });
+    expect((changeInit?.headers as Record<string, string>).Authorization).toBe("Bearer acc-1");
+
+    await liveAdapter.me();
+    const [, meInit] = fetchMock.mock.calls[2];
+    expect((meInit?.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+
+  it("tidak mengirim confirm bila opsional tidak disertakan dan tetap membersihkan token sesi", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            access_token: "acc-2",
+            refresh_token: "ref-2",
+            expires_in: 900,
+            user: { id: "usr-kasir", name: "Rina Marlina", username: "rina.kasir", role: "kasir" },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ data: { changed: true } }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            id: "usr-kasir",
+            name: "Rina Marlina",
+            username: "rina.kasir",
+            role: "kasir",
+            role_id: "role-cashier",
+            role_code: "cashier",
+            role_name: "Kasir",
+            permissions: [],
+            is_active: true,
+          },
+        }),
+      );
+
+    await liveAdapter.login("rina.kasir", "kasir2026");
+    await liveAdapter.changePassword({
+      current_password: "kasir2026",
+      new_password: "PasswordBaru123",
+    });
+
+    const [, changeInit] = fetchMock.mock.calls[1];
+    expect(JSON.parse(String(changeInit?.body))).toEqual({
+      current_password: "kasir2026",
+      new_password: "PasswordBaru123",
+    });
+
+    await liveAdapter.me();
+    const [, meInit] = fetchMock.mock.calls[2];
+    expect((meInit?.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+});

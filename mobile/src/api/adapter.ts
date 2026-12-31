@@ -2,6 +2,8 @@ import type { TransactionStatus } from "../lib/format";
 import type {
   AuthSession,
   CatalogItem,
+  ChangePasswordInput,
+  ChangePasswordResult,
   CreateCustomerInput,
   CreateTransactionInput,
   CreateVehicleInput,
@@ -38,6 +40,7 @@ export interface ApiAdapter {
   login: (username: string, password: string, deviceInfo: string) => Promise<LoginResult>;
   me: () => Promise<User>;
   logout: (refreshToken: string) => Promise<void>;
+  changePassword: (input: ChangePasswordInput) => Promise<ChangePasswordResult>;
   getDashboard: () => Promise<DashboardSummary>;
   getCatalogItems: (params?: { q?: string; type?: "service" | "part"; low_stock?: boolean }) => Promise<CatalogItem[]>;
   getCustomers: (q?: string) => Promise<Customer[]>;

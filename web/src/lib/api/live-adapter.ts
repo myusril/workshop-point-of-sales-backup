@@ -190,6 +190,20 @@ export const liveAdapter: MockAdapter = {
     }
     return { logged_out: true };
   },
+  async changePassword(input) {
+    const result = await request<{ data: { changed: true } }>("/auth/change-password", {
+      method: "POST",
+      body: {
+        current_password: input.current_password,
+        new_password: input.new_password,
+        ...(input.confirm_password !== undefined
+          ? { confirm_password: input.confirm_password }
+          : {}),
+      },
+    });
+    setSessionTokens(null);
+    return result.data;
+  },
   async me() {
     const result = await request<{ data: AuthUser & { is_active: boolean } }>("/auth/me");
     return result.data;

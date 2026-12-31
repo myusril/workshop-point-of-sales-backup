@@ -177,3 +177,93 @@ describe("live adapter logout", () => {
     expect((settingsInit?.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 });
+
+describe("live adapter changePassword — kontrak POST /auth/change-password", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  function loginResponse(prefix: string) {
+    return jsonResponse({
+      data: {
+        access_token: `acc-${prefix}`,
+        refresh_token: `ref-${prefix}`,
+        expires_in: 900,
+        user: { id: "usr-kasir", name: "Rina Marlina", username: "rina.kasir", role: "kasir" },
+      },
+    });
+  }
+
+  it("mengirim payload lengkap, memakai token, dan membersihkan token sesi setelah sukses", async () => {
+    const fetchMock = jest
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(loginResponse("1"))
+      .mockResolvedValueOnce(jsonResponse({ data: { changed: true } }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { id: "usr-kasir", name: "Rina Marlina", username: "rina.kasir", role: "kasir" },
+        }),
+      );
+
+    const adapter = createLiveAdapter();
+    await adapter.login("rina.kasir", "kasir2026", "Jest");
+    await expect(
+      adapter.changePassword({
+        current_password: "kasir2026",
+        new_password: "PasswordBaru123",
+        confirm_password: "PasswordBaru123",
+      }),
+    ).resolves.toEqual({ changed: true });
+
+    const changeCall = fetchMock.mock.calls[1];
+    if (!changeCall) throw new Error("request change password tidak terkirim");
+    const [changeUrl, changeInit] = changeCall;
+    expect(String(changeUrl)).toMatch(/\/auth\/change-password$/);
+    expect(changeInit?.method).toBe("POST");
+    expect(JSON.parse(String(changeInit?.body))).toEqual({
+      current_password: "kasir2026",
+      new_password: "PasswordBaru123",
+      confirm_password: "PasswordBaru123",
+    });
+    expect((changeInit?.headers as Record<string, string>).Authorization).toBe("Bearer acc-1");
+
+    await adapter.me();
+    const meCall = fetchMock.mock.calls[2];
+    if (!meCall) throw new Error("request me tidak terkirim");
+    const [, meInit] = meCall;
+    expect((meInit?.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+
+  it("tidak mengirim confirm bila opsional tidak disertakan dan tetap membersihkan token sesi", async () => {
+    const fetchMock = jest
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(loginResponse("2"))
+      .mockResolvedValueOnce(jsonResponse({ data: { changed: true } }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { id: "usr-kasir", name: "Rina Marlina", username: "rina.kasir", role: "kasir" },
+        }),
+      );
+
+    const adapter = createLiveAdapter();
+    await adapter.login("rina.kasir", "kasir2026", "Jest");
+    await adapter.changePassword({
+      current_password: "kasir2026",
+      new_password: "PasswordBaru123",
+    });
+
+    const changeCall = fetchMock.mock.calls[1];
+    if (!changeCall) throw new Error("request change password tidak terkirim");
+    const [, changeInit] = changeCall;
+    expect(JSON.parse(String(changeInit?.body))).toEqual({
+      current_password: "kasir2026",
+      new_password: "PasswordBaru123",
+    });
+
+    await adapter.me();
+    const meCall = fetchMock.mock.calls[2];
+    if (!meCall) throw new Error("request me tidak terkirim");
+    const [, meInit] = meCall;
+    expect((meInit?.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+});

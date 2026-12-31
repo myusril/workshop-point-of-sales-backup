@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isKasirRoleCode, isNavItemVisible } from "@/components/layout/app-shell";
-import { permissionsMatrixForUser, userCan } from "@/lib/auth/permissions";
+import { canChangeOwnPassword, permissionsMatrixForUser, userCan } from "@/lib/auth/permissions";
 
 const allowAll = () => true;
 const allowSettingsOnly = (module: string) => module === "settings";
@@ -41,5 +41,42 @@ describe("isNavItemVisible", () => {
 
     expect(matrix.settings.view).toBe(true);
     expect(isNavItemVisible(settingsItem, isKasirRoleCode(supervisor.role_code), can)).toBe(true);
+  });
+});
+
+describe("canChangeOwnPassword", () => {
+  const owner = {
+    role: "owner" as const,
+    role_code: "owner",
+    permissions: [
+      { module: "users" as const, view: true, create: true, update: true, delete: true },
+    ],
+  };
+  const adminWithUsers = {
+    role: "kasir" as const,
+    role_code: "admin",
+    permissions: [
+      { module: "users" as const, view: true, create: true, update: true, delete: true },
+    ],
+  };
+  const kasirWithoutUsers = {
+    role: "kasir" as const,
+    role_code: "cashier",
+    permissions: [
+      { module: "users" as const, view: false, create: false, update: false, delete: false },
+      { module: "customers" as const, view: true, create: true, update: true, delete: false },
+    ],
+  };
+  const kasirLegacy = { role: "kasir" as const };
+
+  it("menyembunyikan untuk Owner dan Admin dengan akses Akun Pengguna", () => {
+    expect(canChangeOwnPassword(owner)).toBe(false);
+    expect(canChangeOwnPassword(adminWithUsers)).toBe(false);
+  });
+
+  it("menampilkan untuk Kasir atau role tanpa akses Akun Pengguna", () => {
+    expect(canChangeOwnPassword(kasirWithoutUsers)).toBe(true);
+    expect(canChangeOwnPassword(kasirLegacy)).toBe(true);
+    expect(canChangeOwnPassword(null)).toBe(false);
   });
 });
