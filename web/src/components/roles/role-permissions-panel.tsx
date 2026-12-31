@@ -230,24 +230,24 @@ export function RolePermissionsPanel({ roles, roleId, onRoleChange }: RolePermis
                   return (
                     <TableRow key={item.module}>
                       <TableCell>
-                        <div className="flex items-start gap-2">
-                          <div>
-                            <span className="block font-medium">{item.label}</span>
-                            {item.module === "access" && !isOwnerRole ? (
-                              <span className="block text-[12px] text-[var(--text-muted)]">
-                                {item.locked
-                                  ? "Terkunci permanen — hanya role Admin yang dapat diberi akses Hak Akses."
-                                  : "Satu-satunya role non-Owner yang dapat diberi akses Hak Akses."}
-                              </span>
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            {item.label}
+                            {item.locked && !isOwnerRole ? (
+                              <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
                             ) : null}
-                            {item.module === "reports" ? (
-                              <span className="block text-[12px] text-[var(--text-muted)]">
-                                Mengatur akses Dashboard dan Laporan Penjualan.
-                              </span>
-                            ) : null}
-                          </div>
-                          {item.locked && !isOwnerRole ? (
-                            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                          </span>
+                          {item.module === "access" && !isOwnerRole ? (
+                            <span className="block text-[12px] text-[var(--text-muted)]">
+                              {item.locked
+                                ? "Terkunci permanen — hanya role Admin yang dapat diberi akses Hak Akses."
+                                : "Satu-satunya role non-Owner yang dapat diberi akses Hak Akses."}
+                            </span>
+                          ) : null}
+                          {item.module === "reports" ? (
+                            <span className="block text-[12px] text-[var(--text-muted)]">
+                              Mengatur akses Dashboard dan Laporan Penjualan.
+                            </span>
                           ) : null}
                         </div>
                       </TableCell>

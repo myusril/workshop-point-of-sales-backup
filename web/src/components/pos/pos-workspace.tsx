@@ -426,7 +426,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
             </Tabs>
           </div>
 
-          <div className="mt-3 min-h-0 flex-1 lg:overflow-y-auto lg:pr-1">
+          <div className="mt-3 min-h-0 flex-1 px-1 pt-1.5 pb-2 lg:overflow-y-auto lg:pr-2">
             {catalogQuery.isLoading ? (
               <div
                 className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4"
