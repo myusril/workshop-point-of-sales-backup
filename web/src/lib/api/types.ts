@@ -60,6 +60,7 @@ export interface RolePermissionsResponse {
 }
 
 export type PaymentMethod = "cash" | "qris" | "transfer" | "card";
+export type ReceiptPaperSize = "58mm" | "80mm";
 export type TransactionStatus = "completed" | "voided";
 export type CatalogItemType = "service" | "part";
 export type CategoryType = "service" | "part" | "both";
@@ -450,6 +451,7 @@ export interface Settings {
   workshop_phone: string;
   receipt_header: string;
   receipt_footer: string;
+  receipt_paper_size: ReceiptPaperSize;
   tax_rate_percent: number;
   cash_rounding_enabled: boolean;
   cash_rounding_unit: 100 | 500 | 1000;

@@ -14,6 +14,16 @@ if (!("ResizeObserver" in globalThis)) {
   });
 }
 
+if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}
+
+if (typeof Element !== "undefined" && !Element.prototype.hasPointerCapture) {
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.setPointerCapture = () => {};
+  Element.prototype.releasePointerCapture = () => {};
+}
+
 if (typeof window !== "undefined") {
   if (!window.matchMedia) {
     Object.defineProperty(window, "matchMedia", {

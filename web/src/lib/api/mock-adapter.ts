@@ -2118,6 +2118,12 @@ export const mockAdapter = {
   async updateSettings(patch: Partial<Settings>): Promise<Settings> {
     await wait();
     requirePermission("settings", "update");
+    if (patch.receipt_paper_size !== undefined) {
+      if (patch.receipt_paper_size !== "58mm" && patch.receipt_paper_size !== "80mm") {
+        throw new ApiError(400, "VALIDATION_ERROR", "Ukuran kertas struk harus 58mm atau 80mm.", [{ field: "receipt_paper_size" }]);
+      }
+      db.settings.receipt_paper_size = patch.receipt_paper_size;
+    }
     if (patch.tax_rate_percent !== undefined) {
       if (!Number.isInteger(patch.tax_rate_percent) || patch.tax_rate_percent < 0 || patch.tax_rate_percent > 100) {
         throw new ApiError(400, "VALIDATION_ERROR", "Tarif pajak harus bilangan bulat 0–100%.", [{ field: "tax_rate_percent" }]);

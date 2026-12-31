@@ -56,6 +56,7 @@ export interface ApiAdapter {
   createTransaction: (input: CreateTransactionInput, idempotencyKey: string) => Promise<TransactionDetail>;
   voidTransaction: (id: string, reason: string) => Promise<VoidResult>;
   getSettings: () => Promise<WorkshopSettings>;
+  updateSettings: (patch: Partial<WorkshopSettings>) => Promise<WorkshopSettings>;
 }
 
 export function createAdapter(): ApiAdapter {

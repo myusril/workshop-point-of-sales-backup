@@ -6,6 +6,8 @@ import { ArrowLeft, Bluetooth, CheckCircle2, CircleAlert, Printer, ReceiptText, 
 import { useTheme } from "../theme/ThemeProvider";
 import { useTransaction } from "../api/queries";
 import { usePrinter } from "../printer/PrinterProvider";
+import { useAuth } from "../auth/AuthContext";
+import { userCan } from "../lib/permissions";
 import { AppText } from "../components/ui/Text";
 import { Spinner } from "../components/ui/Spinner";
 import { Card } from "../components/ui/Card";
@@ -19,15 +21,21 @@ import { useToast } from "../components/ui/Toast";
 import { errorMessage, formatDateTimeDot, paymentMethodLabel, rupiah } from "../lib/format";
 import { buildReceiptText, type PaperSize } from "../lib/receipt";
 import type { RootStackParamList } from "../navigation/types";
+import { PAPER_SYNC_HELPER_TEXT, useWorkshopPaperSize } from "../printer/useWorkshopPaperSize";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Receipt">;
 
 export function ReceiptScreen({ route, navigation }: Props) {
   const { transactionId, autoPrint } = route.params;
   const { colors } = useTheme();
+  const { user } = useAuth();
+  const canUpdatePaperSize = userCan(user, "settings", "update");
   const { showToast } = useToast();
   const transaction = useTransaction(transactionId);
   const { state: printerState, controller } = usePrinter();
+  const { paperSize, changePaperSize } = useWorkshopPaperSize({
+    onError: (message) => showToast(message, "error"),
+  });
   const autoPrintedRef = useRef(false);
 
   const trx = transaction.data;
@@ -48,7 +56,7 @@ export function ReceiptScreen({ route, navigation }: Props) {
   const handleShare = async () => {
     if (!trx) return;
     try {
-      await Share.share({ message: buildReceiptText(trx, printerState.paperSize) });
+      await Share.share({ message: buildReceiptText(trx, paperSize) });
     } catch {
       showToast("Nota tidak dapat dibagikan di perangkat ini.", "error");
     }
@@ -110,8 +118,11 @@ export function ReceiptScreen({ route, navigation }: Props) {
               Pratinjau Nota Thermal
             </AppText>
             <SegmentedControl<PaperSize>
-              value={printerState.paperSize}
-              onChange={(size) => void controller.setPaperSize(size)}
+              value={paperSize}
+              onChange={(size) => {
+                if (canUpdatePaperSize) changePaperSize(size);
+              }}
+              disabled={!canUpdatePaperSize}
               options={[
                 { label: "58 mm", value: 58 },
                 { label: "80 mm", value: 80 },
@@ -120,8 +131,17 @@ export function ReceiptScreen({ route, navigation }: Props) {
           </View>
 
           <View style={[styles.paperStage, { backgroundColor: colors.surface2, borderColor: colors.border }]}>
-            <ReceiptView transaction={trx} size={printerState.paperSize} />
+            <ReceiptView transaction={trx} size={paperSize} />
           </View>
+          <AppText style={{ fontSize: 10.5, color: colors.textMuted }}>{PAPER_SYNC_HELPER_TEXT}</AppText>
+          {!canUpdatePaperSize ? (
+            <AppText
+              testID="receipt-paper-readonly-note"
+              style={{ fontSize: 10.5, color: colors.textMuted }}
+            >
+              Hanya Owner yang dapat mengubah ukuran kertas. Nilai mengikuti pengaturan bengkel yang tersinkronisasi.
+            </AppText>
+          ) : null}
 
           <Card>
             <View style={styles.printerHead}>
@@ -152,7 +172,7 @@ export function ReceiptScreen({ route, navigation }: Props) {
                   {device?.name ?? "Printer belum dipilih"}
                 </AppText>
                 <AppText mono style={{ fontSize: 10, color: colors.textMuted }} numberOfLines={1}>
-                  {device ? `${device.address} · Kertas ${printerState.paperSize} mm` : `Kertas ${printerState.paperSize} mm`}
+                  {device ? `${device.address} · Kertas ${paperSize} mm` : `Kertas ${paperSize} mm`}
                 </AppText>
               </View>
               <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Printer")}>

@@ -314,5 +314,13 @@ export function createLiveAdapter(): ApiAdapter {
       const json = await request<{ data: WorkshopSettings }>("/settings");
       return json.data;
     },
+
+    async updateSettings(patch: Partial<WorkshopSettings>): Promise<WorkshopSettings> {
+      const json = await request<{ data: WorkshopSettings }>("/settings", {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      return json.data;
+    },
   };
 }

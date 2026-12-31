@@ -150,6 +150,7 @@ export function createMockDatabase(now: () => Date = () => new Date()): MockData
     workshop_phone: "021-8090-1122",
     receipt_header: "Spesialis Servis & Sparepart Mobil",
     receipt_footer: "Terima kasih sudah servis\ndi bengkel kami.\nSimpan nota ini untuk\nriwayat kendaraan Anda.",
+    receipt_paper_size: "80mm",
     tax_rate_percent: 0,
     cash_rounding_enabled: true,
     cash_rounding_unit: 100,

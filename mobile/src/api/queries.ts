@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApi } from "./adapter";
-import type { CreateCustomerInput, CreateTransactionInput, CreateVehicleInput, TransactionQuery, UpdateCustomerInput, UpdateVehicleInput } from "./types";
+import type { CreateCustomerInput, CreateTransactionInput, CreateVehicleInput, TransactionQuery, UpdateCustomerInput, UpdateVehicleInput, WorkshopSettings } from "./types";
 
 export const queryKeys = {
   dashboard: ["dashboard"] as const,
@@ -72,6 +72,18 @@ export function useTransaction(id: string | undefined) {
 
 export function useSettings() {
   return useQuery({ queryKey: queryKeys.settings, queryFn: () => getApi().getSettings() });
+}
+
+export function useUpdateSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Partial<WorkshopSettings>) => getApi().updateSettings(patch),
+    onSuccess: (updated) => {
+      client.setQueryData(queryKeys.settings, updated);
+      void client.invalidateQueries({ queryKey: ["transaction"] });
+      void client.invalidateQueries({ queryKey: ["transactions"] });
+    },
+  });
 }
 
 function useInvalidatePos() {

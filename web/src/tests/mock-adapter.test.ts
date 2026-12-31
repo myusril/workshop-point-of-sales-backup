@@ -173,6 +173,20 @@ describe("mock adapter — paritas kontrak AutoPOS", () => {
     ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
   });
 
+  it("menyimpan receipt_paper_size 58mm/80mm dan menolak nilai lain", async () => {
+    await loginOwner();
+    expect((await mockAdapter.getSettings()).receipt_paper_size).toBe("80mm");
+    await expect(
+      mockAdapter.updateSettings({ receipt_paper_size: "100mm" as never }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+    const updated = await mockAdapter.updateSettings({ receipt_paper_size: "58mm" });
+    expect(updated.receipt_paper_size).toBe("58mm");
+    const detail = await mockAdapter.getTransaction("trx-0014");
+    expect(detail.workshop.receipt_paper_size).toBe("58mm");
+    await mockAdapter.updateSettings({ receipt_paper_size: "80mm" });
+    expect((await mockAdapter.getSettings()).receipt_paper_size).toBe("80mm");
+  });
+
   it("stok masuk multi-item: nota, snapshot, moving weighted average, dan pembaruan katalog", async () => {
     await loginOwner();
     const result = await mockAdapter.createStockIn({

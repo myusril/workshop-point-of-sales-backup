@@ -63,6 +63,7 @@ export interface WorkshopSettings {
   workshop_phone: string;
   receipt_header: string;
   receipt_footer: string;
+  receipt_paper_size: "58mm" | "80mm";
   tax_rate_percent: number;
   cash_rounding_enabled: boolean;
   cash_rounding_unit: 100 | 500 | 1000;

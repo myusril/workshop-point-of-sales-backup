@@ -643,6 +643,34 @@ export function createMockAdapter(options: MockAdapterOptions = {}): ApiAdapter 
     async getSettings(): Promise<WorkshopSettings> {
       return clone(db.settings);
     },
+
+    async updateSettings(patch: Partial<WorkshopSettings>): Promise<WorkshopSettings> {
+      if (patch.receipt_paper_size !== undefined) {
+        if (patch.receipt_paper_size !== "58mm" && patch.receipt_paper_size !== "80mm") {
+          throw new ApiError("Ukuran kertas struk harus 58mm atau 80mm.", "VALIDATION_ERROR", 400, [
+            { field: "receipt_paper_size" },
+          ]);
+        }
+        db.settings.receipt_paper_size = patch.receipt_paper_size;
+      }
+      const textFields: (keyof WorkshopSettings)[] = [
+        "workshop_name",
+        "workshop_address",
+        "workshop_phone",
+        "receipt_header",
+        "receipt_footer",
+      ];
+      for (const field of textFields) {
+        const value = patch[field];
+        if (typeof value === "string") {
+          if (field === "workshop_name" && !value.trim()) {
+            throw new ApiError("Nama bengkel wajib diisi.", "VALIDATION_ERROR", 400, [{ field }]);
+          }
+          (db.settings[field] as string) = value.trim();
+        }
+      }
+      return clone(db.settings);
+    },
   };
 
   return adapter;

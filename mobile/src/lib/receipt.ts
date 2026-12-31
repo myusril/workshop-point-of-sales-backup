@@ -9,6 +9,15 @@ import {
 } from "./format";
 
 export type PaperSize = 58 | 80;
+export type ReceiptPaperSize = "58mm" | "80mm";
+
+export function parsePaperSize(value: string | null | undefined): PaperSize {
+  return value === "58mm" ? 58 : 80;
+}
+
+export function paperSizeSetting(size: PaperSize): ReceiptPaperSize {
+  return size === 58 ? "58mm" : "80mm";
+}
 
 export const PAPER_WIDTH_CHARS: Record<PaperSize, number> = {
   58: 32,
@@ -25,16 +34,31 @@ export interface ReceiptSection {
 function wrapText(text: string, width: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
+  const limit = Math.max(1, width);
   const lines: string[] = [];
   let current = "";
+  const pushChunked = (word: string) => {
+    let remaining = word;
+    while (remaining.length > limit) {
+      if (current.length) {
+        lines.push(current);
+        current = "";
+      }
+      lines.push(remaining.slice(0, limit));
+      remaining = remaining.slice(limit);
+    }
+    return remaining;
+  };
   for (const word of words) {
+    const usable = word.length > limit ? pushChunked(word) : word;
+    if (!usable.length) continue;
     if (!current.length) {
-      current = word;
-    } else if (current.length + 1 + word.length <= width) {
-      current += ` ${word}`;
+      current = usable;
+    } else if (current.length + 1 + usable.length <= limit) {
+      current += ` ${usable}`;
     } else {
       lines.push(current);
-      current = word;
+      current = usable;
     }
   }
   if (current.length) lines.push(current);
@@ -45,16 +69,49 @@ export function receiptRow(left: string, right: string, width: number): string {
   const rightText = right.length > width ? right.slice(0, width) : right;
   const maxLeft = Math.max(0, width - rightText.length - 1);
   const leftText = left.length > maxLeft ? `${left.slice(0, Math.max(0, maxLeft - 1))}…` : left;
-  const gap = Math.max(1, width - leftText.length - rightText.length);
+  const gap = Math.max(0, width - leftText.length - rightText.length);
   return `${leftText}${" ".repeat(gap)}${rightText}`;
+}
+
+export function receiptWrappedRow(label: string, value: string, width: number): string[] {
+  const safeWidth = Math.max(1, width);
+  if (!label) {
+    return wrapText(value, safeWidth).map((line) => receiptRow("", line, safeWidth));
+  }
+  if (label.length + 1 + value.length <= safeWidth) {
+    return [receiptRow(label, value, safeWidth)];
+  }
+  const valueLines = value.length ? wrapText(value, safeWidth) : [""];
+  const first = valueLines[0] ?? "";
+  if (label.length + 1 + first.length <= safeWidth) {
+    return [receiptRow(label, first, safeWidth), ...valueLines.slice(1).map((line) => receiptRow("", line, safeWidth))];
+  }
+  return [receiptRow(label, "", safeWidth), ...valueLines.map((line) => receiptRow("", line, safeWidth))];
+}
+
+function receiptAmountRow(label: string, value: string, width: number): string[] {
+  const safeWidth = Math.max(1, width);
+  if (label.length + 1 + value.length <= safeWidth) {
+    return [receiptRow(label, value, safeWidth)];
+  }
+  const rightText = value.length > safeWidth ? value.slice(0, safeWidth) : value;
+  const maxLeft = Math.max(1, safeWidth - rightText.length - 1);
+  if (label.length <= maxLeft) return [receiptRow(label, rightText, safeWidth)];
+  const leftLines = wrapText(label.trim(), maxLeft);
+  if (leftLines.length === 0) return [receiptRow("", rightText, safeWidth)];
+  return [
+    ...leftLines.slice(0, -1),
+    receiptRow(leftLines[leftLines.length - 1] ?? "", rightText, safeWidth),
+  ];
 }
 
 function divider(width: number): string {
   return "-".repeat(width);
 }
 
-export function buildReceiptSections(transaction: TransactionDetail, size: PaperSize): ReceiptSection[] {
-  const width = PAPER_WIDTH_CHARS[size];
+export function buildReceiptSections(transaction: TransactionDetail, size?: PaperSize): ReceiptSection[] {
+  const resolvedSize = size ?? parsePaperSize(transaction.workshop?.receipt_paper_size);
+  const width = PAPER_WIDTH_CHARS[resolvedSize];
   const workshop = transaction.workshop;
   const sections: ReceiptSection[] = [];
   const companyName = (workshop?.workshop_name || "AutoPOS").toUpperCase();
@@ -68,18 +125,21 @@ export function buildReceiptSections(transaction: TransactionDetail, size: Paper
   }
 
   const metaLines: string[] = [divider(width)];
-  metaLines.push(receiptRow("No. Nota", transaction.invoice_number, width));
-  metaLines.push(receiptRow("Tanggal", formatDateTimeWib(transaction.transacted_at), width));
+  metaLines.push(...receiptWrappedRow("No. Nota", transaction.invoice_number, width));
+  metaLines.push(...receiptWrappedRow("Waktu", formatDateTimeWib(transaction.transacted_at), width));
   if (transaction.cashier?.name) {
-    metaLines.push(receiptRow("Kasir", transaction.cashier.name, width));
+    metaLines.push(...receiptWrappedRow("Kasir", transaction.cashier.name, width));
   }
-  metaLines.push(receiptRow("Pelanggan", transaction.customer?.name ?? "Walk-in", width));
+  metaLines.push(...receiptWrappedRow("Pelanggan", transaction.customer?.name ?? "Tanpa Pelanggan", width));
   if (transaction.vehicle) {
-    metaLines.push(receiptRow("Kendaraan", formatPlate(transaction.vehicle.plate_number), width));
-    metaLines.push(receiptRow("", `${transaction.vehicle.brand} ${transaction.vehicle.model}`.trim(), width));
-    if (transaction.odometer_km !== null && transaction.odometer_km !== undefined) {
-      metaLines.push(receiptRow("KM Servis", `${formatNumber(transaction.odometer_km)} km`, width));
-    }
+    metaLines.push(...receiptWrappedRow("Kendaraan", formatPlate(transaction.vehicle.plate_number), width));
+    const vehicleModel = `${transaction.vehicle.brand} ${transaction.vehicle.model}`.trim();
+    metaLines.push(...receiptWrappedRow("", vehicleModel, width));
+  } else {
+    metaLines.push(...receiptWrappedRow("Kendaraan", "Tanpa Kendaraan", width));
+  }
+  if (transaction.odometer_km !== null && transaction.odometer_km !== undefined) {
+    metaLines.push(...receiptWrappedRow("KM Servis", `${formatNumber(transaction.odometer_km)} km`, width));
   }
   sections.push({ align: "left", lines: metaLines });
 
@@ -87,8 +147,8 @@ export function buildReceiptSections(transaction: TransactionDetail, size: Paper
   for (const item of transaction.items) {
     itemLines.push(...wrapText(item.item_name, width));
     itemLines.push(
-      receiptRow(
-        `  ${item.quantity} x ${formatNumber(item.unit_price)}`,
+      ...receiptAmountRow(
+        `  ${item.quantity} ${item.item_unit} x ${formatNumber(item.unit_price)}`,
         formatNumber(item.line_total),
         width,
       ),
@@ -162,9 +222,10 @@ export function buildReceiptSections(transaction: TransactionDetail, size: Paper
   return sections;
 }
 
-export function buildReceiptText(transaction: TransactionDetail, size: PaperSize): string {
-  const sections = buildReceiptSections(transaction, size);
-  const width = PAPER_WIDTH_CHARS[size];
+export function buildReceiptText(transaction: TransactionDetail, size?: PaperSize): string {
+  const resolvedSize = size ?? parsePaperSize(transaction.workshop?.receipt_paper_size);
+  const sections = buildReceiptSections(transaction, resolvedSize);
+  const width = PAPER_WIDTH_CHARS[resolvedSize];
   const blocked: string[] = [];
   for (const section of sections) {
     for (const line of section.lines) {

@@ -15,7 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import type { Settings } from "@/lib/api/types";
+import type { ReceiptPaperSize, Settings } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
 
 interface SettingsForm {
   workshop_name: string;
@@ -23,6 +24,7 @@ interface SettingsForm {
   workshop_phone: string;
   receipt_header: string;
   receipt_footer: string;
+  receipt_paper_size: ReceiptPaperSize;
   tax_rate_percent: string;
   cash_rounding_enabled: boolean;
   cash_rounding_unit: "100" | "500" | "1000";
@@ -36,6 +38,7 @@ function toForm(settings: Settings): SettingsForm {
     workshop_phone: settings.workshop_phone,
     receipt_header: settings.receipt_header,
     receipt_footer: settings.receipt_footer,
+    receipt_paper_size: settings.receipt_paper_size ?? "80mm",
     tax_rate_percent: String(settings.tax_rate_percent),
     cash_rounding_enabled: settings.cash_rounding_enabled,
     cash_rounding_unit: String(settings.cash_rounding_unit) as "100" | "500" | "1000",
@@ -73,6 +76,7 @@ export default function SettingsPage() {
         workshop_phone: form.workshop_phone,
         receipt_header: form.receipt_header,
         receipt_footer: form.receipt_footer,
+        receipt_paper_size: form.receipt_paper_size,
         tax_rate_percent: tax,
         cash_rounding_enabled: form.cash_rounding_enabled,
         cash_rounding_unit: Number(form.cash_rounding_unit) as 100 | 500 | 1000,
@@ -86,6 +90,8 @@ export default function SettingsPage() {
       void queryClient.invalidateQueries({ queryKey: ["settings"] });
       void queryClient.invalidateQueries({ queryKey: ["catalog"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      void queryClient.invalidateQueries({ queryKey: ["transaction"] });
     },
     onError: (err) => setFormError(err instanceof Error ? err.message : "Gagal menyimpan pengaturan."),
   });
@@ -164,6 +170,24 @@ export default function SettingsPage() {
                     onChange={(event) => update("receipt_footer", event.target.value)}
                     rows={2}
                   />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="set-paper-size">Ukuran Kertas Struk</Label>
+                  <Select
+                    value={form.receipt_paper_size}
+                    onValueChange={(value) => update("receipt_paper_size", value as ReceiptPaperSize)}
+                  >
+                    <SelectTrigger id="set-paper-size" aria-label="Ukuran Kertas Struk">
+                      <SelectValue placeholder="Pilih ukuran kertas struk" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="58mm">58 mm (Struk Kecil)</SelectItem>
+                      <SelectItem value="80mm">80 mm (Standar)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    Perubahan ukuran kertas tersinkronisasi otomatis antara web dan aplikasi mobile untuk seluruh perangkat bengkel.
+                  </p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="set-tax">Tarif Pajak (%)</Label>
@@ -280,18 +304,35 @@ export default function SettingsPage() {
               <CardTitle>Pratinjau Nota</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="rounded-[10px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] p-4 text-center font-mono text-[11px] leading-relaxed">
-                <p className="text-[12.5px] font-semibold uppercase">{form.workshop_name || "Nama Bengkel"}</p>
-                <p>{form.workshop_address || "Alamat bengkel"}</p>
-                <p>Telp. {form.workshop_phone || "—"}</p>
-                {form.receipt_header ? <p className="mt-1.5">{form.receipt_header}</p> : null}
+              <div
+                data-testid="settings-receipt-preview"
+                data-paper-size={form.receipt_paper_size}
+                className={cn(
+                  "mx-auto rounded-[10px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] text-center font-mono leading-relaxed",
+                  form.receipt_paper_size === "58mm"
+                    ? "w-full max-w-[58mm] px-[5mm] py-3 text-[9.5px]"
+                    : "w-full max-w-[80mm] px-[4mm] py-4 text-[11px]",
+                )}
+              >
+                <p
+                  className={cn(
+                    "break-words font-semibold uppercase",
+                    form.receipt_paper_size === "58mm" ? "text-[11px]" : "text-[12.5px]",
+                  )}
+                >
+                  {form.workshop_name || "Nama Bengkel"}
+                </p>
+                <p className="break-words">{form.workshop_address || "Alamat bengkel"}</p>
+                <p className="break-words">Telp. {form.workshop_phone || "—"}</p>
+                {form.receipt_header ? <p className="mt-1.5 break-words">{form.receipt_header}</p> : null}
                 <div className="my-2.5 border-t border-dashed border-[var(--border-strong)]" />
                 <p>— Isi transaksi —</p>
                 <div className="my-2.5 border-t border-dashed border-[var(--border-strong)]" />
-                <p>{form.receipt_footer || "Terima kasih."}</p>
+                <p className="break-words">{form.receipt_footer || "Terima kasih."}</p>
               </div>
               <p className="mt-3 text-[12px] text-[var(--text-muted)]">
-                Perubahan identitas bengkel berlaku untuk nota berikutnya.
+                Pratinjau ukuran {form.receipt_paper_size === "58mm" ? "58 mm (area cetak efektif ±48 mm)" : "80 mm"}. Perubahan
+                identitas bengkel berlaku untuk nota berikutnya.
               </p>
             </CardContent>
           </Card>

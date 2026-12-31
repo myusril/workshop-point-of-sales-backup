@@ -14,9 +14,15 @@ import { CustomerFormScreen } from "../screens/CustomerFormScreen";
 import { VehicleFormScreen } from "../screens/VehicleFormScreen";
 import { TransactionDetailScreen } from "../screens/TransactionDetailScreen";
 import { PrinterScreen } from "../screens/PrinterScreen";
+import { useWorkshopPaperSize } from "../printer/useWorkshopPaperSize";
 import type { RootStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+function PaperSizeSync() {
+  useWorkshopPaperSize();
+  return null;
+}
 
 export function RootNavigator() {
   const { colors, isDark } = useTheme();
@@ -44,29 +50,32 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer theme={navTheme}>
-      <Stack.Navigator
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.bg },
-          animation: "slide_from_right",
-        }}
-      >
-        {status === "authenticated" ? (
-          <>
-            <Stack.Screen name="Main" component={AppShell} />
-            <Stack.Screen name="Kasir" component={KasirScreen} />
-            <Stack.Screen name="Receipt" component={ReceiptScreen} />
-            <Stack.Screen name="VehicleDetail" component={VehicleDetailScreen} />
-            <Stack.Screen name="CustomerForm" component={CustomerFormScreen} />
-            <Stack.Screen name="VehicleForm" component={VehicleFormScreen} />
-            <Stack.Screen name="TransactionDetail" component={TransactionDetailScreen} />
-            <Stack.Screen name="Printer" component={PrinterScreen} />
-          </>
-        ) : (
-          <Stack.Screen name="Login" component={LoginScreen} options={{ animation: "fade" }} />
-        )}
-      </Stack.Navigator>
-    </NavigationContainer>
+    <>
+      {status === "authenticated" ? <PaperSizeSync /> : null}
+      <NavigationContainer theme={navTheme}>
+        <Stack.Navigator
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.bg },
+            animation: "slide_from_right",
+          }}
+        >
+          {status === "authenticated" ? (
+            <>
+              <Stack.Screen name="Main" component={AppShell} />
+              <Stack.Screen name="Kasir" component={KasirScreen} />
+              <Stack.Screen name="Receipt" component={ReceiptScreen} />
+              <Stack.Screen name="VehicleDetail" component={VehicleDetailScreen} />
+              <Stack.Screen name="CustomerForm" component={CustomerFormScreen} />
+              <Stack.Screen name="VehicleForm" component={VehicleFormScreen} />
+              <Stack.Screen name="TransactionDetail" component={TransactionDetailScreen} />
+              <Stack.Screen name="Printer" component={PrinterScreen} />
+            </>
+          ) : (
+            <Stack.Screen name="Login" component={LoginScreen} options={{ animation: "fade" }} />
+          )}
+        </Stack.Navigator>
+      </NavigationContainer>
+    </>
   );
 }

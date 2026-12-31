@@ -5,6 +5,8 @@ import { Switch } from "@gluestack-ui/themed";
 import { ArrowLeft, Bluetooth, Check, Printer, ReceiptText, RefreshCw, Unplug } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { usePrinter } from "../printer/PrinterProvider";
+import { useAuth } from "../auth/AuthContext";
+import { userCan } from "../lib/permissions";
 import { AppText } from "../components/ui/Text";
 import { Card } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
@@ -15,14 +17,26 @@ import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { EmptyState } from "../components/ui/EmptyState";
 import { useToast } from "../components/ui/Toast";
 import type { PaperSize } from "../lib/receipt";
+import { PAPER_SYNC_HELPER_TEXT, useWorkshopPaperSize } from "../printer/useWorkshopPaperSize";
 import type { RootStackParamList } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Printer">;
 
 export function PrinterScreen({ navigation }: Props) {
   const { colors } = useTheme();
+  const { user } = useAuth();
+  const canUpdatePaperSize = userCan(user, "settings", "update");
   const { showToast } = useToast();
   const { state, controller } = usePrinter();
+  const { paperSize, changePaperSize, isSaving } = useWorkshopPaperSize({
+    onSaved: (size) => showToast(`Ukuran kertas ${size} mm disimpan dan tersinkronisasi.`),
+    onError: (message) => showToast(message, "error"),
+  });
+
+  const handlePaperChange = (size: PaperSize) => {
+    if (!canUpdatePaperSize) return;
+    changePaperSize(size);
+  };
 
   const handleConnect = async (deviceId: string) => {
     const device = state.devices.find((item) => item.id === deviceId);
@@ -73,7 +87,7 @@ export function PrinterScreen({ navigation }: Props) {
                   {state.device.name}
                 </AppText>
                 <AppText mono style={{ fontSize: 10, color: colors.textMuted }}>
-                  {`${state.device.address} · Kertas ${state.paperSize} mm`}
+                  {`${state.device.address} · Kertas ${paperSize} mm`}
                 </AppText>
               </View>
               {state.connected ? (
@@ -113,18 +127,40 @@ export function PrinterScreen({ navigation }: Props) {
             Ukuran Kertas Thermal
           </AppText>
           <SegmentedControl<PaperSize>
-            value={state.paperSize}
-            onChange={(size) => void controller.setPaperSize(size)}
+            value={paperSize}
+            onChange={handlePaperChange}
+            disabled={!canUpdatePaperSize}
             options={[
               { label: "58 mm", value: 58 },
               { label: "80 mm", value: 80 },
             ]}
           />
           <AppText variant="caption" color={colors.textMuted} style={{ marginTop: 8 }}>
-            {state.paperSize === 58
+            {paperSize === 58
               ? "58 mm — 32 karakter per baris, cocok untuk printer saku."
               : "80 mm — 46 karakter per baris, cocok untuk printer kasir standar."}
+            {isSaving ? " Menyimpan…" : ""}
           </AppText>
+          {!canUpdatePaperSize ? (
+            <AppText
+              testID="paper-size-readonly-note"
+              variant="caption"
+              color={colors.textMuted}
+              style={{ marginTop: 6 }}
+            >
+              Hanya Owner yang dapat mengubah ukuran kertas. Perubahan dari web tetap tersinkronisasi otomatis ke perangkat ini.
+            </AppText>
+          ) : null}
+          <View
+            style={[
+              styles.syncNote,
+              { backgroundColor: colors.surface2, borderColor: colors.border },
+            ]}
+          >
+            <AppText style={{ fontSize: 11, color: colors.textMuted, lineHeight: 16 }}>
+              {PAPER_SYNC_HELPER_TEXT}
+            </AppText>
+          </View>
         </Card>
 
         <Card>
@@ -223,5 +259,6 @@ const styles = StyleSheet.create({
   deviceRow: { flexDirection: "row", alignItems: "center", gap: 9, marginTop: 10, padding: 9, borderWidth: 1, borderRadius: 11 },
   noteBox: { marginTop: 10, borderWidth: 1, borderRadius: 10, padding: 10 },
   listRow: { flexDirection: "row", alignItems: "center", gap: 9, padding: 9, borderWidth: 1, borderRadius: 11, marginTop: 7 },
+  syncNote: { marginTop: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
   listIcon: { width: 32, height: 32, borderRadius: 9, alignItems: "center", justifyContent: "center", borderWidth: 1 },
 });
