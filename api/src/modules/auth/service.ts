@@ -7,7 +7,7 @@ import type { TokenService } from '../../lib/tokens';
 import type { AuthUser } from '../../types';
 import type { SystemService } from '../system/service';
 import type { users as usersTable } from './schema';
-import type { AuthUserDto, CreateUserInput, LoginInput, MeResponse, UpdateUserInput, UserDto } from './dto';
+import type { AuthUserDto, ChangePasswordInput, CreateUserInput, LoginInput, MeResponse, UpdateUserInput, UserDto } from './dto';
 import {
   permissionEntriesFromMatrix,
   permissionMatrixForRoleCode,
@@ -36,6 +36,7 @@ import {
   listUsers,
   revokeRefreshTokenById,
   revokeRefreshTokenByHash,
+  revokeRefreshTokensByUserId,
   touchLastLogin,
   updateUserRow,
   type UserRow,
@@ -286,6 +287,55 @@ export class AuthService {
     const user = await findUserById(this.db, userId);
     if (!user || !user.isActive) throw appError.unauthorized();
     return toMeResponse(await this.buildAuthUser(this.db, user));
+  }
+
+  async changePassword(
+    userId: string,
+    input: ChangePasswordInput,
+    meta?: { ipAddress?: string | null },
+  ): Promise<{ changed: true }> {
+    if (input.confirm_password !== undefined && input.confirm_password !== input.new_password) {
+      throw appError.validation('Konfirmasi kata sandi baru tidak sesuai.', [
+        { field: 'confirm_password' },
+      ]);
+    }
+
+    return this.db.transaction(async (tx) => {
+      const user = await findUserByIdForUpdate(tx, userId);
+      if (!user || !user.isActive) throw appError.unauthorized('Akun tidak aktif atau tidak ditemukan.');
+
+      const currentMatches = await verifyPassword(input.current_password, user.passwordHash);
+      if (!currentMatches) {
+        throw appError.validation('Kata sandi saat ini tidak sesuai.', [
+          { field: 'current_password' },
+        ]);
+      }
+
+      const samePassword =
+        input.new_password === input.current_password ||
+        (await verifyPassword(input.new_password, user.passwordHash));
+      if (samePassword) {
+        throw appError.validation('Kata sandi baru harus berbeda dari kata sandi saat ini.', [
+          { field: 'new_password' },
+        ]);
+      }
+
+      const passwordHash = await hashPassword(input.new_password);
+      await updateUserRow(tx, user.id, { passwordHash });
+      const revokedSessions = await revokeRefreshTokensByUserId(tx, user.id, new Date());
+      await this.systemService.recordAudit(
+        {
+          actorId: user.id,
+          action: 'auth.change_password',
+          entityType: 'user',
+          entityId: user.id,
+          metadata: { sessions_revoked: revokedSessions },
+          ipAddress: meta?.ipAddress ?? null,
+        },
+        tx,
+      );
+      return { changed: true as const };
+    });
   }
 
   async listUsers(

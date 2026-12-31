@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SignJWT } from 'jose';
+import { and, eq } from 'drizzle-orm';
+import { auditLogs } from '../src/modules/system/schema';
 import { startTestEnv, type TestEnv } from './helpers';
 
 let env: TestEnv;
@@ -233,6 +235,134 @@ describe('health & auth', () => {
       body: { name: 'Kategori Header Panjang', type: 'both' },
     });
     expect(response.status).toBe(201);
+  });
+});
+
+describe('change password', () => {
+  async function createPasswordUser(ownerToken: string, username: string) {
+    const created = await env.request('POST', '/api/v1/users', {
+      token: ownerToken,
+      body: {
+        name: `Pengguna ${username}`,
+        username,
+        password: 'password123',
+        role: 'kasir',
+      },
+    });
+    expect(created.status).toBe(201);
+    return created.json.data.id as string;
+  }
+
+  it('changes password, revokes refresh sessions, and logs audit without secrets', async () => {
+    const owner = await env.login('owner', 'owner12345');
+    const userId = await createPasswordUser(owner.token, 'change_pw_ok');
+    const sessionA = await env.login('change_pw_ok', 'password123');
+    const sessionB = await env.login('change_pw_ok', 'password123');
+
+    const changed = await env.request('POST', '/api/v1/auth/change-password', {
+      token: sessionA.token,
+      body: {
+        current_password: 'password123',
+        new_password: 'newpassword123',
+        confirm_password: 'newpassword123',
+      },
+    });
+    expect(changed.status).toBe(200);
+    expect(changed.json.data.changed).toBe(true);
+    expect(JSON.stringify(changed.json)).not.toContain('password123');
+    expect(JSON.stringify(changed.json)).not.toContain('newpassword123');
+
+    const oldLogin = await env.request('POST', '/api/v1/auth/login', {
+      body: { username: 'change_pw_ok', password: 'password123' },
+    });
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await env.login('change_pw_ok', 'newpassword123');
+    expect(newLogin.user.username).toBe('change_pw_ok');
+
+    const revoked = await env.request('POST', '/api/v1/auth/refresh', {
+      body: { refresh_token: sessionB.refreshToken },
+    });
+    expect(revoked.status).toBe(401);
+
+    const rows = await env.database.db
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.action, 'auth.change_password'), eq(auditLogs.entityId, userId)));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.actorId).toBe(userId);
+    expect(rows[0]?.entityType).toBe('user');
+    const serialized = JSON.stringify(rows[0]);
+    expect(serialized).not.toContain('password123');
+    expect(serialized).not.toContain('newpassword123');
+    const metadata = rows[0]?.metadata as Record<string, unknown>;
+    expect(metadata).not.toHaveProperty('password');
+    expect(metadata).not.toHaveProperty('current_password');
+    expect(metadata).not.toHaveProperty('new_password');
+    expect(metadata).not.toHaveProperty('password_hash');
+  });
+
+  it('rejects wrong current password', async () => {
+    const owner = await env.login('owner', 'owner12345');
+    await createPasswordUser(owner.token, 'change_pw_wrong');
+    const session = await env.login('change_pw_wrong', 'password123');
+
+    const response = await env.request('POST', '/api/v1/auth/change-password', {
+      token: session.token,
+      body: {
+        current_password: 'wrong-current-password',
+        new_password: 'newpassword123',
+      },
+    });
+    expect(response.status).toBe(400);
+    expect(response.json.error.code).toBe('VALIDATION_ERROR');
+    expect(response.json.error.message).toBe('Kata sandi saat ini tidak sesuai.');
+  });
+
+  it('rejects new password identical to current password', async () => {
+    const owner = await env.login('owner', 'owner12345');
+    await createPasswordUser(owner.token, 'change_pw_same');
+    const session = await env.login('change_pw_same', 'password123');
+
+    const response = await env.request('POST', '/api/v1/auth/change-password', {
+      token: session.token,
+      body: {
+        current_password: 'password123',
+        new_password: 'password123',
+      },
+    });
+    expect(response.status).toBe(400);
+    expect(response.json.error.code).toBe('VALIDATION_ERROR');
+    expect(response.json.error.message).toBe(
+      'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+    );
+  });
+
+  it('rejects short new password', async () => {
+    const owner = await env.login('owner', 'owner12345');
+    await createPasswordUser(owner.token, 'change_pw_short');
+    const session = await env.login('change_pw_short', 'password123');
+
+    const response = await env.request('POST', '/api/v1/auth/change-password', {
+      token: session.token,
+      body: {
+        current_password: 'password123',
+        new_password: 'short',
+      },
+    });
+    expect(response.status).toBe(400);
+    expect(response.json.error.code).toBe('VALIDATION_ERROR');
+    expect(response.json.error.details?.[0]?.field).toBe('new_password');
+  });
+
+  it('requires authentication', async () => {
+    const response = await env.request('POST', '/api/v1/auth/change-password', {
+      body: {
+        current_password: 'password123',
+        new_password: 'newpassword123',
+      },
+    });
+    expect(response.status).toBe(401);
   });
 });
 

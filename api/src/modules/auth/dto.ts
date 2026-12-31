@@ -24,6 +24,18 @@ export const logoutRequestSchema = z
   })
   .strict();
 
+export const changePasswordRequestSchema = z
+  .object({
+    current_password: z.string().min(1, 'Kata sandi saat ini wajib diisi.').max(200),
+    new_password: z.string().min(8, 'Kata sandi baru minimal 8 karakter.').max(200),
+    confirm_password: z.string().min(8, 'Konfirmasi kata sandi minimal 8 karakter.').max(200).optional(),
+  })
+  .strict();
+
+export const changePasswordResponseSchema = z.object({
+  changed: z.literal(true),
+});
+
 export const authUserSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -100,6 +112,7 @@ export const updateUserSchema = z
   .strict();
 
 export type LoginInput = z.infer<typeof loginRequestSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordRequestSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type UserDto = z.infer<typeof userSchema>;

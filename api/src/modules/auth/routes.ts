@@ -11,6 +11,8 @@ import type { AppEnv } from '../../types';
 import type { AuthService } from './service';
 import type { TokenService } from '../../lib/tokens';
 import {
+  changePasswordRequestSchema,
+  changePasswordResponseSchema,
   loginRequestSchema,
   loginResponseSchema,
   logoutRequestSchema,
@@ -158,6 +160,33 @@ export function createAuthRoutes(deps: Deps) {
     const auth = c.get('auth');
     const user = await deps.auth.me(auth.id);
     return c.json({ data: user }, 200);
+  });
+
+  const changePasswordRoute = createRoute({
+    method: 'post',
+    path: '/auth/change-password',
+    tags: ['auth'],
+    summary: 'Ubah kata sandi akun yang sedang login',
+    middleware: [authMiddleware] as const,
+    security,
+    request: { body: { required: true, ...jsonContent(changePasswordRequestSchema) } },
+    responses: {
+      200: {
+        description: 'Kata sandi berhasil diubah',
+        ...jsonContent(okResponseSchema(changePasswordResponseSchema)),
+      },
+      400: errorResponses[400],
+      401: errorResponses[401],
+    },
+  });
+
+  app.openapi(changePasswordRoute, async (c) => {
+    const auth = c.get('auth');
+    const input = c.req.valid('json');
+    const result = await deps.auth.changePassword(auth.id, input, {
+      ipAddress: getClientIp(c, deps.config),
+    });
+    return c.json({ data: result }, 200);
   });
 
   const listUsersRoute = createRoute({

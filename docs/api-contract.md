@@ -142,6 +142,22 @@ Semua respons non-2xx menggunakan struktur berikut:
 - **Auth:** `owner`, `kasir`
 - **Response `200`:** `{ "data": { "id": "uuid", "name": "...", "username": "...", "role": "owner", "is_active": true } }`
 
+### `POST /api/v1/auth/change-password`
+- **Auth:** `owner`, `kasir`
+- **Request:**
+```json
+{
+  "current_password": "old-password",
+  "new_password": "newPassword123",
+  "confirm_password": "newPassword123"
+}
+```
+- **Aturan:** `new_password` minimal 8 karakter dan harus berbeda dari kata sandi saat ini. `confirm_password` opsional, tetapi bila dikirim harus sama dengan `new_password`.
+- **Response `200`:** `{ "data": { "changed": true } }`
+- **Efek sesi:** seluruh refresh token milik pengguna dicabut sehingga sesi lain harus login ulang.
+- **Audit:** tercatat di `audit_logs` dengan `action: "auth.change_password"` tanpa nilai kata sandi.
+- **Errors:** `400 VALIDATION_ERROR` (kata sandi saat ini salah, kata sandi baru sama, atau terlalu pendek), `401 UNAUTHORIZED`.
+
 ### `GET /api/v1/users`
 - **Auth:** `owner`
 - **Query:** `page`, `limit`, `role` (`owner|kasir`), `is_active` (`true|false`), `q`

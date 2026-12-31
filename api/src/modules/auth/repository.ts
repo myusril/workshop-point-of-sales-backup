@@ -130,3 +130,16 @@ export async function revokeRefreshTokenByHash(executor: DbExecutor, tokenHash: 
     .set({ revokedAt: at })
     .where(and(eq(refreshTokens.tokenHash, tokenHash), isNull(refreshTokens.revokedAt)));
 }
+
+export async function revokeRefreshTokensByUserId(
+  executor: DbExecutor,
+  userId: string,
+  at: Date,
+): Promise<number> {
+  const rows = await executor
+    .update(refreshTokens)
+    .set({ revokedAt: at })
+    .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)))
+    .returning({ id: refreshTokens.id });
+  return rows.length;
+}
