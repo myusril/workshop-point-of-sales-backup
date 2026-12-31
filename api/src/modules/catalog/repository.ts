@@ -424,6 +424,18 @@ export async function findStockInReceiptById(
   return rows[0] ?? null;
 }
 
+export async function findStockInReceiptByIdempotencyKey(
+  executor: DbExecutor,
+  key: string,
+): Promise<StockInReceiptRow | null> {
+  const rows = await executor
+    .select()
+    .from(stockInReceipts)
+    .where(eq(stockInReceipts.idempotencyKey, key))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 export async function listStockInItemsByReceiptIds(
   executor: DbExecutor,
   receiptIds: string[],

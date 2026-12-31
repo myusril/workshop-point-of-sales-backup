@@ -57,6 +57,13 @@
       "when": 1798800001000,
       "tag": "0007_audit_logs_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798800002000,
+      "tag": "0008_stock_in_idempotency",
+      "breakpoints": true
     }
   ]
 }

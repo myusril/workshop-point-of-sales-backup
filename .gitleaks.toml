@@ -23,3 +23,12 @@ id = "generic-api-key"
     regexTarget = "secret"
     paths = ['''^docs/design-preview/index\.html$''']
     regexes = ['''e8267e6b880b48e1bc459a01d090b6b0''']
+
+    # False positive: synthetic idempotency-key fixtures in stock-in test cases
+    # kept in git history (short test-only identifiers, not credentials).
+    [[rules.allowlists]]
+    description = "stock-in idempotency test key fixtures"
+    condition = "AND"
+    regexTarget = "secret"
+    paths = ['''^api/tests/catalog\.test\.ts$''']
+    regexes = ['''^stock-in-idem-00[12]$''']

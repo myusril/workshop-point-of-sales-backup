@@ -468,6 +468,10 @@ Semua respons non-2xx menggunakan struktur berikut:
 
 ### `POST /api/v1/stock-ins`
 - **Auth:** `owner`
+- **Headers Opsional:** `Idempotency-Key: <uuid>` (maks. 64 karakter)
+  - Backend menyimpan SHA-256 canonical JSON payload pada `stock_in_receipts.idempotency_payload_hash`.
+  - Jika `Idempotency-Key` sama dikirim ulang dengan payload **identik**, kembalikan `200` dengan nota stok masuk yang sudah tersimpan tanpa menambah stok dua kali.
+  - Jika `Idempotency-Key` sama dikirim ulang dengan payload **berbeda**, tolak dengan `409 IDEMPOTENCY_CONFLICT`.
 - **Request (Multi-Item Nota):**
 ```json
 {
@@ -498,8 +502,9 @@ Semua respons non-2xx menggunakan struktur berikut:
     - Jika `stok_lama <= 0` atau `HPP_lama IS NULL` → `HPP_baru = harga_beli_baru`.
     - Jika `harga_beli_baru IS NULL` → `cost_price` katalog tidak berubah (`new_cost_price = previous_cost_price`).
   - Eksekusi bersifat **atomik penuh**: apabila 1 baris invalid (`catalog_item_id` tidak ditemukan, bertipe `service`, duplikat, atau `quantity <= 0`), seluruh nota di-rollback.
-- **Response `201`:** Objek nota stok masuk lengkap (struktur sama seperti `GET /api/v1/stock-ins/:id`).
-- **Errors:** `400 VALIDATION_ERROR` (`supplier_id` tidak valid/nonaktif, daftar `items` kosong, duplikat `catalog_item_id`, `catalog_item_id` tidak ditemukan, item bukan `part`, atau `quantity <= 0` — menyertakan `details[].field`, mis. `supplier_id` atau `items[1].catalog_item_id`).
+- **Response `201`:** Objek nota stok masuk lengkap (struktur sama seperti `GET /api/v1/stock-ins/:id`) untuk nota baru.
+- **Response `200`:** Objek nota stok masuk lama saat replay `Idempotency-Key` dengan payload identik (stok tidak bertambah lagi).
+- **Errors:** `400 VALIDATION_ERROR` (`supplier_id` tidak valid/nonaktif, daftar `items` kosong, duplikat `catalog_item_id`, `catalog_item_id` tidak ditemukan, item bukan `part`, `quantity <= 0`, atau `Idempotency-Key` > 64 karakter — menyertakan `details[].field`, mis. `supplier_id` atau `items[1].catalog_item_id`), `409 IDEMPOTENCY_CONFLICT` (`Idempotency-Key` sama dengan payload berbeda).
 
 ---
 

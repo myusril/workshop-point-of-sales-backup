@@ -398,6 +398,71 @@ describe('stock-in multi-item & moving weighted average', () => {
     expect(missing.json.error.code).toBe('NOT_FOUND');
   });
 
+  it('handles Idempotency-Key replays and conflicts without double stock increment', async () => {
+    const part = await createPart('SI-IDEM-001', 'Part Idempotency Stok Masuk');
+    const body = {
+      reference_no: 'SJ-IDEM-001',
+      notes: 'Idempotency test',
+      received_at: '2026-12-22T09:00:00Z',
+      items: [{ catalog_item_id: part.id, quantity: 5, unit_cost: 10000 }],
+    };
+
+    const first = await env.request('POST', '/api/v1/stock-ins', {
+      token: ownerToken,
+      headers: { 'idempotency-key': 'si-idem-001' },
+      body,
+    });
+    expect(first.status, JSON.stringify(first.json)).toBe(201);
+    const receiptId = first.json.data.id;
+    expect(first.json.data.total_quantity).toBe(5);
+
+    const stockAfterFirst = (await findItemBySku('SI-IDEM-001')).stock_qty;
+    expect(stockAfterFirst).toBe(5);
+
+    const replay = await env.request('POST', '/api/v1/stock-ins', {
+      token: ownerToken,
+      headers: { 'idempotency-key': 'si-idem-001' },
+      body,
+    });
+    expect(replay.status, JSON.stringify(replay.json)).toBe(200);
+    expect(replay.json.data.id).toBe(receiptId);
+    expect((await findItemBySku('SI-IDEM-001')).stock_qty).toBe(stockAfterFirst);
+
+    const receiptsBefore = (
+      await env.request('GET', '/api/v1/stock-ins?q=SJ-IDEM-001', { token: ownerToken })
+    ).json.meta.total;
+    expect(receiptsBefore).toBe(1);
+
+    const conflict = await env.request('POST', '/api/v1/stock-ins', {
+      token: ownerToken,
+      headers: { 'idempotency-key': 'si-idem-001' },
+      body: {
+        ...body,
+        items: [{ catalog_item_id: part.id, quantity: 8, unit_cost: 10000 }],
+      },
+    });
+    expect(conflict.status).toBe(409);
+    expect(conflict.json.error.code).toBe('IDEMPOTENCY_CONFLICT');
+    expect((await findItemBySku('SI-IDEM-001')).stock_qty).toBe(stockAfterFirst);
+
+    const differentKey = await env.request('POST', '/api/v1/stock-ins', {
+      token: ownerToken,
+      headers: { 'idempotency-key': 'si-idem-002' },
+      body,
+    });
+    expect(differentKey.status, JSON.stringify(differentKey.json)).toBe(201);
+    expect(differentKey.json.data.id).not.toBe(receiptId);
+    expect((await findItemBySku('SI-IDEM-001')).stock_qty).toBe(stockAfterFirst + 5);
+
+    const tooLong = await env.request('POST', '/api/v1/stock-ins', {
+      token: ownerToken,
+      headers: { 'idempotency-key': 'x'.repeat(65) },
+      body,
+    });
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.json.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('rejects duplicate catalog_item_id within one receipt', async () => {
     const part = await createPart('SI-DUP-A', 'Part Duplikat');
     const before = await env.request('GET', '/api/v1/stock-ins?limit=100', { token: ownerToken });

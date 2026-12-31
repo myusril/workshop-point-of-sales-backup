@@ -1,4 +1,5 @@
 import type { Database, DbExecutor, Transaction } from '../../db/client';
+import { canonicalJson, sha256Hex } from '../../lib/canonical-json';
 import { appError, type ErrorDetail } from '../../lib/errors';
 import { isPgUniqueViolation } from '../../lib/http';
 import { wibInvoiceDate } from '../../lib/time';
@@ -21,6 +22,7 @@ import {
   findCatalogItemWithCategory,
   findCategoryById,
   findStockInReceiptById,
+  findStockInReceiptByIdempotencyKey,
   findSupplierById,
   findSupplierByIdForUpdate,
   getMaxReceiptNumberForPrefix,
@@ -640,7 +642,49 @@ export class CatalogService {
     return buildStockInDetailDto(receipt, items, names.get(receipt.createdBy) ?? 'Pengguna');
   }
 
-  async createStockIn(actorId: string, input: CreateStockInInput, meta?: Meta) {
+  private canonicalStockInPayload(input: CreateStockInInput) {
+    return {
+      supplier_id: input.supplier_id ?? null,
+      reference_no: normalizeNullableText(input.reference_no) ?? null,
+      notes: normalizeNullableText(input.notes) ?? null,
+      received_at: input.received_at ? new Date(input.received_at).toISOString() : null,
+      items: input.items.map((item) => ({
+        catalog_item_id: item.catalog_item_id,
+        quantity: item.quantity,
+        unit_cost: item.unit_cost ?? null,
+      })),
+    };
+  }
+
+  private async resolveStockInReplay(existing: StockInReceiptRow, payloadHash: string) {
+    if (existing.idempotencyPayloadHash !== payloadHash) {
+      throw appError.idempotencyConflict();
+    }
+    return { created: false, receipt: await this.getStockIn(existing.id) };
+  }
+
+  async createStockIn(
+    actorId: string,
+    input: CreateStockInInput,
+    rawIdempotencyKey?: string,
+    meta?: Meta,
+  ) {
+    const idempotencyKey =
+      rawIdempotencyKey && rawIdempotencyKey.trim().length > 0
+        ? rawIdempotencyKey.trim()
+        : null;
+    if (idempotencyKey && idempotencyKey.length > 64) {
+      throw appError.validation('Idempotency-Key maksimal 64 karakter.', [
+        { field: 'Idempotency-Key' },
+      ]);
+    }
+    const payloadHash = sha256Hex(canonicalJson(this.canonicalStockInPayload(input)));
+
+    if (idempotencyKey) {
+      const existing = await findStockInReceiptByIdempotencyKey(this.db, idempotencyKey);
+      if (existing) return this.resolveStockInReplay(existing, payloadHash);
+    }
+
     const duplicateDetails: ErrorDetail[] = [];
     const seenIds = new Set<string>();
     input.items.forEach((item, index) => {
@@ -661,169 +705,205 @@ export class CatalogService {
     }
 
     const receivedAt = input.received_at ? new Date(input.received_at) : new Date();
-    const receiptId = await this.db.transaction(async (tx) => {
-      let supplierId: string | null = null;
-      let supplierName: string | null = null;
-      if (input.supplier_id !== undefined && input.supplier_id !== null) {
-        const supplier = await findSupplierByIdForUpdate(tx, input.supplier_id);
-        if (!supplier || !supplier.isActive) {
-          throw appError.validation('Supplier yang dipilih tidak ditemukan atau nonaktif.', [
-            { field: 'supplier_id' },
-          ]);
+    type StockInOutcome =
+      | { kind: 'replay'; receipt: StockInReceiptRow }
+      | { kind: 'created'; receiptId: string };
+
+    try {
+      const outcome: StockInOutcome = await this.db.transaction(async (tx) => {
+        // Re-check early so a retry still replays even if master data (e.g. supplier)
+        // changed after the original request committed.
+        if (idempotencyKey) {
+          const existingInTx = await findStockInReceiptByIdempotencyKey(tx, idempotencyKey);
+          if (existingInTx) return { kind: 'replay', receipt: existingInTx };
         }
-        supplierId = supplier.id;
-        supplierName = supplier.name;
-      }
 
-      const sortedIds = [...seenIds].sort();
-      const locked = await lockCatalogItemsForUpdate(tx, sortedIds);
-      const byId = new Map(locked.map((item) => [item.id, item]));
-
-      const invalidDetails: ErrorDetail[] = [];
-      input.items.forEach((item, index) => {
-        const catalogItem = byId.get(item.catalog_item_id);
-        if (!catalogItem) {
-          invalidDetails.push({
-            field: `items[${index}].catalog_item_id`,
-            message: 'Item katalog tidak ditemukan.',
-            item_id: item.catalog_item_id,
-          });
-          return;
+        let supplierId: string | null = null;
+        let supplierName: string | null = null;
+        if (input.supplier_id !== undefined && input.supplier_id !== null) {
+          const supplier = await findSupplierByIdForUpdate(tx, input.supplier_id);
+          if (!supplier || !supplier.isActive) {
+            throw appError.validation('Supplier yang dipilih tidak ditemukan atau nonaktif.', [
+              { field: 'supplier_id' },
+            ]);
+          }
+          supplierId = supplier.id;
+          supplierName = supplier.name;
         }
-        if (catalogItem.type !== 'part') {
-          invalidDetails.push({
-            field: `items[${index}].catalog_item_id`,
-            message: 'Stok masuk hanya dapat dicatat untuk item bertipe sparepart.',
-            item_id: item.catalog_item_id,
-            item_name: catalogItem.name,
-          });
+
+        const sortedIds = [...seenIds].sort();
+        const locked = await lockCatalogItemsForUpdate(tx, sortedIds);
+
+        // Re-check after acquiring row locks: a concurrent request with the same
+        // Idempotency-Key may have committed while this transaction waited.
+        if (idempotencyKey) {
+          const existingInTx = await findStockInReceiptByIdempotencyKey(tx, idempotencyKey);
+          if (existingInTx) return { kind: 'replay', receipt: existingInTx };
         }
-      });
-      if (invalidDetails.length > 0) {
-        throw appError.validation('Terdapat baris stok masuk yang tidak valid.', invalidDetails);
-      }
 
-      const baseTime = new Date();
-      const itemLines = input.items.map((item, index) => {
-        const catalogItem = byId.get(item.catalog_item_id);
-        if (!catalogItem) throw new Error('Locked catalog item is missing');
-        const previousStockQty = catalogItem.stockQty ?? 0;
-        const previousCostPrice = catalogItem.costPrice;
-        const unitCost = item.unit_cost ?? null;
-        const newStockQty = previousStockQty + item.quantity;
-        const newCostPrice = calculateWeightedAverageCost(
-          previousStockQty,
-          previousCostPrice,
-          item.quantity,
-          unitCost,
-        );
-        const lineTotal = unitCost === null ? null : item.quantity * unitCost;
-        return {
-          catalogItem,
-          quantity: item.quantity,
-          unitCost,
-          lineTotal,
-          previousStockQty,
-          newStockQty,
-          previousCostPrice,
-          newCostPrice,
-          createdAt: new Date(baseTime.getTime() + index),
-        };
-      });
-      const totalCost = itemLines.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0);
+        const byId = new Map(locked.map((item) => [item.id, item]));
 
-      const now = new Date();
-      const prefix = `SIN-${wibInvoiceDate(receivedAt)}-`;
-      const maxReceipt = await getMaxReceiptNumberForPrefix(tx, prefix);
-      let nextSequence = 1;
-      if (maxReceipt) {
-        const tail = Number(maxReceipt.slice(prefix.length));
-        if (Number.isFinite(tail) && tail >= 0) nextSequence = tail + 1;
-      }
-      const receiptNumber = `${prefix}${String(nextSequence).padStart(4, '0')}`;
-
-      const receipt = await insertStockInReceipt(tx, {
-        receiptNumber,
-        supplierId,
-        supplierName,
-        referenceNo: normalizeNullableText(input.reference_no) ?? null,
-        notes: normalizeNullableText(input.notes) ?? null,
-        totalCost,
-        receivedAt,
-        createdBy: actorId,
-        createdAt: now,
-      });
-      if (!receipt) throw new Error('Failed to create stock-in receipt');
-
-      await insertStockInItems(
-        tx,
-        itemLines.map((line) => ({
-          receiptId: receipt.id,
-          catalogItemId: line.catalogItem.id,
-          quantity: line.quantity,
-          unitCost: line.unitCost,
-          lineTotal: line.lineTotal,
-          previousStockQty: line.previousStockQty,
-          newStockQty: line.newStockQty,
-          previousCostPrice: line.previousCostPrice,
-          newCostPrice: line.newCostPrice,
-          createdAt: line.createdAt,
-        })),
-      );
-
-      for (const line of itemLines) {
-        const updated = await setCatalogItemStockAndCost(tx, line.catalogItem.id, {
-          stockQty: line.newStockQty,
-          costPrice: line.newCostPrice,
+        const invalidDetails: ErrorDetail[] = [];
+        input.items.forEach((item, index) => {
+          const catalogItem = byId.get(item.catalog_item_id);
+          if (!catalogItem) {
+            invalidDetails.push({
+              field: `items[${index}].catalog_item_id`,
+              message: 'Item katalog tidak ditemukan.',
+              item_id: item.catalog_item_id,
+            });
+            return;
+          }
+          if (catalogItem.type !== 'part') {
+            invalidDetails.push({
+              field: `items[${index}].catalog_item_id`,
+              message: 'Stok masuk hanya dapat dicatat untuk item bertipe sparepart.',
+              item_id: item.catalog_item_id,
+              item_name: catalogItem.name,
+            });
+          }
         });
-        if (!updated) throw new Error('Failed to update catalog item stock');
-      }
+        if (invalidDetails.length > 0) {
+          throw appError.validation('Terdapat baris stok masuk yang tidak valid.', invalidDetails);
+        }
 
-      await this.systemService.recordAudit(
-        {
-          actorId,
-          action: 'stock_in.create',
-          entityType: 'stock_in_receipt',
-          entityId: receipt.id,
-          metadata: {
-            receipt_number: receipt.receiptNumber,
-            items_count: itemLines.length,
-            total_quantity: itemLines.reduce((sum, line) => sum + line.quantity, 0),
-            total_cost: totalCost,
-            items: itemLines.map((line) => ({
-              catalog_item_id: line.catalogItem.id,
-              item_name: line.catalogItem.name,
-              quantity: line.quantity,
-              stock_before: line.previousStockQty,
-              stock_after: line.newStockQty,
-              cost_price_before: line.previousCostPrice,
-              cost_price_after: line.newCostPrice,
-            })),
-            before: {
+        const baseTime = new Date();
+        const itemLines = input.items.map((item, index) => {
+          const catalogItem = byId.get(item.catalog_item_id);
+          if (!catalogItem) throw new Error('Locked catalog item is missing');
+          const previousStockQty = catalogItem.stockQty ?? 0;
+          const previousCostPrice = catalogItem.costPrice;
+          const unitCost = item.unit_cost ?? null;
+          const newStockQty = previousStockQty + item.quantity;
+          const newCostPrice = calculateWeightedAverageCost(
+            previousStockQty,
+            previousCostPrice,
+            item.quantity,
+            unitCost,
+          );
+          const lineTotal = unitCost === null ? null : item.quantity * unitCost;
+          return {
+            catalogItem,
+            quantity: item.quantity,
+            unitCost,
+            lineTotal,
+            previousStockQty,
+            newStockQty,
+            previousCostPrice,
+            newCostPrice,
+            createdAt: new Date(baseTime.getTime() + index),
+          };
+        });
+        const totalCost = itemLines.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0);
+
+        const now = new Date();
+        const prefix = `SIN-${wibInvoiceDate(receivedAt)}-`;
+        const maxReceipt = await getMaxReceiptNumberForPrefix(tx, prefix);
+        let nextSequence = 1;
+        if (maxReceipt) {
+          const tail = Number(maxReceipt.slice(prefix.length));
+          if (Number.isFinite(tail) && tail >= 0) nextSequence = tail + 1;
+        }
+        const receiptNumber = `${prefix}${String(nextSequence).padStart(4, '0')}`;
+
+        const receipt = await insertStockInReceipt(tx, {
+          receiptNumber,
+          supplierId,
+          supplierName,
+          referenceNo: normalizeNullableText(input.reference_no) ?? null,
+          notes: normalizeNullableText(input.notes) ?? null,
+          totalCost,
+          receivedAt,
+          createdBy: actorId,
+          idempotencyKey,
+          idempotencyPayloadHash: idempotencyKey ? payloadHash : null,
+          createdAt: now,
+        });
+        if (!receipt) throw new Error('Failed to create stock-in receipt');
+
+        await insertStockInItems(
+          tx,
+          itemLines.map((line) => ({
+            receiptId: receipt.id,
+            catalogItemId: line.catalogItem.id,
+            quantity: line.quantity,
+            unitCost: line.unitCost,
+            lineTotal: line.lineTotal,
+            previousStockQty: line.previousStockQty,
+            newStockQty: line.newStockQty,
+            previousCostPrice: line.previousCostPrice,
+            newCostPrice: line.newCostPrice,
+            createdAt: line.createdAt,
+          })),
+        );
+
+        for (const line of itemLines) {
+          const updated = await setCatalogItemStockAndCost(tx, line.catalogItem.id, {
+            stockQty: line.newStockQty,
+            costPrice: line.newCostPrice,
+          });
+          if (!updated) throw new Error('Failed to update catalog item stock');
+        }
+
+        await this.systemService.recordAudit(
+          {
+            actorId,
+            action: 'stock_in.create',
+            entityType: 'stock_in_receipt',
+            entityId: receipt.id,
+            metadata: {
+              receipt_number: receipt.receiptNumber,
+              items_count: itemLines.length,
+              total_quantity: itemLines.reduce((sum, line) => sum + line.quantity, 0),
+              total_cost: totalCost,
               items: itemLines.map((line) => ({
                 catalog_item_id: line.catalogItem.id,
-                name: line.catalogItem.name,
-                stock_qty: line.previousStockQty,
-                cost_price: line.previousCostPrice,
+                item_name: line.catalogItem.name,
+                quantity: line.quantity,
+                stock_before: line.previousStockQty,
+                stock_after: line.newStockQty,
+                cost_price_before: line.previousCostPrice,
+                cost_price_after: line.newCostPrice,
               })),
+              before: {
+                items: itemLines.map((line) => ({
+                  catalog_item_id: line.catalogItem.id,
+                  name: line.catalogItem.name,
+                  stock_qty: line.previousStockQty,
+                  cost_price: line.previousCostPrice,
+                })),
+              },
+              after: {
+                items: itemLines.map((line) => ({
+                  catalog_item_id: line.catalogItem.id,
+                  name: line.catalogItem.name,
+                  stock_qty: line.newStockQty,
+                  cost_price: line.newCostPrice,
+                })),
+              },
             },
-            after: {
-              items: itemLines.map((line) => ({
-                catalog_item_id: line.catalogItem.id,
-                name: line.catalogItem.name,
-                stock_qty: line.newStockQty,
-                cost_price: line.newCostPrice,
-              })),
-            },
+            ipAddress: meta?.ipAddress ?? null,
           },
-          ipAddress: meta?.ipAddress ?? null,
-        },
-        tx,
-      );
-      return receipt.id;
-    });
+          tx,
+        );
+        return { kind: 'created', receiptId: receipt.id };
+      });
 
-    return this.getStockIn(receiptId);
+      if (outcome.kind === 'replay') {
+        return this.resolveStockInReplay(outcome.receipt, payloadHash);
+      }
+      return { created: true, receipt: await this.getStockIn(outcome.receiptId) };
+    } catch (error) {
+      if (
+        idempotencyKey &&
+        isPgUniqueViolation(error, ['stock_in_receipts_idempotency_key_unique'])
+      ) {
+        const existing = await findStockInReceiptByIdempotencyKey(this.db, idempotencyKey);
+        if (existing) return this.resolveStockInReplay(existing, payloadHash);
+        throw appError.idempotencyConflict();
+      }
+      throw error;
+    }
   }
 
   // ---- Service interface for other modules (pos / reports) ----

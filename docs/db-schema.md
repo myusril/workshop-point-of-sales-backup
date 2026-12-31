@@ -197,6 +197,8 @@ Header nota/faktur penerimaan stok masuk dari supplier. Satu nota dapat memuat s
 | `total_cost` | `integer` | `NOT NULL DEFAULT 0 CHECK (total_cost >= 0)` | Total nilai pembelian seluruh baris yang memiliki `unit_cost` (IDR) |
 | `received_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Waktu barang diterima |
 | `created_by` | `uuid` | `NOT NULL REFERENCES users(id) ON DELETE RESTRICT` | User `owner` pencatat |
+| `idempotency_key` | `varchar(64)` | `NULL UNIQUE` | Mencegah duplikasi nota stok masuk saat retry jaringan |
+| `idempotency_payload_hash` | `varchar(64)` | `NULL` | SHA-256 canonical JSON payload stok masuk untuk mendeteksi konflik replay |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
 
 #### `stock_in_items`
@@ -399,6 +401,7 @@ CREATE INDEX idx_audit_logs_entity ON audit_logs (entity_type, entity_id, create
    - Kunci baris `catalog_items` terkait (urutan ascending) dan kembalikan `stock_qty = stock_qty + qty` untuk semua `transaction_items` bertipe `part`.
    - Update `transactions` (`status = 'voided'`, `void_reason`, `voided_at`, `voided_by`) dan tulis `audit_logs`.
 3. **Stok Masuk Multi-Item & Moving Weighted Average (`POST /api/v1/stock-ins`):**
+   - Jika header `Idempotency-Key` dikirim, cek apakah key sudah ada: bila `idempotency_payload_hash` cocok kembalikan nota lama (`200`); bila berbeda tolak dengan `409 IDEMPOTENCY_CONFLICT`. Re-check di dalam transaksi setelah row lock katalog untuk menangani request konkuren.
    - Validasi payload sebelum/di awal transaksi: `items` wajib memuat minimal 1 baris (`items.length >= 1`), setiap `quantity > 0`, `unit_cost` (bila ada) `>= 0`, dan tidak boleh ada duplikasi `catalog_item_id` dalam satu nota (`400 VALIDATION_ERROR`).
    - **Validasi & Snapshot Supplier:** jika `supplier_id` dikirim (non-null), validasi bahwa baris pada `suppliers` ditemukan dan `is_active = true` (jika tidak ditemukan atau nonaktif, rollback dan kembalikan `400 VALIDATION_ERROR` dengan `details: [{ field: "supplier_id" }]`), lalu isi snapshot `stock_in_receipts.supplier_name = supplier.name`. Jika `supplier_id` adalah `null` atau tidak dikirim, simpan `supplier_id = NULL` dan `supplier_name = NULL` (dirender di UI sebagai `"Tanpa Supplier"`).
    - Jalankan seluruh proses secara atomik di dalam `db.transaction(async (tx) => { ... })` — jika 1 baris item invalid atau gagal, seluruh transaksi di-rollback (tidak ada nota atau pembaruan stok parsial).

@@ -473,11 +473,17 @@ export function createCatalogRoutes(deps: Deps) {
     method: 'post',
     path: '/stock-ins',
     tags: ['catalog'],
-    summary: 'Catat stok masuk multi-item',
+    summary: 'Catat stok masuk multi-item (mendukung Idempotency-Key)',
+    description:
+      'Header opsional `Idempotency-Key` (maks. 64 karakter). Replay payload identik mengembalikan 200 dengan nota lama (stok tidak bertambah dua kali); payload berbeda mengembalikan 409 IDEMPOTENCY_CONFLICT.',
     middleware: [authMiddleware, stockInCreate] as const,
     security,
     request: { body: { required: true, ...jsonContent(createStockInSchema) } },
     responses: {
+      200: {
+        description: 'Replay idempotent nota stok masuk yang sudah tersimpan',
+        ...jsonContent(okResponseSchema(stockInReceiptDetailSchema)),
+      },
       201: {
         description: 'Nota stok masuk tercatat',
         ...jsonContent(okResponseSchema(stockInReceiptDetailSchema)),
@@ -486,15 +492,19 @@ export function createCatalogRoutes(deps: Deps) {
       401: errorResponses[401],
       403: errorResponses[403],
       404: errorResponses[404],
+      409: errorResponses[409],
     },
   });
 
   app.openapi(createStockInRoute, async (c) => {
     const input = c.req.valid('json');
-    const result = await deps.catalog.createStockIn(c.get('auth').id, input, {
-      ipAddress: getClientIp(c, deps.config),
-    });
-    return c.json({ data: result }, 201);
+    const result = await deps.catalog.createStockIn(
+      c.get('auth').id,
+      input,
+      c.req.header('idempotency-key'),
+      { ipAddress: getClientIp(c, deps.config) },
+    );
+    return c.json({ data: result.receipt }, result.created ? 201 : 200);
   });
 
   return app;

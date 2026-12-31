@@ -99,6 +99,8 @@ export const stockInReceipts = pgTable(
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
+    idempotencyKey: varchar('idempotency_key', { length: 64 }).unique(),
+    idempotencyPayloadHash: varchar('idempotency_payload_hash', { length: 64 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
