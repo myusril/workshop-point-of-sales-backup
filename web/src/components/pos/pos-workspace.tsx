@@ -79,7 +79,7 @@ import { CustomerFormDialog } from "@/components/customer-form-dialog";
 import { VehicleFormDialog } from "@/components/vehicle-form-dialog";
 import { CustomerCombobox } from "@/components/pos/customer-combobox";
 import { VehicleCombobox } from "@/components/pos/vehicle-combobox";
-import { makeIdempotencyKey } from "@/lib/idempotency";
+import { createIdempotencyController } from "@/lib/idempotency";
 
 type CatalogTypeFilter = "all" | "service" | "part";
 
@@ -174,7 +174,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
   const [paid, setPaid] = useState<number | null>(null);
   const [reference, setReference] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const idempotencyRef = useRef(makeIdempotencyKey());
+  const idempotencyRef = useRef(createIdempotencyController());
 
   const backHref = roleHomePath(user?.role ?? "kasir");
   const [clearOpen, setClearOpen] = useState(false);
@@ -240,7 +240,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
     setReference("");
     setOdometerInput("");
     setSubmitError(null);
-    idempotencyRef.current = makeIdempotencyKey();
+    idempotencyRef.current.reset();
   }
 
   useEffect(() => {
@@ -390,7 +390,7 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
       if (notes.trim()) noteParts.push(notes.trim());
       if (paymentMethod !== "cash" && reference.trim()) noteParts.push(`Ref: ${reference.trim()}`);
       const odometer = vehicle && odometerInput.trim() ? Number(odometerInput) : null;
-      return api.createTransaction({
+      const payload = {
         customer_id: customerId,
         vehicle_id: vehicle?.id ?? null,
         odometer_km: odometer,
@@ -399,7 +399,10 @@ export function PosWorkspace({ initialCustomerId = null, initialVehicleId = null
         paid_amount: paymentMethod === "cash" ? paidAmount : total,
         notes: noteParts.length > 0 ? noteParts.join("\n") : null,
         items: cart.map((line) => ({ catalog_item_id: line.catalogItemId, quantity: line.quantity })),
-        idempotency_key: idempotencyRef.current,
+      };
+      return api.createTransaction({
+        ...payload,
+        idempotency_key: idempotencyRef.current.keyFor(payload),
       });
     },
     onSuccess: (result) => {

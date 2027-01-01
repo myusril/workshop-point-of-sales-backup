@@ -17,6 +17,7 @@ export function useWorkshopPaperSize(callbacks?: PaperSizeCallbacks) {
   const { state, controller } = usePrinter();
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;
+  const inFlightRef = useRef(false);
 
   const serverSetting = settingsQuery.data?.receipt_paper_size;
   const paperSize = serverSetting ? parsePaperSize(serverSetting) : state.paperSize;
@@ -44,7 +45,8 @@ export function useWorkshopPaperSize(callbacks?: PaperSizeCallbacks) {
 
   const changePaperSize = useCallback(
     (size: PaperSize) => {
-      if (mutation.isPending) return;
+      if (inFlightRef.current || mutation.isPending) return;
+      inFlightRef.current = true;
       const previous = controller.getSnapshot().paperSize;
       void controller.setPaperSize(size);
       mutation.mutate(
@@ -56,6 +58,9 @@ export function useWorkshopPaperSize(callbacks?: PaperSizeCallbacks) {
             callbacksRef.current?.onError?.(
               error instanceof Error ? error.message : "Gagal menyimpan ukuran kertas struk.",
             );
+          },
+          onSettled: () => {
+            inFlightRef.current = false;
           },
         },
       );

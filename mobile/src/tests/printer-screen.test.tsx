@@ -82,6 +82,33 @@ describe("PrinterScreen — sinkronisasi ukuran kertas API", () => {
     expect(screen.getByText(/80 mm — 46 karakter per baris/)).toBeTruthy();
   });
 
+  it("double-tap ubah ukuran kertas dalam tick yang sama hanya memanggil PATCH settings sekali", async () => {
+    await setSession("owner");
+    const adapter = createMockAdapter({
+      now: () => new Date("2026-12-27T07:55:00.000Z"),
+      settings: { receipt_paper_size: "58mm" },
+    });
+    const storedSettings = await adapter.getSettings();
+    let resolveUpdate: (value: typeof storedSettings) => void = () => {};
+    const pending = new Promise<typeof storedSettings>((resolve) => {
+      resolveUpdate = resolve;
+    });
+    const updateSpy = jest.spyOn(adapter, "updateSettings").mockImplementation(() => pending);
+    setApiForTests(adapter);
+
+    const screen = renderScreen(adapter);
+    await waitFor(() => expect(screen.getByText(/58 mm — 32 karakter per baris/)).toBeTruthy());
+    const option80 = screen.getByLabelText("80 mm");
+    await waitFor(() => expect(option80.props.accessibilityState.disabled).toBe(false));
+
+    fireEvent.press(option80);
+    fireEvent.press(option80);
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledTimes(1));
+
+    resolveUpdate({ ...storedSettings, receipt_paper_size: "80mm" });
+    await waitFor(() => expect(screen.getByText(/80 mm — 46 karakter per baris/)).toBeTruthy());
+  });
+
   it("Kasir melihat kontrol ukuran kertas read-only dan tidak memanggil PATCH settings", async () => {
     await setSession("kasir");
     const adapter = createMockAdapter({

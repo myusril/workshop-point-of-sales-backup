@@ -36,7 +36,7 @@ vi.mock("@/lib/auth/auth-context", () => ({
 
 import { PosWorkspace } from "@/components/pos/pos-workspace";
 import { api } from "@/lib/api/client";
-import { mockAdapter, resetMockDb } from "@/lib/api/mock-adapter";
+import { ApiError, mockAdapter, resetMockDb } from "@/lib/api/mock-adapter";
 
 function renderPos(props: { initialCustomerId?: string | null; initialVehicleId?: string | null } = {}) {
   const client = new QueryClient({
@@ -160,6 +160,32 @@ describe("PosWorkspace (/pos)", () => {
     expect(printLink.getAttribute("href")).toMatch(/^\/transactions\/[^?]+\?print=1$/);
     await waitFor(() => expect(cart.getByText("0 item")).toBeInTheDocument());
     expect(cart.getByText(/Keranjang masih kosong/)).toBeInTheDocument();
+  });
+
+  it("Idempotency-Key payload-aware: retry payload sama memakai key sama, ubah pembayaran merotasi key", async () => {
+    const spy = vi
+      .spyOn(api, "createTransaction")
+      .mockRejectedValue(new ApiError(0, "NETWORK_ERROR", "Gagal terhubung ke server."));
+
+    renderPos();
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah Ganti Oli Mesin ke keranjang" }));
+    const cart = getCart();
+    fireEvent.click(cart.getByRole("button", { name: /Lanjut Bayar/i }));
+    fireEvent.click(cart.getByRole("button", { name: "Uang Pas" }));
+    const submit = cart.getByRole("button", { name: /Bayar & Simpan/i });
+
+    fireEvent.click(submit);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Gagal terhubung ke server.");
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(submit);
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    expect(spy.mock.calls[1][0].idempotency_key).toBe(spy.mock.calls[0][0].idempotency_key);
+
+    fireEvent.click(cart.getByRole("tab", { name: "QRIS" }));
+    fireEvent.click(submit);
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(3));
+    expect(spy.mock.calls[2][0].idempotency_key).not.toBe(spy.mock.calls[0][0].idempotency_key);
   });
 
   it("Kosongkan meminta konfirmasi lalu mengosongkan keranjang", async () => {
