@@ -79,6 +79,7 @@ import { CustomerFormDialog } from "@/components/customer-form-dialog";
 import { VehicleFormDialog } from "@/components/vehicle-form-dialog";
 import { CustomerCombobox } from "@/components/pos/customer-combobox";
 import { VehicleCombobox } from "@/components/pos/vehicle-combobox";
+import { makeIdempotencyKey } from "@/lib/idempotency";
 
 type CatalogTypeFilter = "all" | "service" | "part";
 
@@ -91,12 +92,6 @@ const PAYMENT_METHODS: Array<{ value: PaymentMethod; label: string }> = [
 
 function paymentLabel(method: PaymentMethod): string {
   return PAYMENT_METHODS.find((item) => item.value === method)?.label ?? method;
-}
-
-function makeIdempotencyKey(): string {
-  const cryptoObj = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-  if (cryptoObj?.randomUUID) return cryptoObj.randomUUID();
-  return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 interface PosWorkspaceProps {

@@ -1507,6 +1507,34 @@ export const mockAdapter = {
   async createStockIn(input: StockInInput): Promise<StockInReceiptDetail> {
     await wait();
     const actor = requirePermission("stock_in", "create");
+    const idempotencyKey = input.idempotency_key?.trim() || null;
+    if (idempotencyKey && idempotencyKey.length > 64) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Idempotency-Key maksimal 64 karakter.", [
+        { field: "Idempotency-Key" },
+      ]);
+    }
+    const payloadHash = hashPayload({
+      supplier_id: input.supplier_id ?? null,
+      supplier_name: input.supplier_name?.trim() || null,
+      reference_no: input.reference_no?.trim() || null,
+      notes: input.notes?.trim() || null,
+      received_at: input.received_at ? new Date(input.received_at).toISOString() : null,
+      items: input.items.map((line) => ({
+        catalog_item_id: line.catalog_item_id,
+        quantity: line.quantity,
+        unit_cost: line.unit_cost ?? null,
+      })),
+    });
+    if (idempotencyKey) {
+      const existing = db.stockInIdempotency.get(idempotencyKey);
+      if (existing) {
+        if (existing.hash !== payloadHash) {
+          throw new ApiError(409, "IDEMPOTENCY_CONFLICT", "Idempotency-Key sudah dipakai dengan payload berbeda.");
+        }
+        const existingReceipt = db.stockInReceipts.find((row) => row.id === existing.receiptId);
+        if (existingReceipt) return toStockInReceiptDetail(existingReceipt);
+      }
+    }
     let selectedSupplier: SupplierRecord | null = null;
     if (input.supplier_id !== undefined && input.supplier_id !== null) {
       const supplier = supplierById(input.supplier_id);
@@ -1609,6 +1637,9 @@ export const mockAdapter = {
       });
       line.item.stock_qty = line.newStockQty;
       line.item.cost_price = line.newCostPrice;
+    }
+    if (idempotencyKey) {
+      db.stockInIdempotency.set(idempotencyKey, { hash: payloadHash, receiptId: receipt.id });
     }
     return toStockInReceiptDetail(receipt);
   },

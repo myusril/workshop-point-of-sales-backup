@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ArrowLeft, Eye, EyeOff, KeyRound, LockKeyhole, ShieldCheck } from "lucide-react-native";
@@ -46,6 +46,7 @@ export function ChangePasswordScreen({ navigation }: Props) {
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<PasswordField, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const inFlightRef = useRef(false);
 
   function updateField(field: PasswordField, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -105,6 +106,7 @@ export function ChangePasswordScreen({ navigation }: Props) {
   );
 
   const handleSubmit = async () => {
+    if (inFlightRef.current || loading) return;
     const errors: Partial<Record<PasswordField, string>> = {};
     if (!form.currentPassword) errors.currentPassword = "Kata sandi saat ini wajib diisi.";
     if (!form.newPassword) errors.newPassword = "Kata sandi baru wajib diisi.";
@@ -122,6 +124,7 @@ export function ChangePasswordScreen({ navigation }: Props) {
       setFormError(message);
       return;
     }
+    inFlightRef.current = true;
     setLoading(true);
     setFormError(null);
     try {
@@ -139,6 +142,8 @@ export function ChangePasswordScreen({ navigation }: Props) {
       const message = errorMessage(err);
       setFormError(message);
       showToast(message, "error");
+    } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   };
@@ -246,10 +251,11 @@ export function ChangePasswordScreen({ navigation }: Props) {
 
           <Button
             label="Simpan Kata Sandi"
-            onPress={handleSubmit}
+            onPress={() => void handleSubmit()}
             size="lg"
             fullWidth
             loading={loading}
+            disabled={loading}
             icon={<KeyRound size={18} color={colors.accentContrast} />}
             testID="change-password-submit"
             style={{ marginTop: 14 }}

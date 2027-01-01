@@ -44,6 +44,7 @@ export function useWorkshopPaperSize(callbacks?: PaperSizeCallbacks) {
 
   const changePaperSize = useCallback(
     (size: PaperSize) => {
+      if (mutation.isPending) return;
       const previous = controller.getSnapshot().paperSize;
       void controller.setPaperSize(size);
       mutation.mutate(

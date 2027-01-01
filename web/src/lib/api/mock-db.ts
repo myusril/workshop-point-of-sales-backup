@@ -190,6 +190,7 @@ export interface Database {
   settings: Settings;
   auditLogs: AuditLogRecord[];
   idempotency: Map<string, { hash: string; transactionId: string }>;
+  stockInIdempotency: Map<string, { hash: string; receiptId: string }>;
 }
 
 const roles: RoleRecord[] = [
@@ -1138,6 +1139,7 @@ export function createSeedDatabase(): Database {
       currency: "IDR",
     },
     idempotency: new Map(),
+    stockInIdempotency: new Map(),
   };
 }
 

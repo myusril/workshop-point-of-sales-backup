@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet } from "react-native";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { ToastProvider } from "../components/ui/Toast";
@@ -135,6 +135,42 @@ describe("Kasir fullscreen", () => {
     fireEvent.press(screen.getByLabelText("Pilih Pelanggan & Kendaraan"));
     await waitFor(() => expect(screen.getByText("Tambah Kendaraan Baru")).toBeTruthy());
     expect(screen.getByText("Tambah Pelanggan Baru")).toBeTruthy();
+  });
+
+  it("double-tap checkout hanya mengirim satu transaksi dan mempertahankan Idempotency-Key saat retry", async () => {
+    const adapter = createMockAdapter({ now: () => new Date("2026-12-27T07:55:00.000Z") });
+    const originalCreate = adapter.createTransaction.bind(adapter);
+    let rejectFirst: (error: Error) => void = () => {};
+    const firstAttempt = new Promise<never>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const createSpy = jest
+      .spyOn(adapter, "createTransaction")
+      .mockImplementationOnce(() => firstAttempt)
+      .mockImplementation((input, key) => originalCreate(input, key));
+    setApiForTests(adapter);
+
+    const screen = renderKasir();
+    await waitFor(() => expect(screen.getByText("Ganti Oli Mesin")).toBeTruthy());
+    fireEvent.press(screen.getByLabelText("Tambah Ganti Oli Mesin ke keranjang"));
+    fireEvent.press(screen.getByText("Uang Pas"));
+
+    const submit = screen.getByTestId("checkout-submit");
+    fireEvent.press(submit);
+    fireEvent.press(submit);
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+    const firstKey = createSpy.mock.calls[0]?.[1];
+    expect(firstKey).toBeTruthy();
+    expect((firstKey ?? "").length).toBeLessThanOrEqual(64);
+
+    await act(async () => {
+      rejectFirst(new Error("Gagal terhubung ke server."));
+    });
+    await waitFor(() => expect(screen.getByText("Gagal terhubung ke server.")).toBeTruthy());
+
+    fireEvent.press(screen.getByTestId("checkout-submit"));
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2));
+    expect(createSpy.mock.calls[1]?.[1]).toBe(firstKey);
   });
 
   it("menampilkan tepat 4 metode pembayaran: Tunai, QRIS, Transfer, Kartu", async () => {

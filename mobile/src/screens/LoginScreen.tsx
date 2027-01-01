@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Check, Eye, EyeOff, LockKeyhole, LogIn, ShieldCheck, UserRound, Wrench } from "lucide-react-native";
 import { Checkbox, CheckboxIndicator, CheckboxLabel } from "@gluestack-ui/themed";
@@ -22,12 +22,15 @@ export function LoginScreen() {
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
 
   const handleSubmit = async () => {
+    if (inFlightRef.current || loading) return;
     if (!username.trim() || !password) {
       setError("Username dan kata sandi wajib diisi.");
       return;
     }
+    inFlightRef.current = true;
     setLoading(true);
     setError(null);
     try {
@@ -36,6 +39,7 @@ export function LoginScreen() {
     } catch (err) {
       setError(errorMessage(err));
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   };
@@ -95,7 +99,7 @@ export function LoginScreen() {
               </Pressable>
             }
             returnKeyType="go"
-            onSubmitEditing={handleSubmit}
+            onSubmitEditing={() => void handleSubmit()}
             testID="login-password"
           />
 
@@ -139,10 +143,11 @@ export function LoginScreen() {
 
           <Button
             label="Masuk"
-            onPress={handleSubmit}
+            onPress={() => void handleSubmit()}
             size="lg"
             fullWidth
             loading={loading}
+            disabled={loading}
             icon={<LogIn size={18} color={colors.accentContrast} />}
             testID="login-submit"
             style={{ marginTop: 8 }}

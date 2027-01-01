@@ -89,6 +89,58 @@ describe("liveAdapter createTransaction", () => {
   });
 });
 
+describe("liveAdapter createStockIn", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("mengirim idempotency_key hanya lewat header Idempotency-Key, bukan di body strict", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(jsonResponse({ data: { id: "sinr-1" } }, 201));
+
+    await liveAdapter.createStockIn({
+      supplier_id: "sup-sumber",
+      reference_no: "SJ-2026-3001",
+      notes: "Restok uji",
+      received_at: "2026-12-22T09:00:00+07:00",
+      items: [{ catalog_item_id: "part-oli", quantity: 2, unit_cost: 60000 }],
+      idempotency_key: "33333333-3333-4333-8333-333333333333",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/stock-ins$/);
+    expect(init?.method).toBe("POST");
+    const headers = init?.headers as Record<string, string>;
+    expect(headers["Idempotency-Key"]).toBe("33333333-3333-4333-8333-333333333333");
+
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    expect(body).not.toHaveProperty("idempotency_key");
+    expect(body).toMatchObject({
+      supplier_id: "sup-sumber",
+      reference_no: "SJ-2026-3001",
+      items: [{ catalog_item_id: "part-oli", quantity: 2, unit_cost: 60000 }],
+    });
+  });
+
+  it("tidak mengirim header Idempotency-Key bila key tidak disertakan", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(jsonResponse({ data: { id: "sinr-2" } }, 201));
+
+    await liveAdapter.createStockIn({
+      items: [{ catalog_item_id: "part-oli", quantity: 1 }],
+    });
+
+    const [, init] = fetchMock.mock.calls[0];
+    const headers = init?.headers as Record<string, string>;
+    expect(headers["Idempotency-Key"]).toBeUndefined();
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    expect(body).not.toHaveProperty("idempotency_key");
+  });
+});
+
 describe("liveAdapter role & hak akses", () => {
   afterEach(() => {
     vi.restoreAllMocks();

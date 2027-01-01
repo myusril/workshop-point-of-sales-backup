@@ -136,6 +136,38 @@ describe("live adapter server-side search & pagination", () => {
   });
 });
 
+describe("live adapter Idempotency-Key transaksi", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("mengirim header Idempotency-Key pada POST /transactions tanpa menyisipkannya ke body", async () => {
+    const fetchMock = jest
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(jsonResponse({ data: { id: "trx-1" } }));
+    const adapter = createLiveAdapter();
+
+    await adapter.createTransaction(
+      {
+        customer_id: null,
+        vehicle_id: null,
+        discount_amount: 0,
+        payment_method: "qris",
+        items: [{ catalog_item_id: "svc-oli", quantity: 1 }],
+      },
+      "44444444-4444-4444-8444-444444444444",
+    );
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toMatch(/\/transactions$/);
+    expect(init?.method).toBe("POST");
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    expect(headers["Idempotency-Key"]).toBe("44444444-4444-4444-8444-444444444444");
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    expect(body).not.toHaveProperty("idempotency_key");
+  });
+});
+
 describe("live adapter logout", () => {
   afterEach(() => {
     jest.restoreAllMocks();

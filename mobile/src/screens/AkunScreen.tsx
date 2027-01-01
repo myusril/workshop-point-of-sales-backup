@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -30,13 +30,17 @@ export function AkunScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: MainTab
   const navigation = useNavigation<Nav>();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const logoutInFlightRef = useRef(false);
 
   const handleLogout = async () => {
+    if (logoutInFlightRef.current || loggingOut) return;
+    logoutInFlightRef.current = true;
     setLoggingOut(true);
     try {
       await logout();
       showToast("Berhasil keluar dari aplikasi.", "info");
     } finally {
+      logoutInFlightRef.current = false;
       setLoggingOut(false);
       setLogoutOpen(false);
     }
@@ -178,8 +182,9 @@ export function AkunScreen({ onOpenTab: _onOpenTab }: { onOpenTab: (tab: MainTab
                 label="Ya, Keluar"
                 variant="danger"
                 icon={<LogOut size={15} color={colors.dangerContrast} />}
-                onPress={handleLogout}
+                onPress={() => void handleLogout()}
                 loading={loggingOut}
+                disabled={loggingOut}
                 style={{ flex: 1 }}
               />
             </View>

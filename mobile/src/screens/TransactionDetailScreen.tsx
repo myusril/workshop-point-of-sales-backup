@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { ScrollView, Share, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AlertCircle, ArrowLeft, CheckCircle2, Printer, Share2, Trash2 } from "lucide-react-native";
@@ -43,6 +43,7 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
   const [voidOpen, setVoidOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [voidError, setVoidError] = useState<string | null>(null);
+  const voidInFlightRef = useRef(false);
 
   const trx = transaction.data;
 
@@ -56,11 +57,13 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
   };
 
   const handleVoid = async () => {
+    if (voidInFlightRef.current || voidMutation.isPending) return;
     if (reason.trim().length < 3) {
       setVoidError("Alasan pembatalan minimal 3 karakter.");
       return;
     }
     setVoidError(null);
+    voidInFlightRef.current = true;
     try {
       await voidMutation.mutateAsync({ id: transactionId, reason: reason.trim() });
       showToast("Transaksi berhasil dibatalkan dan stok sparepart dikembalikan.");
@@ -69,6 +72,8 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
       await transaction.refetch();
     } catch (err) {
       setVoidError(errorMessage(err));
+    } finally {
+      voidInFlightRef.current = false;
     }
   };
 
@@ -334,8 +339,9 @@ export function TransactionDetailScreen({ route, navigation }: Props) {
                 label="Ya, Batalkan"
                 variant="danger"
                 icon={<Trash2 size={15} color={colors.dangerContrast} />}
-                onPress={handleVoid}
+                onPress={() => void handleVoid()}
                 loading={voidMutation.isPending}
+                disabled={voidMutation.isPending}
                 style={{ flex: 1 }}
                 testID="void-confirm"
               />

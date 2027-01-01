@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Switch } from "@gluestack-ui/themed";
@@ -32,27 +32,60 @@ export function PrinterScreen({ navigation }: Props) {
     onSaved: (size) => showToast(`Ukuran kertas ${size} mm disimpan dan tersinkronisasi.`),
     onError: (message) => showToast(message, "error"),
   });
+  const scanInFlightRef = useRef(false);
+  const connectInFlightRef = useRef(false);
+  const testInFlightRef = useRef(false);
+  const disconnectInFlightRef = useRef(false);
 
   const handlePaperChange = (size: PaperSize) => {
-    if (!canUpdatePaperSize) return;
+    if (!canUpdatePaperSize || isSaving) return;
     changePaperSize(size);
   };
 
   const handleConnect = async (deviceId: string) => {
+    if (connectInFlightRef.current) return;
     const device = state.devices.find((item) => item.id === deviceId);
     if (!device) return;
-    await controller.connect(device);
-    showToast(`Printer ${device.name} dipilih.`);
+    connectInFlightRef.current = true;
+    try {
+      await controller.connect(device);
+      showToast(`Printer ${device.name} dipilih.`);
+    } finally {
+      connectInFlightRef.current = false;
+    }
+  };
+
+  const handleDisconnect = async () => {
+    if (disconnectInFlightRef.current) return;
+    disconnectInFlightRef.current = true;
+    try {
+      await controller.disconnect();
+      showToast("Printer diputuskan.", "info");
+    } finally {
+      disconnectInFlightRef.current = false;
+    }
   };
 
   const handleScan = async () => {
-    const devices = await controller.refreshDevices();
-    showToast(`Pemindaian selesai · ${devices.length} printer ditemukan.`, "info");
+    if (scanInFlightRef.current) return;
+    scanInFlightRef.current = true;
+    try {
+      const devices = await controller.refreshDevices();
+      showToast(`Pemindaian selesai · ${devices.length} printer ditemukan.`, "info");
+    } finally {
+      scanInFlightRef.current = false;
+    }
   };
 
   const handleTest = async () => {
-    const result = await controller.testPrint();
-    showToast(result.message, result.ok ? "success" : "error");
+    if (testInFlightRef.current) return;
+    testInFlightRef.current = true;
+    try {
+      const result = await controller.testPrint();
+      showToast(result.message, result.ok ? "success" : "error");
+    } finally {
+      testInFlightRef.current = false;
+    }
   };
 
   return (
@@ -94,10 +127,7 @@ export function PrinterScreen({ navigation }: Props) {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Putuskan printer"
-                  onPress={() => {
-                    void controller.disconnect();
-                    showToast("Printer diputuskan.", "info");
-                  }}
+                  onPress={() => void handleDisconnect()}
                   style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 4 }}
                 >
                   <Unplug size={14} color={colors.danger} />

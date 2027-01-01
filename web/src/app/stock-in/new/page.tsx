@@ -19,6 +19,7 @@ import { SupplierCombobox } from "@/components/supplier-combobox";
 import { PartCombobox } from "@/components/part-combobox";
 import { Textarea } from "@/components/ui/textarea";
 import type { CatalogItem } from "@/lib/api/types";
+import { createIdempotencyController } from "@/lib/idempotency";
 import { formatCurrency, formatNumber, parseCurrencyInput } from "@/lib/utils";
 
 interface StockRow {
@@ -67,6 +68,8 @@ function StockInForm() {
     { key: "row-1", catalogItemId: "", quantity: "", unitCost: "" },
   ]);
   const [error, setError] = useState<string | null>(null);
+  const idempotencyRef = useRef(createIdempotencyController());
+  const submitInFlightRef = useRef(false);
 
   useEffect(() => {
     if (prefillDone.current) return;
@@ -138,15 +141,21 @@ function StockInForm() {
           unit_cost: rowUnitCost(row),
         });
       });
-      return api.createStockIn({
+      const payload = {
         supplier_id: supplierId,
         reference_no: referenceNo.trim() || null,
         notes: notes.trim() || null,
         received_at: `${receivedDate}T09:00:00+07:00`,
         items,
+      };
+      const idempotencyKey = idempotencyRef.current.keyFor(payload);
+      return api.createStockIn({
+        ...payload,
+        idempotency_key: idempotencyKey,
       });
     },
     onSuccess: (result) => {
+      idempotencyRef.current.reset();
       toast.success(
         `Stok masuk ${result.receipt_number} tersimpan (${result.items_count} jenis, ${result.total_quantity} qty).`,
       );
@@ -188,8 +197,14 @@ function StockInForm() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
+              if (submitInFlightRef.current || mutation.isPending) return;
+              submitInFlightRef.current = true;
               setError(null);
-              mutation.mutate();
+              mutation.mutate(undefined, {
+                onSettled: () => {
+                  submitInFlightRef.current = false;
+                },
+              });
             }}
           >
             <CardHeader>
@@ -367,10 +382,15 @@ function StockInForm() {
             </CardContent>
 
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] px-5 py-4">
-              <Button asChild variant="secondary">
+              <Button asChild variant="secondary" disabled={mutation.isPending}>
                 <Link href="/stock-in">Batal</Link>
               </Button>
-              <Button type="submit" variant="primary" loading={mutation.isPending}>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={mutation.isPending}
+                disabled={mutation.isPending}
+              >
                 {!mutation.isPending ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
                 Simpan Stok Masuk
               </Button>

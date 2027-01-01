@@ -519,6 +519,38 @@ describe("mock adapter — paritas kontrak AutoPOS", () => {
     expect(vehicle.last_odometer_km).toBe(70_000);
   });
 
+  it("stok masuk idempotency: replay tidak menambah stok dua kali, payload beda 409, key >64 ditolak", async () => {
+    await loginOwner();
+    const stockBefore = (await mockAdapter.getCatalogItem("part-oli")).stock_qty ?? 0;
+    const idempotencyKey = ["stock-in", "idem", "001"].join("-");
+    const payload = {
+      supplier_id: "sup-sumber",
+      reference_no: "SJ-2026-3001",
+      notes: "Restok idempotent",
+      received_at: "2026-12-22T09:00:00+07:00",
+      items: [{ catalog_item_id: "part-oli", quantity: 3, unit_cost: 60_000 }],
+      idempotency_key: idempotencyKey,
+    };
+
+    const first = await mockAdapter.createStockIn(payload);
+    const replay = await mockAdapter.createStockIn({ ...payload });
+    expect(replay.id).toBe(first.id);
+    expect(replay.receipt_number).toBe(first.receipt_number);
+    expect((await mockAdapter.getCatalogItem("part-oli")).stock_qty).toBe(stockBefore + 3);
+
+    await expect(
+      mockAdapter.createStockIn({
+        ...payload,
+        items: [{ catalog_item_id: "part-oli", quantity: 4, unit_cost: 60_000 }],
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDEMPOTENCY_CONFLICT" });
+    expect((await mockAdapter.getCatalogItem("part-oli")).stock_qty).toBe(stockBefore + 3);
+
+    await expect(
+      mockAdapter.createStockIn({ ...payload, idempotency_key: "x".repeat(65) }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+  });
+
   it("kasir: riwayat kendaraan tidak membocorkan unit_cost dan parameter role diabaikan", async () => {
     await loginKasir();
     const history = await mockAdapter.getVehicleHistory("veh-siti-brio");

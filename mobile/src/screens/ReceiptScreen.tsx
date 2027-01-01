@@ -37,13 +37,20 @@ export function ReceiptScreen({ route, navigation }: Props) {
     onError: (message) => showToast(message, "error"),
   });
   const autoPrintedRef = useRef(false);
+  const printInFlightRef = useRef(false);
+  const testPrintInFlightRef = useRef(false);
 
   const trx = transaction.data;
 
   const handlePrint = useCallback(async () => {
-    if (!trx) return;
-    const result = await controller.printTransaction(trx);
-    showToast(result.message, result.ok ? "success" : "error");
+    if (!trx || printInFlightRef.current) return;
+    printInFlightRef.current = true;
+    try {
+      const result = await controller.printTransaction(trx);
+      showToast(result.message, result.ok ? "success" : "error");
+    } finally {
+      printInFlightRef.current = false;
+    }
   }, [controller, showToast, trx]);
 
   useEffect(() => {
@@ -63,8 +70,14 @@ export function ReceiptScreen({ route, navigation }: Props) {
   };
 
   const handleTestPrint = async () => {
-    const result = await controller.testPrint();
-    showToast(result.message, result.ok ? "success" : "error");
+    if (testPrintInFlightRef.current) return;
+    testPrintInFlightRef.current = true;
+    try {
+      const result = await controller.testPrint();
+      showToast(result.message, result.ok ? "success" : "error");
+    } finally {
+      testPrintInFlightRef.current = false;
+    }
   };
 
   const device = printerState.device;

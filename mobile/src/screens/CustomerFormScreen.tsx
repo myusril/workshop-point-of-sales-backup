@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AlertCircle, ArrowLeft, Save } from "lucide-react-native";
@@ -47,6 +47,7 @@ export function CustomerFormScreen({ route, navigation }: Props) {
   const [odometer, setOdometer] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const saveInFlightRef = useRef(false);
 
   useEffect(() => {
     if (existing && !hydrated) {
@@ -60,6 +61,7 @@ export function CustomerFormScreen({ route, navigation }: Props) {
   const saving = createCustomer.isPending || updateCustomer.isPending;
 
   const handleSave = async () => {
+    if (saveInFlightRef.current || saving) return;
     if (name.trim().length < 2) {
       setError("Nama pelanggan wajib diisi (minimal 2 karakter).");
       return;
@@ -70,6 +72,7 @@ export function CustomerFormScreen({ route, navigation }: Props) {
       return;
     }
     setError(null);
+    saveInFlightRef.current = true;
     try {
       if (customerId) {
         await updateCustomer.mutateAsync({
@@ -98,6 +101,8 @@ export function CustomerFormScreen({ route, navigation }: Props) {
       navigation.goBack();
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      saveInFlightRef.current = false;
     }
   };
 
@@ -200,8 +205,9 @@ export function CustomerFormScreen({ route, navigation }: Props) {
             <Button
               label={isEdit ? "Simpan Perubahan" : "Simpan Pelanggan"}
               icon={<Save size={17} color={colors.accentContrast} />}
-              onPress={handleSave}
+              onPress={() => void handleSave()}
               loading={saving}
+              disabled={saving}
               testID="customer-save"
               style={{ flex: 1 }}
             />

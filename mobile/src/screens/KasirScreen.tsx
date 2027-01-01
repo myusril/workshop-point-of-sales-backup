@@ -76,15 +76,10 @@ import {
 import type { RootStackParamList } from "../navigation/types";
 import { userCan } from "../lib/permissions";
 import { calculateRoundingAdjustment, payableAmount } from "../lib/rounding";
+import { createIdempotencyController } from "../lib/idempotency";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Kasir">;
 type CatalogTypeFilter = "all" | "service" | "part";
-
-function makeIdempotencyKey(): string {
-  const cryptoObj = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-  if (cryptoObj?.randomUUID) return cryptoObj.randomUUID();
-  return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-}
 
 export function KasirScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
@@ -113,7 +108,9 @@ export function KasirScreen({ route, navigation }: Props) {
   const [paidInput, setPaidInput] = useState("");
   const [reference, setReference] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const idempotencyRef = useRef(makeIdempotencyKey());
+  const idempotencyRef = useRef(createIdempotencyController());
+  const submitInFlightRef = useRef(false);
+  const quickSaveInFlightRef = useRef(false);
 
   const createTransaction = useCreateTransaction();
   const createCustomer = useCreateCustomer();
@@ -205,7 +202,7 @@ export function KasirScreen({ route, navigation }: Props) {
     setPaidInput("");
     setReference("");
     setSubmitError(null);
-    idempotencyRef.current = makeIdempotencyKey();
+    idempotencyRef.current.reset();
     showToast("Keranjang dikosongkan.", "info");
   };
 
@@ -215,6 +212,7 @@ export function KasirScreen({ route, navigation }: Props) {
   };
 
   const handleSubmit = async () => {
+    if (submitInFlightRef.current || createTransaction.isPending) return;
     if (!canCreateTransaction) {
       setSubmitError("Anda tidak memiliki izin membuat transaksi.");
       return;
@@ -232,19 +230,21 @@ export function KasirScreen({ route, navigation }: Props) {
     if (notes.trim()) noteParts.push(notes.trim());
     if (reference.trim()) noteParts.push(`Ref: ${reference.trim()}`);
     const odometer = selectedVehicle && kmInput.trim() ? parseIntSafe(kmInput) : null;
+    const input = {
+      customer_id: selectedVehicle?.customer_id ?? null,
+      vehicle_id: selectedVehicle?.id ?? null,
+      odometer_km: odometer,
+      discount_amount: discount,
+      payment_method: paymentMethod,
+      paid_amount: paymentMethod === "cash" ? paidAmount : total,
+      notes: noteParts.length ? noteParts.join("\n") : null,
+      items: cart.map((line) => ({ catalog_item_id: line.catalog_item_id, quantity: line.quantity })),
+    };
+    submitInFlightRef.current = true;
     try {
       const result = await createTransaction.mutateAsync({
-        input: {
-          customer_id: selectedVehicle?.customer_id ?? null,
-          vehicle_id: selectedVehicle?.id ?? null,
-          odometer_km: odometer,
-          discount_amount: discount,
-          payment_method: paymentMethod,
-          paid_amount: paymentMethod === "cash" ? paidAmount : total,
-          notes: noteParts.length ? noteParts.join("\n") : null,
-          items: cart.map((line) => ({ catalog_item_id: line.catalog_item_id, quantity: line.quantity })),
-        },
-        idempotencyKey: idempotencyRef.current,
+        input,
+        idempotencyKey: idempotencyRef.current.keyFor(input),
       });
       setCart([]);
       setDiscountInput("");
@@ -252,7 +252,7 @@ export function KasirScreen({ route, navigation }: Props) {
       setKmInput("");
       setPaidInput("");
       setReference("");
-      idempotencyRef.current = makeIdempotencyKey();
+      idempotencyRef.current.reset();
       showToast(`Pembayaran berhasil · ${result.invoice_number}`);
       navigation.navigate("Receipt", {
         transactionId: result.id,
@@ -260,6 +260,8 @@ export function KasirScreen({ route, navigation }: Props) {
       });
     } catch (err) {
       setSubmitError(errorMessage(err));
+    } finally {
+      submitInFlightRef.current = false;
     }
   };
 
@@ -279,7 +281,9 @@ export function KasirScreen({ route, navigation }: Props) {
   };
 
   const handleQuickSave = async () => {
+    if (quickSaveInFlightRef.current || createCustomer.isPending || createVehicle.isPending) return;
     setQError(null);
+    quickSaveInFlightRef.current = true;
     try {
       if (quickAdd === "customer") {
         if (qName.trim().length < 2) {
@@ -354,6 +358,8 @@ export function KasirScreen({ route, navigation }: Props) {
       }
     } catch (err) {
       setQError(errorMessage(err));
+    } finally {
+      quickSaveInFlightRef.current = false;
     }
   };
 
@@ -599,7 +605,7 @@ export function KasirScreen({ route, navigation }: Props) {
               </ScrollView>
               <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
                 <Button label="Batal" variant="secondary" onPress={() => setQuickAdd(null)} disabled={quickSaving} style={{ flex: 1 }} />
-                <Button label="Simpan" onPress={() => void handleQuickSave()} loading={quickSaving} style={{ flex: 1 }} />
+                <Button label="Simpan" onPress={() => void handleQuickSave()} loading={quickSaving} disabled={quickSaving} style={{ flex: 1 }} />
               </View>
             </KeyboardAvoidingView>
       </AppModal>

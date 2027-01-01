@@ -326,9 +326,11 @@ export const liveAdapter: MockAdapter = {
     return result.data;
   },
   async createStockIn(input) {
+    const { idempotency_key, ...body } = input;
     const result = await request<{ data: StockInReceiptDetail }>("/stock-ins", {
       method: "POST",
-      body: input,
+      body,
+      headers: idempotency_key ? { "Idempotency-Key": idempotency_key } : undefined,
     });
     return result.data;
   },

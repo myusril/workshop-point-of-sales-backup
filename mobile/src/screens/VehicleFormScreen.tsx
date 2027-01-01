@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AlertCircle, ArrowLeft, Save } from "lucide-react-native";
@@ -46,6 +46,7 @@ export function VehicleFormScreen({ route, navigation }: Props) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const saveInFlightRef = useRef(false);
 
   useEffect(() => {
     if (existing && !hydrated) {
@@ -63,6 +64,7 @@ export function VehicleFormScreen({ route, navigation }: Props) {
   const saving = createVehicle.isPending || updateVehicle.isPending;
 
   const handleSave = async () => {
+    if (saveInFlightRef.current || saving) return;
     if (!customerId) {
       setError("Pelanggan pemilik kendaraan belum dipilih.");
       return;
@@ -85,6 +87,7 @@ export function VehicleFormScreen({ route, navigation }: Props) {
       last_odometer_km: odometer.trim() ? parseRupiahInput(odometer) : null,
       notes: notes.trim() || null,
     };
+    saveInFlightRef.current = true;
     try {
       if (vehicleId) {
         await updateVehicle.mutateAsync({ id: vehicleId, input: payload });
@@ -96,6 +99,8 @@ export function VehicleFormScreen({ route, navigation }: Props) {
       navigation.goBack();
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      saveInFlightRef.current = false;
     }
   };
 
@@ -193,8 +198,9 @@ export function VehicleFormScreen({ route, navigation }: Props) {
               <Button
                 label={isEdit ? "Simpan Perubahan" : "Simpan Kendaraan"}
                 icon={<Save size={17} color={colors.accentContrast} />}
-                onPress={handleSave}
+                onPress={() => void handleSave()}
                 loading={saving}
+                disabled={saving}
                 testID="vehicle-save"
                 style={{ flex: 1 }}
               />

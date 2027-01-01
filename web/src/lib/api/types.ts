@@ -247,6 +247,7 @@ export interface StockInInput {
   notes?: string | null;
   received_at?: string;
   items: StockInInputItem[];
+  idempotency_key?: string;
 }
 
 export interface Vehicle {

@@ -32,3 +32,12 @@ id = "generic-api-key"
     regexTarget = "secret"
     paths = ['''^api/tests/catalog\.test\.ts$''']
     regexes = ['''^stock-in-idem-00[12]$''']
+
+    # False positive: synthetic idempotency-key fixture in the web mock adapter
+    # test (short test-only identifier, not a credential).
+    [[rules.allowlists]]
+    description = "web mock-adapter stock-in idempotency fixture"
+    condition = "AND"
+    regexTarget = "secret"
+    paths = ['''^web/src/tests/mock-adapter\.test\.ts$''']
+    regexes = ['''^stock-in-idem-001$''']
